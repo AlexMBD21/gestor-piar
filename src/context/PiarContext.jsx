@@ -4,6 +4,7 @@ import { useAuth } from './AuthContext';
 import localforage from 'localforage';
 import { validatePiarData } from '../utils/schemaValidation';
 import { purgeStudentAccessOnDelete } from '../lib/studentAccessService';
+import { isUniversityStudent } from '../lib/universityStudentUtils';
 
 const PiarContext = createContext(null);
 
@@ -205,7 +206,7 @@ export function PiarProvider({ children }) {
             return p;
           }));
         } else if (payload.eventType === 'INSERT') {
-          setPiars(prev => [...prev, payload.new]);
+          setPiars(prev => (prev.some(p => p.id === payload.new.id) ? prev : [...prev, payload.new]));
         } else if (payload.eventType === 'DELETE') {
           setPiars(prev => prev.filter(p => p.id !== payload.old.id));
         }
@@ -217,7 +218,8 @@ export function PiarProvider({ children }) {
     };
   }, [userId]);
 
-  const getActiveStudent = () => piars.find(p => p.id === activeStudentId) ?? null;
+  const getActiveStudent = () =>
+    piars.find(p => p.id === activeStudentId && !isUniversityStudent(p)) ?? null;
 
   const updateLocalPiarData = (piarId, updatedData) => {
     const savedStr = savedPiarsDataRef.current[piarId] || '{}';
@@ -464,6 +466,78 @@ export function PiarProvider({ children }) {
     return null;
   };
 
+  const createUniversityStudent = async (universityPayload) => {
+    if (!user?.id) {
+      return { error: { message: 'Sesión de docente no disponible.' } };
+    }
+    const row = {
+      owner_id: user.id,
+      nombre: universityPayload.estudianteNombre,
+      grado: universityPayload.grado,
+      data: universityPayload,
+      diligenciado: true
+    };
+    const { data, error } = await supabase.from('piars').insert(row).select().single();
+    if (error) {
+      console.error('[createUniversityStudent] Supabase error:', error);
+      return { error };
+    }
+    if (data) {
+      const enriched = {
+        ...data,
+        owner_name: profile?.full_name || 'Profesor',
+        owner_email: profile?.email || user.email || 'Docente'
+      };
+      setPiars(prev => (prev.some(p => p.id === enriched.id) ? prev : [...prev, enriched]));
+      return enriched;
+    }
+    return null;
+  };
+
+  const updateUniversityStudent = async (studentId, universityPayload) => {
+    if (!studentId || !universityPayload) {
+      return { error: { message: 'Datos incompletos para actualizar el estudiante.' } };
+    }
+
+    const partialData = {
+      studentOrigin: universityPayload.studentOrigin,
+      estudianteNombre: universityPayload.estudianteNombre,
+      grado: universityPayload.grado,
+      universityProfile: universityPayload.universityProfile
+    };
+
+    const { error } = await supabase.rpc('merge_piar_data', {
+      p_piar_id: studentId,
+      p_data: partialData,
+      p_nombre: universityPayload.estudianteNombre,
+      p_grado: universityPayload.grado
+    });
+
+    if (error) {
+      console.error('[updateUniversityStudent] Supabase error:', error);
+      return { error };
+    }
+
+    let updatedRecord = null;
+    setPiars(prev =>
+      prev.map(p => {
+        if (p.id !== studentId) return p;
+        updatedRecord = {
+          ...p,
+          nombre: universityPayload.estudianteNombre,
+          grado: universityPayload.grado,
+          data: {
+            ...(p.data || {}),
+            ...partialData
+          }
+        };
+        return updatedRecord;
+      })
+    );
+
+    return updatedRecord || { id: studentId, nombre: universityPayload.estudianteNombre, grado: universityPayload.grado };
+  };
+
   const deletePiar = async (piarId) => {
     await supabase.from('piars').delete().eq('id', piarId);
     await purgeStudentAccessOnDelete(piarId);
@@ -491,7 +565,8 @@ export function PiarProvider({ children }) {
   return (
     <PiarContext.Provider value={{
       piars, loading, activeStudentId, setActiveStudentId, editLogs,
-      getActiveStudent, savePiar, createPiar, deletePiar, importPiar, loadPiars, releaseSectionLock,
+      getActiveStudent, savePiar, createPiar, createUniversityStudent, updateUniversityStudent,
+      deletePiar, importPiar, loadPiars, releaseSectionLock,
       unsavedChanges, setUnsavedChanges, updateLocalPiarData, saveActivePiar,
       discardActiveStudentChanges
     }}>

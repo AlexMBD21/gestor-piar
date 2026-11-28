@@ -4,6 +4,7 @@ import { usePiar } from '../context/PiarContext';
 import { useAuth } from '../context/AuthContext';
 import GuideCard from './GuideCard';
 import ConfirmModal from './aula-ia/ConfirmModal';
+import { isUniversityStudent } from '../lib/universityStudentUtils';
 
 export default function Dashboard({ switchTab, showToast, onNewStudent }) {
   const { piars, activeStudentId, setActiveStudentId, deletePiar, loading, editLogs } = usePiar();
@@ -29,7 +30,7 @@ export default function Dashboard({ switchTab, showToast, onNewStudent }) {
   };
 
 
-  const validPiars = piars.filter(p => p.data?.id !== 'blanco-temp');
+  const validPiars = piars.filter(p => p.data?.id !== 'blanco-temp' && !isUniversityStudent(p));
   const checkIsDiligenciado = (piar) => {
     const hasUserEdited = editLogs[piar.id]?.some(log => log.editor_id === user?.id) || false;
     return isSuperAdmin ? Boolean(piar.diligenciado || (editLogs[piar.id]?.length > 0)) : hasUserEdited;

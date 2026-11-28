@@ -155,7 +155,9 @@ export default function StudentAccessModal({
               <p className="aia-access-modal-sub">
                 <span>{profile?.nombreCompleto || studentPiar.nombre}</span>
                 <span className="aia-access-grade-badge">
-                  Grado {profile?.grado || studentPiar.grado || '—'}
+                  {profile?.isUniversity
+                    ? profile?.grado || studentPiar.grado || 'Universitario'
+                    : `Grado ${profile?.grado || studentPiar.grado || '—'}`}
                 </span>
               </p>
             </div>
@@ -195,7 +197,11 @@ export default function StudentAccessModal({
         ) : (
           <form onSubmit={handleSubmit} className="aia-access-form">
             <div className="aia-access-field">
-              <label htmlFor="aia-access-doc">Documento del estudiante (TI / RC)</label>
+              <label htmlFor="aia-access-doc">
+                {profile?.isUniversity
+                  ? 'Documento del estudiante (CC / TI)'
+                  : 'Documento del estudiante (TI / RC)'}
+              </label>
               <div className="aia-access-input-wrap">
                 <span className="material-symbols-outlined aia-access-input-icon" aria-hidden="true">
                   badge

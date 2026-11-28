@@ -1,6 +1,7 @@
-// Motor de Inteligencia Psicopedagógica (Gemini API + Extractor Unidireccional PIAR)
+// Motor de Inteligencia Psicopedagógica (Gemini API + Extractor Unidireccional PIAR / Universitario)
 import { supabase } from './supabaseClient';
 import { normalizeGames, deriveGamesFromPackage } from './aulaGames';
+import { isUniversityStudent, buildUniversityGradeLabel } from './universityStudentUtils';
 
 const YT_ID_REGEX = /^[A-Za-z0-9_-]{11}$/;
 
@@ -278,11 +279,155 @@ export function buildDefaultYoutubeVideo(subject = '', topic = '') {
 }
 
 /**
- * Extrae el perfil psicopedagógico en modo 100% SOLO LECTURA desde el documento PIAR del estudiante.
- * Nunca muta el objeto original.
+ * Extrae el perfil psicopedagógico en modo 100% SOLO LECTURA desde el expediente PIAR
+ * o desde el perfil Universitario registrado en Aula IA. Nunca muta el objeto original.
  */
 export function extractStudentPedagogicalProfile(piar) {
   const data = piar?.data || {};
+
+  if (isUniversityStudent(piar)) {
+    const up = data.universityProfile || {};
+    const nombreCompleto =
+      piar?.nombre ||
+      data?.estudianteNombre ||
+      `${up.nombres || ''} ${up.apellidos || ''}`.trim() ||
+      'Estudiante Universitario';
+    const edad = up.edad || '20';
+    const facultad = up.facultad?.trim() || '';
+    const programaAcademico = up.programaAcademico?.trim() || 'Programa Universitario';
+    const semestre = up.semestre?.trim() || '1° Semestre';
+    const modalidad = up.modalidad?.trim() || 'Presencial';
+    const grado = piar?.grado || buildUniversityGradeLabel(semestre, programaAcademico);
+    const numeroIdentificacion = up.numeroIdentificacion || '';
+    const institucionEducativa = up.universidad?.trim() || 'Institución de Educación Superior';
+
+    const estiloAprendizaje =
+      up.estiloAprendizaje?.trim() ||
+      'Aprendizaje autónomo apoyado en organizadores visuales, casos aplicados y síntesis paso a paso.';
+    const fortalezasUniversitarias =
+      up.fortalezas?.trim() || 'Motivación académica y disposición para el trabajo práctico guiado.';
+    const necesidadesApoyo =
+      up.necesidadesApoyo?.trim() ||
+      'Requiere estructuración clara de contenidos densos, ejemplos aplicados y retroalimentación oportuna.';
+    const compromisosAula =
+      up.acuerdosAcompanamiento?.trim() ||
+      'Acompañamiento docente con rúbricas claras, recursos multimedia y evaluación formativa.';
+
+    const caracteristicas = [
+      `Programa: ${programaAcademico} (${semestre} · ${modalidad}).`,
+      up.estiloAprendizaje?.trim() ? `Estilo de aprendizaje: ${up.estiloAprendizaje.trim()}.` : '',
+      up.fortalezas?.trim() ? `Fortalezas: ${up.fortalezas.trim()}.` : '',
+      up.necesidadesApoyo?.trim() ? `Necesidades de apoyo: ${up.necesidadesApoyo.trim()}.` : ''
+    ]
+      .filter(Boolean)
+      .join(' ');
+
+    const ajustesPorArea = Array.isArray(up.materias)
+      ? up.materias
+          .filter((m) => m?.asignatura?.trim())
+          .map((m) => {
+            const asignaturaName = m.asignatura.trim();
+            const objetivosText =
+              m.objetivos?.trim() ||
+              `Dominar los conceptos fundamentales y aplicaciones prácticas de ${asignaturaName}.`;
+            const barrerasText =
+              m.barreras?.trim() ||
+              necesidadesApoyo;
+            const ajustesText =
+              m.ajustes?.trim() ||
+              'Síntesis conceptual estructurada, cápsulas de audio y casos prácticos guiados (DUA universitario).';
+            const evaluacionText =
+              m.evaluacion?.trim() ||
+              'Evaluación formativa por casos aplicados con retroalimentación argumentada.';
+
+            const lowerB = `${barrerasText} ${necesidadesApoyo} ${estiloAprendizaje}`.toLowerCase();
+            let carenciaInferida = 'Organización Conceptual y Aplicación Práctica (Perfil Universitario)';
+            if (lowerB.includes('atención') || lowerB.includes('tdah') || lowerB.includes('concentra') || lowerB.includes('distra')) {
+              carenciaInferida = 'Atención Sostenida y Gestión de Carga Cognitiva (Perfil Universitario)';
+            } else if (lowerB.includes('lect') || lowerB.includes('escri') || lowerB.includes('redac') || lowerB.includes('text')) {
+              carenciaInferida = 'Comprensión de Lectura Académica y Síntesis (Perfil Universitario)';
+            } else if (lowerB.includes('matem') || lowerB.includes('cálcul') || lowerB.includes('algorit') || lowerB.includes('lógic')) {
+              carenciaInferida = 'Razonamiento Formal y Secuenciación de Procedimientos (Perfil Universitario)';
+            }
+
+            return {
+              area: asignaturaName,
+              asignatura: asignaturaName,
+              trimestre: semestre,
+              docente: 'Docente Universitario',
+              objetivos: objetivosText,
+              barreras: barrerasText,
+              ajustes: ajustesText,
+              evaluacion: evaluacionText,
+              carenciaDetectadaPorIa: carenciaInferida,
+              temaExtraidoPorIa: objetivosText.replace(/\.$/, '')
+            };
+          })
+      : [];
+
+    let filledSignals = 0;
+    const hasIdentity = Boolean(up.nombres?.trim() || up.apellidos?.trim() || up.numeroIdentificacion?.trim());
+    const hasAcademic = Boolean(up.programaAcademico?.trim() && up.semestre?.trim());
+    const hasInstitution = Boolean(up.universidad?.trim());
+    const hasLearningProfile = Boolean(up.estiloAprendizaje?.trim() || up.fortalezas?.trim());
+    const hasSupportNeeds = Boolean(up.necesidadesApoyo?.trim());
+    const hasAreas = ajustesPorArea.length > 0;
+    const hasAgreements = Boolean(up.acuerdosAcompanamiento?.trim());
+
+    if (hasIdentity) filledSignals += 2;
+    if (hasAcademic) filledSignals += 2;
+    if (hasInstitution) filledSignals += 1;
+    if (hasLearningProfile) filledSignals += 1;
+    if (hasSupportNeeds) filledSignals += 1;
+    if (hasAreas) filledSignals += 2;
+    if (hasAgreements) filledSignals += 1;
+    const realCompleteness = Math.min(100, Math.round((filledSignals / 10) * 100));
+    const contextCompleteness = Math.min(100, Math.max(60, realCompleteness));
+
+    return {
+      piarId: piar?.id || 'uni-demo',
+      isUniversity: true,
+      studentOrigin: 'university',
+      nombreCompleto,
+      primerNombre: nombreCompleto.split(' ')[0] || 'Estudiante',
+      edad,
+      grado,
+      facultad,
+      programaAcademico,
+      semestre,
+      modalidad,
+      numeroIdentificacion,
+      institucionEducativa,
+      docentesEquipo: 'Docente Universitario · Aula IA',
+      diagnosticoSalud: necesidadesApoyo,
+      tratamientoMedico: 'No aplica (Perfil Universitario)',
+      terapiasActivas: [],
+      productosApoyo: estiloAprendizaje,
+      apoyoFamiliar: 'Estudio autónomo y tutoría universitaria',
+      observacionesTrayectoria: `${programaAcademico} · ${semestre} (${modalidad})`,
+      programasComplementarios: '',
+      estiloAprendizaje,
+      fortalezasUniversitarias,
+      necesidadesApoyo,
+      caracteristicas,
+      ajustesPorArea,
+      pmiRecomendaciones: [],
+      compromisosAula,
+      actividadesHogar: [],
+      contextCompleteness,
+      realCompleteness,
+      realDataFlags: {
+        hasIdentity,
+        hasHealthInfo: hasSupportNeeds,
+        hasFamilyOrHistory: hasAcademic,
+        hasCharacteristics: hasLearningProfile || hasSupportNeeds,
+        hasAreas,
+        hasPmi: false,
+        hasAgreements
+      }
+    };
+  }
+
   const gen1 = data?.anexo1?.general || {};
   const est = data?.anexo1?.estudiante || {};
   const salud = data?.anexo1?.salud || {};
@@ -426,6 +571,8 @@ export function extractStudentPedagogicalProfile(piar) {
 
   return {
     piarId: piar?.id || 'demo',
+    isUniversity: false,
+    studentOrigin: 'piar',
     nombreCompleto,
     primerNombre: nombreCompleto.split(' ')[0] || 'Estudiante',
     edad,
@@ -465,7 +612,14 @@ export function extractStudentPedagogicalProfile(piar) {
 /**
  * Construye el prompt estructurado para Gemini API cruzando el perfil del PIAR con la evidencia de clase.
  */
-function buildGeminiPrompt({ profile, subject, topic, carenciaObservada, teacherNotes }) {
+function buildGeminiPrompt({
+  profile,
+  subject,
+  topic,
+  carenciaObservada,
+  teacherNotes,
+  studyDocument = null
+}) {
   const areaMatch =
     profile.ajustesPorArea.find(
       (a) =>
@@ -493,7 +647,60 @@ function buildGeminiPrompt({ profile, subject, topic, carenciaObservada, teacher
     .map((h) => `  * ${h.actividad}: ${h.descripcion || ''} (${h.frecuencia || 'Periódica'})`)
     .join('\n');
 
-  return `Eres un Agente Psicopedagógico Especialista en Educación Inclusiva (Decreto 1421) y Diseño Universal para el Aprendizaje (DUA).
+  const approvedPlanBlock =
+    studyDocument?.analysis?.perteneceAlCurso === true
+      ? `
+PLAN DE TRATAMIENTO DUA APROBADO TRAS ANALIZAR EL DOCUMENTO:
+- Tema principal verificado: ${studyDocument.analysis.temaDetectadoEnDocumento || topic}
+- Temas clave extraídos del documento: ${(studyDocument.analysis.temasClaveExtraidos || []).join(' | ') || topic}
+- Estrategia de tratamiento DUA acordada: ${studyDocument.analysis.planTratamientoDua || areaMatch.ajustes}
+- Enfoque por recurso:
+  * Diapositivas: ${studyDocument.analysis.adaptacionesPorRecurso?.diapositivas || 'Explicación visual paso a paso'}
+  * Audio y Video: ${studyDocument.analysis.adaptacionesPorRecurso?.audioYVideo || 'Narración guiada con ejemplos aplicados'}
+  * Juegos y Examen: ${studyDocument.analysis.adaptacionesPorRecurso?.juegosYEvaluacion || 'Micro-retos aplicados sin carga innecesaria'}`
+      : '';
+
+  const studyDocSection = studyDocument
+    ? studyDocument.textContent
+      ? `
+
+DOCUMENTO / MATERIAL DE ESTUDIO SUMINISTRADO POR EL DOCENTE PARA ESTE CURSO ("${studyDocument.fileName || 'Material de estudio'}"):
+"""
+${studyDocument.textContent}
+"""${approvedPlanBlock}
+REGLA DE FIDELIDAD AL MATERIAL DE ESTUDIO (OBLIGATORIA):
+- Usa el documento suministrado arriba como FUENTE PRINCIPAL para construir las 5 diapositivas, los 4 bloques de audio, las 4 escenas del video-guía, los 4 juegos didácticos y las 5 preguntas del examen.
+- Adapta obligatoriamente el lenguaje, la estructura y los ejemplos aplicando la DIFICULTAD OBSERVADA ("${areaMatch.barreras}") y el APOYO DUA SUGERIDO ("${areaMatch.ajustes}") registrados para este estudiante y curso.`
+      : `
+
+DOCUMENTO ADJUNTO SUMINISTRADO POR EL DOCENTE ("${studyDocument.fileName || 'Documento del curso'}"):
+- Se adjunta el documento guía del curso (${studyDocument.mimeType || 'archivo'}).${approvedPlanBlock}
+- REGLA DE FIDELIDAD AL MATERIAL DE ESTUDIO (OBLIGATORIA): Analiza el documento adjunto y construye las 5 diapositivas, la cápsula de audio, el video-guía, los 4 juegos y las 5 preguntas del examen con base en su contenido real, adaptándolo estrictamente a la DIFICULTAD OBSERVADA ("${areaMatch.barreras}") y al APOYO DUA SUGERIDO ("${areaMatch.ajustes}") de este estudiante.`
+    : '';
+
+  const contextHeader = profile.isUniversity
+    ? `Eres un Especialista en Educación Superior Inclusiva, Andragogía y Diseño Universal para el Aprendizaje (DUA Universitario).
+Evalúa el PERFIL ACADÉMICO UNIVERSITARIO del estudiante (no es un expediente PIAR escolar; es educación superior), calibra el rigor conceptual y el lenguaje para un joven/adulto universitario de ${profile.edad} años en "${profile.programaAcademico}" (${profile.semestre}, modalidad ${profile.modalidad}), y genera el diagnóstico docente + 4 materiales didácticos adaptativos en JSON estricto.
+
+PERFIL UNIVERSITARIO DEL ESTUDIANTE:
+- Estudiante (solo nombre de pila): ${profile.primerNombre} | Edad: ${profile.edad} años
+- Universidad / Institución: ${profile.institucionEducativa}${profile.facultad ? ` | Facultad: ${profile.facultad}` : ''}
+- Programa Académico: ${profile.programaAcademico} | Semestre: ${profile.semestre} | Modalidad: ${profile.modalidad}
+- Estilo de Aprendizaje: ${profile.estiloAprendizaje}
+- Fortalezas Académicas: ${profile.fortalezasUniversitarias}
+- Necesidades de Apoyo Generales: ${profile.necesidadesApoyo}
+- Acuerdos de Acompañamiento Docente: ${profile.compromisosAula}
+- Cursos del Programa Registrados:
+${allAreasSummary || '  * Curso universitario en curso'}
+
+CRITERIOS OBLIGATORIOS DEL CURSO SELECCIONADO (APLICAR EN TODOS LOS MATERIALES):
+- Curso Universitario: ${subject}
+- Meta / Resultado de Aprendizaje: ${topic}
+- DIFICULTAD OBSERVADA EN ESTE CURSO: ${areaMatch.barreras}
+- APOYO DUA SUGERIDO PARA ESTE CURSO: ${areaMatch.ajustes}
+- Criterio de Evaluación y Notas Docentes: ${teacherNotes}
+IMPORTANTE: Cada diapositiva, segmento de audio, escena de video, juego interactivo y pregunta de examen debe diseñarse específicamente para superar la dificultad "${areaMatch.barreras}" utilizando el apoyo DUA "${areaMatch.ajustes}".${studyDocSection}`
+    : `Eres un Agente Psicopedagógico Especialista en Educación Inclusiva (Decreto 1421) y Diseño Universal para el Aprendizaje (DUA).
 Evalúa el MAPEO INTEGRAL 360° DEL EXPEDIENTE PIAR del estudiante (Anexos 1, 2 y 3 en modo lectura), detecta sus carencias con precisión absoluta y genera un diagnóstico técnico para el docente junto con los 4 materiales didácticos adaptativos en formato JSON estricto.
 
 MAPEO INTEGRAL DEL PIAR DEL ESTUDIANTE (CONTEXTO ABSOLUTO):
@@ -522,7 +729,9 @@ ${hogarSummary || '  * Refuerzo cotidiano acompañado'}
 - Asignatura / Área del PIAR: ${subject} (${areaMatch.asignatura || subject})
 - Meta / Desempeño del PIAR: ${topic}
 - Carencia / Barrera Principal Detectada en el PIAR: ${carenciaObservada} — ${areaMatch.barreras}
-- Ajuste Razonable y Evaluación Estipulados en el PIAR: ${teacherNotes}
+- Ajuste Razonable y Evaluación Estipulados en el PIAR: ${teacherNotes}`;
+
+  return `${contextHeader}
 
 REGLA DE COHERENCIA DISCIPLINAR ESTRICTA:
 Todo el contenido (las 5 diapositivas, los 4 bloques de audio, las 4 escenas del video-guía, los juegos didácticos y las 5 preguntas del examen) debe pertenecer 100% al dominio real de "${subject}" y al tema "${topic}". Por ejemplo, si el área es Educación Física o Artes, usa ejemplos motrices, deportivos o expresivos reales — nunca metas problemas matemáticos ni fórmulas fuera de contexto.
@@ -711,7 +920,7 @@ async function invokeDirectGeminiFallback(
     const [meta, base64Data] = evidenceImageBase64.split('base64,');
     const mimeMatch = meta.match(/data:(.*?);/);
     const mimeType = mimeMatch ? mimeMatch[1] : 'image/jpeg';
-    if (base64Data && mimeType.startsWith('image/')) {
+    if (base64Data && (mimeType.startsWith('image/') || mimeType === 'application/pdf')) {
       parts.push({ inline_data: { mime_type: mimeType, data: base64Data } });
     }
   }
@@ -884,11 +1093,13 @@ async function invokeSecureGeminiFunction(
 export function computePiarAnalysisFingerprint(piar) {
   const data = piar?.data || {};
   const payload = JSON.stringify({
+    studentOrigin: data?.studentOrigin || 'piar',
     nombre: piar?.nombre || data?.estudianteNombre || '',
     grado: piar?.grado || data?.grado || '',
     anexo1: data?.anexo1 || null,
     anexo2: data?.anexo2 || null,
-    anexo3: data?.anexo3 || null
+    anexo3: data?.anexo3 || null,
+    universityProfile: data?.universityProfile || null
   });
   let hash = 2166136261;
   for (let i = 0; i < payload.length; i += 1) {
@@ -915,6 +1126,47 @@ function isValidPiarAnalysis(parsed) {
 }
 
 function buildPiarAnalysisPrompt(piar, profile) {
+  if (profile.isUniversity) {
+    const realSubjects =
+      profile.ajustesPorArea.length > 0
+        ? profile.ajustesPorArea
+            .map(
+              (a) =>
+                `- ${a.asignatura}: Meta="${a.objetivos}" | Barrera="${a.barreras}" | Apoyo="${a.ajustes}"`
+            )
+            .join('\n')
+        : 'Sin asignaturas registradas aún';
+
+    return `Eres un asesor pedagógico experto en Educación Superior Inclusiva y Diseño Universal para el Aprendizaje (DUA Universitario).
+Analiza el PERFIL UNIVERSITARIO REAL del estudiante y devuelve un resumen ejecutivo claro, conciso y accionable para que el docente universitario comprenda en 10 segundos cómo acompañar al estudiante.
+
+REGLAS ESTRICTAS:
+1. Basa tu análisis EXCLUSIVAMENTE en los datos reales proporcionados abajo. No hables de PIAR escolar ni de acudientes.
+2. NUNCA inventes diagnósticos médicos ni barreras que no estén escritas.
+3. Si faltan campos importantes (ej. estilo de aprendizaje o asignaturas), menciónalo constructivamente en "alertasPrioritarias".
+4. Escribe en español profesional, claro y directo.
+5. Responde ÚNICAMENTE con un objeto JSON válido con esta estructura exacta:
+{
+  "resumenEjecutivo": "2 a 3 oraciones claras sintetizando el perfil universitario actual y su foco de acompañamiento.",
+  "fortalezas": ["Máximo 3 puntos breves con fortalezas o recursos académicos del estudiante"],
+  "barrerasClave": ["Máximo 3 barreras o retos académicos detectados en el perfil"],
+  "estrategiasAula": ["Máximo 3 acciones concretas y aplicables en clase universitaria o tutoría"],
+  "alertasPrioritarias": ["Máximo 3 campos útiles por completar en el perfil universitario (vacío [] si está completo)"],
+  "acuerdoHogar": "1 oración breve sobre los acuerdos de estudio autónomo y acompañamiento docente."
+}
+
+PERFIL UNIVERSITARIO REAL:
+- Nombre: ${profile.nombreCompleto}
+- Edad: ${profile.edad || 'No registrada'} | Programa: ${profile.programaAcademico} | Semestre: ${profile.semestre} | Modalidad: ${profile.modalidad}
+- Universidad: ${profile.institucionEducativa}
+- Estilo de aprendizaje: ${profile.estiloAprendizaje}
+- Fortalezas: ${profile.fortalezasUniversitarias}
+- Necesidades de apoyo: ${profile.necesidadesApoyo}
+- Acuerdos de acompañamiento: ${profile.compromisosAula}
+- Asignaturas registradas (${profile.ajustesPorArea.length}):
+${realSubjects}`;
+  }
+
   const data = piar?.data || {};
   const est = data?.anexo1?.estudiante || {};
   const salud = data?.anexo1?.salud || {};
@@ -988,6 +1240,70 @@ ${realAreas}
 }
 
 function buildLocalPiarAnalysisFallback(piar, profile) {
+  if (profile.isUniversity) {
+    const up = piar?.data?.universityProfile || {};
+    const subjectsCount = profile.ajustesPorArea.length;
+    const subjectNames = profile.ajustesPorArea
+      .slice(0, 4)
+      .map((a) => a.asignatura)
+      .join(', ');
+
+    const fortalezas = [];
+    if (up.fortalezas?.trim()) fortalezas.push(up.fortalezas.trim());
+    if (subjectsCount > 0) {
+      fortalezas.push(
+        `Registra ${subjectsCount} ${subjectsCount === 1 ? 'asignatura activa' : 'asignaturas activas'} (${subjectNames}${subjectsCount > 4 ? '…' : ''}).`
+      );
+    }
+    if (up.estiloAprendizaje?.trim()) {
+      fortalezas.push(`Estilo de aprendizaje identificado: ${up.estiloAprendizaje.trim()}.`);
+    }
+    if (fortalezas.length === 0) {
+      fortalezas.push(`Perfil activo en ${profile.programaAcademico} (${profile.semestre}).`);
+    }
+
+    const barrerasClave = [];
+    if (up.necesidadesApoyo?.trim()) barrerasClave.push(up.necesidadesApoyo.trim());
+    profile.ajustesPorArea.slice(0, 2).forEach((a) => {
+      if (a.barreras && a.barreras !== up.necesidadesApoyo?.trim()) {
+        barrerasClave.push(`${a.asignatura}: ${a.barreras}`);
+      }
+    });
+    if (barrerasClave.length === 0) {
+      barrerasClave.push('Aún no se han registrado barreras específicas en el perfil universitario.');
+    }
+
+    const estrategiasAula = [];
+    profile.ajustesPorArea.slice(0, 3).forEach((a) => {
+      if (a.ajustes) estrategiasAula.push(`${a.asignatura}: ${a.ajustes}`);
+    });
+    if (estrategiasAula.length === 0) {
+      estrategiasAula.push('Usar esquemas visuales, ejemplos aplicados de la carrera y evaluación por hitos.');
+    }
+
+    const alertasPrioritarias = [];
+    if (!up.estiloAprendizaje?.trim()) {
+      alertasPrioritarias.push('Completa el estilo de aprendizaje para afinar las diapositivas y cápsulas IA.');
+    }
+    if (!up.necesidadesApoyo?.trim()) {
+      alertasPrioritarias.push('Registra las necesidades de apoyo o barreras observadas en clase.');
+    }
+    if (subjectsCount === 0) {
+      alertasPrioritarias.push('Agrega al menos una asignatura universitaria para generar material adaptativo.');
+    }
+
+    return {
+      resumenEjecutivo: `${profile.nombreCompleto} cursa ${profile.semestre} de ${profile.programaAcademico} (${profile.modalidad}) en ${profile.institucionEducativa}, con ${subjectsCount} ${subjectsCount === 1 ? 'asignatura registrada' : 'asignaturas registradas'} para acompañamiento DUA en el Aula IA.`,
+      fortalezas: fortalezas.slice(0, 3),
+      barrerasClave: barrerasClave.slice(0, 3),
+      estrategiasAula: estrategiasAula.slice(0, 3),
+      alertasPrioritarias: alertasPrioritarias.slice(0, 3),
+      acuerdoHogar:
+        up.acuerdosAcompanamiento?.trim() ||
+        'Definir acuerdos de tutoría, entregas parciales y estudio autónomo con el estudiante.'
+    };
+  }
+
   const data = piar?.data || {};
   const flags = profile.realDataFlags || {};
   const areasCount = profile.ajustesPorArea.length;
@@ -1105,6 +1421,276 @@ export async function analyzeStudentPiarWithGemini(piar, { onProgress = null } =
   };
 }
 
+const UNIVERSITY_DOMAIN_LEXICON = [
+  {
+    id: 'tech_data',
+    label: 'Ciencia de Datos / Ingeniería de Software',
+    keywords: [
+      'datos', 'dataset', 'python', 'sql', 'algoritm', 'software', 'programac', 'código', 'codigo',
+      'limpieza', 'machine learning', 'modelo', 'variable', 'dataframe', 'pandas', 'estadístic',
+      'estadistic', 'base de datos', 'servidor', 'api', 'arquitectura', 'grafo', 'árbol', 'arbol',
+      'computac', 'red neuronal', 'inteligencia artificial', 'nulo', 'outlier', 'etl', 'sistema'
+    ]
+  },
+  {
+    id: 'natural_sciences',
+    label: 'Ciencias Naturales / Biología / Química',
+    keywords: [
+      'fotosíntesis', 'fotosintesis', 'célula', 'celula', 'ecosistema', 'clorofila', 'organismo',
+      'biodiversidad', 'planta', 'animal', 'mitosis', 'adn', 'genética', 'genetica', 'molécula',
+      'molecula', 'átomo', 'atomo', 'reacción química', 'reaccion quimica', 'biolog', 'botánic',
+      'botanic', 'anatomía', 'anatomia', 'respiración celular', 'cadena alimenticia', 'vertebrado'
+    ]
+  },
+  {
+    id: 'law_social',
+    label: 'Derecho / Ciencias Sociales / Humanidades',
+    keywords: [
+      'constitución', 'constitucion', 'artículo', 'articulo', 'ley', 'jurisprudencia', 'derecho',
+      'contrato', 'demanda', 'tutela', 'tribunal', 'código civil', 'penal', 'historia', 'filosofía',
+      'filosofia', 'sociolog', 'política', 'politica', 'ética', 'etica', 'ciudadanía', 'ciudadania'
+    ]
+  },
+  {
+    id: 'health_psych',
+    label: 'Salud / Medicina / Psicología',
+    keywords: [
+      'paciente', 'clínico', 'clinico', 'diagnóstico', 'diagnostico', 'síntoma', 'sintoma',
+      'terapia', 'psicolog', 'neurolog', 'enfermería', 'enfermeria', 'fármaco', 'farmaco',
+      'salud mental', 'conducta', 'cognitivo', 'patología', 'patologia', 'tratamiento'
+    ]
+  },
+  {
+    id: 'admin_finance',
+    label: 'Administración / Contabilidad / Economía',
+    keywords: [
+      'balance', 'contabilidad', 'finanza', 'presupuesto', 'mercado', 'empresa', 'marketing',
+      'inversión', 'inversion', 'macroeconomía', 'microeconomía', 'oferta', 'demanda económica',
+      'estado financiero', 'activo', 'pasivo', 'patrimonio', 'gerencia', 'costos'
+    ]
+  }
+];
+
+function detectLexiconDomain(text = '') {
+  const norm = String(text || '').toLowerCase();
+  let best = { id: null, label: '', score: 0 };
+  UNIVERSITY_DOMAIN_LEXICON.forEach((entry) => {
+    let hits = 0;
+    entry.keywords.forEach((kw) => {
+      if (norm.includes(kw)) hits += 1;
+    });
+    if (hits > best.score) {
+      best = { id: entry.id, label: entry.label, score: hits };
+    }
+  });
+  return best;
+}
+
+function isValidStudyDocumentAnalysis(parsed) {
+  return (
+    parsed &&
+    typeof parsed === 'object' &&
+    typeof parsed.perteneceAlCurso === 'boolean' &&
+    typeof parsed.justificacionPertinencia === 'string' &&
+    parsed.justificacionPertinencia.trim().length >= 12
+  );
+}
+
+/**
+ * Evaluador local determinista de coherencia disciplinar y plan de tratamiento DUA
+ * (usado como respaldo cuando Gemini no responde y para pruebas unitarias).
+ */
+export function evaluateLocalStudyDocumentCoherence(courseArea = {}, studyDocument = {}, profile = {}) {
+  const courseName = courseArea?.displayArea || courseArea?.asignatura || courseArea?.area || 'Curso Universitario';
+  const courseGoal = courseArea?.objetivos || '';
+  const courseDifficulty = courseArea?.barreras || profile?.necesidadesApoyo || 'Carga cognitiva en contenidos extensos.';
+  const courseSupport = courseArea?.ajustes || profile?.estiloAprendizaje || 'Explicación visual paso a paso y ejemplos aplicados.';
+  const programName = profile?.programaAcademico || '';
+  const facultyName = profile?.facultad || '';
+
+  const courseContextText = `${courseName} ${courseGoal} ${programName} ${facultyName}`;
+  const docText = `${studyDocument?.fileName || ''} ${studyDocument?.textContent || ''}`.trim();
+
+  const courseDomain = detectLexiconDomain(courseContextText);
+  const docDomain = detectLexiconDomain(docText);
+
+  const courseTokens = courseContextText
+    .toLowerCase()
+    .split(/[^a-záéíóúñ0-9]+/i)
+    .filter((t) => t.length >= 4);
+  const docLower = docText.toLowerCase();
+  const tokenHits = courseTokens.filter((t) => docLower.includes(t)).length;
+
+  const isBinaryWithoutText = !studyDocument?.textContent && Boolean(studyDocument?.fileDataUrl);
+  const hasStrongDomainConflict =
+    Boolean(courseDomain.id && docDomain.id && courseDomain.id !== docDomain.id && docDomain.score >= 2 && tokenHits === 0);
+
+  const perteneceAlCurso = !hasStrongDomainConflict;
+  const nivelCoherencia = hasStrongDomainConflict
+    ? 'baja'
+    : tokenHits >= 2 || (courseDomain.id && courseDomain.id === docDomain.id)
+      ? 'alta'
+      : 'media';
+  const porcentajeCoherencia = hasStrongDomainConflict
+    ? 18
+    : nivelCoherencia === 'alta'
+      ? 88
+      : 70;
+
+  const temaDetectadoEnDocumento = hasStrongDomainConflict
+    ? `Contenido de ${docDomain.label} ("${studyDocument?.fileName || 'documento'}")`
+    : studyDocument?.fileName || courseGoal || courseName;
+
+  const areaDetectada = docDomain.label || courseDomain.label || programName || 'Área académica general';
+
+  const justificacionPertinencia = hasStrongDomainConflict
+    ? `El material cargado corresponde principalmente a ${docDomain.label}, lo cual no coincide con el curso seleccionado "${courseName}"${programName ? ` (${programName})` : ''}. Cambia el documento o selecciona el curso correcto antes de generar.`
+    : isBinaryWithoutText
+      ? `Documento "${studyDocument?.fileName}" adjuntado para "${courseName}". La verificación profunda del archivo se completará automáticamente con Gemini al generar.`
+      : `El material suministrado guarda coherencia con "${courseName}" y puede adaptarse aplicando los criterios DUA del estudiante.`;
+
+  const temasClaveExtraidos = studyDocument?.textContent
+    ? studyDocument.textContent
+        .split(/[\n.;]+/)
+        .map((s) => s.trim())
+        .filter((s) => s.length >= 12)
+        .slice(0, 3)
+        .map((s) => (s.length > 90 ? `${s.slice(0, 87)}…` : s))
+    : [courseGoal || `Fundamentos clave de ${courseName}`];
+
+  return {
+    perteneceAlCurso,
+    nivelCoherencia,
+    porcentajeCoherencia,
+    temaDetectadoEnDocumento,
+    areaDetectada,
+    justificacionPertinencia,
+    temasClaveExtraidos,
+    planTratamientoDua: perteneceAlCurso
+      ? `Se estructurará el contenido de "${studyDocument?.fileName || courseName}" en pasos claros para atender la dificultad "${courseDifficulty}" aplicando el apoyo DUA "${courseSupport}".`
+      : 'No se recomienda generar material adaptativo con este documento hasta cargar un recurso alineado al curso.',
+    adaptacionesPorRecurso: {
+      diapositivas: `5 láminas progresivas aplicando "${courseSupport}".`,
+      audioYVideo: `Explicación pausada con ejemplos de ${courseName} reduciendo "${courseDifficulty}".`,
+      juegosYEvaluacion: 'Retos breves y preguntas aplicadas directamente sobre el material suministrado.'
+    },
+    analyzedAt: new Date().toISOString(),
+    engineMode: 'local',
+    model: 'verificador-local'
+  };
+}
+
+function buildStudyDocAnalysisPrompt({ profile, courseArea, studyDocument }) {
+  const courseName = courseArea?.displayArea || courseArea?.asignatura || courseArea?.area || 'Curso Universitario';
+  const courseGoal = courseArea?.objetivos || `Dominar los fundamentos de ${courseName}`;
+  const courseDifficulty = courseArea?.barreras || profile?.necesidadesApoyo || 'Sin dificultad específica registrada';
+  const courseSupport = courseArea?.ajustes || profile?.estiloAprendizaje || 'Apoyo visual paso a paso y ejemplos aplicados';
+
+  const docContentBlock = studyDocument?.textContent
+    ? `CONTENIDO TEXTUAL DEL DOCUMENTO ("${studyDocument.fileName || 'Material'}"):\n"""\n${studyDocument.textContent.slice(0, 12000)}\n"""`
+    : `ARCHIVO ADJUNTO: "${studyDocument?.fileName || 'Documento'}" (${studyDocument?.mimeType || 'archivo'}). Lee cuidadosamente el PDF o imagen adjunto para extraer su tema real y verificar su pertinencia.`;
+
+  return `Eres un Auditor Académico y Especialista en Diseño Universal para el Aprendizaje (DUA Universitario).
+Tu tarea es realizar DOS verificaciones rigurosas sobre el documento de estudio suministrado por el docente ANTES de generar diapositivas, audio, video, juegos y examen:
+
+1. VERIFICACIÓN DE PERTINENCIA DISCIPLINAR (CRÍTICA):
+   - Determina si el documento suministrado REALMENTE pertenece al curso seleccionado ("${courseName}") y al programa académico ("${profile.programaAcademico}").
+   - Ejemplo de incoherencia: si el curso es "Ciencia de Datos" y el documento trata sobre "Fotosíntesis / Ciencias Naturales" o "Derecho Romano", DEBES responder "perteneceAlCurso": false y "nivelCoherencia": "baja".
+   - Solo marca "perteneceAlCurso": true si el tema del documento pertenece al curso o es un prerrequisito/fundamento directo de él.
+
+2. PLAN DE TRATAMIENTO PEDAGÓGICO DUA:
+   - Si pertenece al curso, diseña cómo tratar la información de ESE documento específicamente para este estudiante universitario, cruzando:
+     * Dificultad observada en el curso: "${courseDifficulty}"
+     * Apoyo DUA sugerido en el curso: "${courseSupport}"
+     * Estilo de aprendizaje y fortalezas: "${profile.estiloAprendizaje}" | "${profile.fortalezasUniversitarias}"
+
+CONTEXTO DEL ESTUDIANTE Y CURSO:
+- Programa Académico: ${profile.programaAcademico} (${profile.semestre} · ${profile.modalidad})${profile.facultad ? ` | Facultad: ${profile.facultad}` : ''}
+- Curso seleccionado: ${courseName}
+- Meta académica del curso: ${courseGoal}
+- Dificultad observada: ${courseDifficulty}
+- Apoyo DUA sugerido: ${courseSupport}
+
+${docContentBlock}
+
+Responde ÚNICAMENTE con un objeto JSON válido con esta estructura exacta:
+{
+  "perteneceAlCurso": true,
+  "nivelCoherencia": "alta | media | baja",
+  "porcentajeCoherencia": 92,
+  "temaDetectadoEnDocumento": "Tema real principal que trata el documento",
+  "areaDetectada": "Disciplina o área real del documento",
+  "justificacionPertinencia": "1 a 2 oraciones claras explicando por qué corresponde o NO corresponde al curso seleccionado.",
+  "temasClaveExtraidos": ["Tema clave 1 del documento", "Tema clave 2", "Tema clave 3"],
+  "planTratamientoDua": "2 oraciones concretas explicando cómo se transformará este documento aplicando la dificultad observada y el apoyo DUA del curso.",
+  "adaptacionesPorRecurso": {
+    "diapositivas": "Cómo se estructurarán las 5 diapositivas para este estudiante",
+    "audioYVideo": "Cómo se enfocará el audio y video-guía",
+    "juegosYEvaluacion": "Cómo se diseñarán los 4 juegos y las 5 preguntas del examen"
+  }
+}`;
+}
+
+/**
+ * Analiza y verifica con Gemini IA si un documento de estudio universitario corresponde al curso
+ * seleccionado y construye el Plan de Tratamiento DUA usando la dificultad y apoyo del estudiante.
+ */
+export async function analyzeUniversityStudyDocumentWithGemini({
+  piar,
+  courseArea,
+  studyDocument,
+  onProgress = null
+}) {
+  const profile = extractStudentPedagogicalProfile(piar);
+  const promptText = buildStudyDocAnalysisPrompt({ profile, courseArea, studyDocument });
+  const attachment = studyDocument?.fileDataUrl || null;
+
+  onProgress?.('Verificando pertinencia del documento con el curso y criterios DUA...');
+  const remote =
+    (await invokeVercelGeminiApi(promptText, attachment, onProgress, isValidStudyDocumentAnalysis)) ||
+    (await invokeSecureGeminiFunction(promptText, attachment, isValidStudyDocumentAnalysis)) ||
+    (await invokeDirectGeminiFallback(promptText, attachment, onProgress, isValidStudyDocumentAnalysis));
+
+  if (remote?.data) {
+    const rawLevel = String(remote.data.nivelCoherencia || '').toLowerCase();
+    const nivelCoherencia = ['alta', 'media', 'baja'].includes(rawLevel)
+      ? rawLevel
+      : remote.data.perteneceAlCurso
+        ? 'alta'
+        : 'baja';
+    const pct = Number(remote.data.porcentajeCoherencia);
+    const porcentajeCoherencia = Number.isFinite(pct)
+      ? Math.min(100, Math.max(0, Math.round(pct)))
+      : remote.data.perteneceAlCurso
+        ? 90
+        : 20;
+
+    return {
+      perteneceAlCurso: Boolean(remote.data.perteneceAlCurso),
+      nivelCoherencia,
+      porcentajeCoherencia,
+      temaDetectadoEnDocumento: String(
+        remote.data.temaDetectadoEnDocumento || studyDocument?.fileName || courseArea?.displayArea || ''
+      ).trim(),
+      areaDetectada: String(remote.data.areaDetectada || profile.programaAcademico || '').trim(),
+      justificacionPertinencia: String(remote.data.justificacionPertinencia || '').trim(),
+      temasClaveExtraidos: sanitizeStringList(remote.data.temasClaveExtraidos, 4),
+      planTratamientoDua: String(remote.data.planTratamientoDua || '').trim(),
+      adaptacionesPorRecurso: {
+        diapositivas: String(remote.data.adaptacionesPorRecurso?.diapositivas || '').trim(),
+        audioYVideo: String(remote.data.adaptacionesPorRecurso?.audioYVideo || '').trim(),
+        juegosYEvaluacion: String(remote.data.adaptacionesPorRecurso?.juegosYEvaluacion || '').trim()
+      },
+      analyzedAt: new Date().toISOString(),
+      engineMode: 'gemini',
+      model: remote.model || 'gemini'
+    };
+  }
+
+  onProgress?.('Gemini no respondió; ejecutando verificación local de coherencia del documento...');
+  return evaluateLocalStudyDocumentCoherence(courseArea, studyDocument, profile);
+}
+
 /**
  * Genera el paquete adaptativo con Gemini (vía Edge Function segura o respaldo con API key local)
  * o con el motor psicopedagógico local nutrido con los datos reales del PIAR del estudiante.
@@ -1116,6 +1702,7 @@ export async function generateAdaptivePackageWithGemini({
   carenciaObservada = '',
   teacherNotes = '',
   evidenceImageBase64 = null,
+  studyDocument = null,
   maxAttempts = 3,
   onProgress = null
 }) {
@@ -1154,19 +1741,25 @@ export async function generateAdaptivePackageWithGemini({
     `Barrera detectada en Anexo 2 del PIAR: "${areaMatch.barreras}". Ajuste Razonable del PIAR: "${areaMatch.ajustes}". Evaluación PIAR: "${areaMatch.evaluacion}".`;
 
   {
+    const effectiveAttachment = studyDocument?.fileDataUrl || evidenceImageBase64 || null;
     const promptText = buildGeminiPrompt({
       profile,
       subject: finalSubject,
       topic: finalTopic,
       carenciaObservada: finalCarencia,
-      teacherNotes: finalNotes
+      teacherNotes: finalNotes,
+      studyDocument
     });
 
-    onProgress?.('Leyendo el PIAR y preparando la meta de aprendizaje para el Agente IA...');
+    onProgress?.(
+      profile.isUniversity && studyDocument
+        ? `Leyendo "${studyDocument.fileName}" y aplicando los criterios del curso...`
+        : 'Leyendo el perfil y preparando la meta de aprendizaje para el Agente IA...'
+    );
     const remote =
-      (await invokeVercelGeminiApi(promptText, evidenceImageBase64, onProgress)) ||
-      (await invokeSecureGeminiFunction(promptText, evidenceImageBase64)) ||
-      (await invokeDirectGeminiFallback(promptText, evidenceImageBase64, onProgress));
+      (await invokeVercelGeminiApi(promptText, effectiveAttachment, onProgress)) ||
+      (await invokeSecureGeminiFunction(promptText, effectiveAttachment)) ||
+      (await invokeDirectGeminiFallback(promptText, effectiveAttachment, onProgress));
     if (remote?.data) {
       onProgress?.('Validando coherencia entre diapositivas, juegos y examen...');
       return buildCompletePackageObject({

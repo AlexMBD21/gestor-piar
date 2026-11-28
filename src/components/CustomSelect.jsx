@@ -17,12 +17,19 @@ export default function CustomSelect({
   const triggerRef = useRef(null);
   const dropdownRef = useRef(null);
 
-  // Normalizar opciones: soporta ['opcion1', 'opcion2'] o [{ value: '', label: '' }]
+  // Normalizar opciones: soporta ['opcion1'] o [{ value, label, sublabel?, badge?, badgeTone?, group? }]
   const normalizedOptions = options.map(opt => {
     if (typeof opt === 'object' && opt !== null) {
-      return { value: opt.value, label: opt.label || opt.value };
+      return {
+        value: opt.value,
+        label: opt.label || opt.value,
+        sublabel: opt.sublabel || '',
+        badge: opt.badge || '',
+        badgeTone: opt.badgeTone || '',
+        group: opt.group || ''
+      };
     }
-    return { value: opt, label: opt };
+    return { value: opt, label: opt, sublabel: '', badge: '', badgeTone: '', group: '' };
   });
 
   // Encontrar opción seleccionada
@@ -110,7 +117,22 @@ export default function CustomSelect({
         aria-expanded={isOpen}
       >
         <span className={`custom-select-value ${!selectedOption ? 'placeholder' : ''}`}>
-          {selectedOption ? selectedOption.label : placeholder}
+          {selectedOption ? (
+            <span className="custom-select-trigger-content">
+              {selectedOption.badge && (
+                <span className={`custom-select-badge ${selectedOption.badgeTone}`}>
+                  {selectedOption.badge}
+                </span>
+              )}
+              <span className="custom-select-trigger-label">
+                {selectedOption.sublabel
+                  ? `${selectedOption.label} — ${selectedOption.sublabel}`
+                  : selectedOption.label}
+              </span>
+            </span>
+          ) : (
+            placeholder
+          )}
         </span>
         <span className="material-symbols-outlined custom-select-arrow">
           expand_more
@@ -134,22 +156,42 @@ export default function CustomSelect({
           {normalizedOptions.length === 0 ? (
             <div className="custom-select-empty">No hay opciones disponibles</div>
           ) : (
-            normalizedOptions.map((opt) => {
+            normalizedOptions.map((opt, idx) => {
               const isSelected = String(opt.value) === String(value);
+              const prevGroup = idx > 0 ? normalizedOptions[idx - 1].group : '';
+              const showGroupHeader = Boolean(opt.group && opt.group !== prevGroup);
               return (
-                <div
-                  key={String(opt.value)}
-                  className={`custom-select-option ${isSelected ? 'selected' : ''}`}
-                  onClick={() => handleSelectOption(opt.value)}
-                  role="option"
-                  aria-selected={isSelected}
-                >
-                  <span>{opt.label}</span>
-                  {isSelected && (
-                    <span className="material-symbols-outlined option-check">
-                      check
-                    </span>
+                <div key={String(opt.value)}>
+                  {showGroupHeader && (
+                    <div className="custom-select-group-header" role="presentation">
+                      {opt.group}
+                    </div>
                   )}
+                  <div
+                    className={`custom-select-option ${isSelected ? 'selected' : ''}`}
+                    onClick={() => handleSelectOption(opt.value)}
+                    role="option"
+                    aria-selected={isSelected}
+                  >
+                    <span className="custom-select-option-main">
+                      {opt.badge && (
+                        <span className={`custom-select-badge ${opt.badgeTone}`}>
+                          {opt.badge}
+                        </span>
+                      )}
+                      <span className="custom-select-option-text">
+                        <span className="custom-select-option-label">{opt.label}</span>
+                        {opt.sublabel && (
+                          <span className="custom-select-option-sublabel">{opt.sublabel}</span>
+                        )}
+                      </span>
+                    </span>
+                    {isSelected && (
+                      <span className="material-symbols-outlined option-check">
+                        check
+                      </span>
+                    )}
+                  </div>
                 </div>
               );
             })

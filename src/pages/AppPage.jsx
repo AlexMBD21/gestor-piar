@@ -25,7 +25,7 @@ const VALID_TABS = new Set([
   'tab-admin'
 ]);
 
-const VALID_IA_SUBTABS = new Set(['ia-studio', 'ia-mirror', 'ia-analytics']);
+const VALID_IA_SUBTABS = new Set(['ia-university', 'ia-studio', 'ia-mirror', 'ia-analytics']);
 
 function loadSavedTab(isSuperAdmin) {
   try {
@@ -133,7 +133,12 @@ export default function AppPage() {
     'tab-anexo2': activeStudent ? activeStudent.nombre : 'Anexo 2',
     'tab-anexo3': activeStudent ? activeStudent.nombre : 'Anexo 3',
     'tab-preview': 'Vista Previa',
-    'tab-aula-ia': aulaActiveStudent ? `Aula IA · ${aulaActiveStudent.nombre}` : 'Aula Adaptativa IA',
+    'tab-aula-ia':
+      activeIaSubTab === 'ia-university'
+        ? 'Panel Universitario · Aula IA'
+        : aulaActiveStudent
+          ? `Aula IA · ${aulaActiveStudent.nombre}`
+          : 'Aula Adaptativa IA',
     'tab-admin': 'Administración'
   };
   const headerTitle = tabTitles[activeTab] || 'Gestor PIAR';

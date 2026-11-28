@@ -4,16 +4,19 @@ import { supabase } from '../lib/supabaseClient';
 import {
   generateAdaptivePackageWithGemini,
   analyzeStudentPiarWithGemini,
+  analyzeUniversityStudyDocumentWithGemini,
   extractYoutubeVideoId
 } from '../lib/piarAiEngine';
 import { syncStudentActivityToCloud } from '../lib/studentAccessService';
 import { ensureVerifiedPackageYoutube } from '../lib/youtubeVerifier';
+import { buildCourseDocKey } from '../lib/studyDocumentUtils';
 
 const AulaIaContext = createContext(null);
 
 const STORAGE_PACKAGES_KEY = 'piar_aula_ia_packages_v3';
 const STORAGE_ACTIVITY_KEY = 'piar_aula_ia_activity_v3';
 const STORAGE_ANALYSIS_KEY = 'piar_aula_ia_analysis_v1';
+const STORAGE_COURSE_DOCS_KEY = 'piar_aula_ia_course_docs_v1';
 const STUDENT_SESSION_KEY = 'piar_student_session_v1';
 const AULA_ACTIVE_STUDENT_STORAGE_KEY = 'aula_ia_active_student_id';
 
@@ -57,6 +60,7 @@ export function AulaIaProvider({ children }) {
   const [packagesByStudent, setPackagesByStudent] = useState({});
   const [activityByPackage, setActivityByPackage] = useState({});
   const [piarAnalysisByStudent, setPiarAnalysisByStudent] = useState({});
+  const [courseDocsByKey, setCourseDocsByKey] = useState({});
   const [aulaStudentId, setAulaStudentIdState] = useState(() => {
     try {
       return window.sessionStorage.getItem(AULA_ACTIVE_STUDENT_STORAGE_KEY) || null;
@@ -90,6 +94,7 @@ export function AulaIaProvider({ children }) {
         const storedPackages = await localforage.getItem(STORAGE_PACKAGES_KEY);
         const storedActivity = await localforage.getItem(STORAGE_ACTIVITY_KEY);
         const storedAnalysis = await localforage.getItem(STORAGE_ANALYSIS_KEY);
+        const storedCourseDocs = await localforage.getItem(STORAGE_COURSE_DOCS_KEY);
         if (mounted) {
           if (storedPackages && typeof storedPackages === 'object') {
             setPackagesByStudent(storedPackages);
@@ -105,6 +110,11 @@ export function AulaIaProvider({ children }) {
             setPiarAnalysisByStudent(storedAnalysis);
           } else {
             setPiarAnalysisByStudent({});
+          }
+          if (storedCourseDocs && typeof storedCourseDocs === 'object') {
+            setCourseDocsByKey(storedCourseDocs);
+          } else {
+            setCourseDocsByKey({});
           }
           setReady(true);
         }
@@ -142,6 +152,71 @@ export function AulaIaProvider({ children }) {
       console.warn('[AulaIaContext] Error guardando análisis del PIAR:', err);
     }
   }, []);
+
+  const persistCourseDocs = useCallback(async (nextDocs) => {
+    try {
+      await localforage.setItem(STORAGE_COURSE_DOCS_KEY, nextDocs);
+    } catch (err) {
+      console.warn('[AulaIaContext] Error guardando documentos de estudio:', err);
+    }
+  }, []);
+
+  const saveCourseStudyDocument = useCallback(
+    (studentId, courseLabel, docObj) => {
+      const key = buildCourseDocKey(studentId, courseLabel);
+      if (!key || !docObj) return;
+      setCourseDocsByKey((prev) => {
+        const next = { ...prev, [key]: { ...docObj, courseKey: key } };
+        persistCourseDocs(next);
+        return next;
+      });
+    },
+    [persistCourseDocs]
+  );
+
+  const removeCourseStudyDocument = useCallback(
+    (studentId, courseLabel) => {
+      const key = buildCourseDocKey(studentId, courseLabel);
+      if (!key) return;
+      setCourseDocsByKey((prev) => {
+        if (!prev[key]) return prev;
+        const next = { ...prev };
+        delete next[key];
+        persistCourseDocs(next);
+        return next;
+      });
+    },
+    [persistCourseDocs]
+  );
+
+  const analyzeCourseStudyDocument = useCallback(
+    async (piar, courseArea, docObj, { onProgress = null } = {}) => {
+      const courseLabel = courseArea?.displayArea || courseArea?.asignatura || courseArea?.area || '';
+      const key = buildCourseDocKey(piar?.id, courseLabel);
+      if (!key || !docObj) return null;
+      const analysis = await analyzeUniversityStudyDocumentWithGemini({
+        piar,
+        courseArea,
+        studyDocument: docObj,
+        onProgress
+      });
+      setCourseDocsByKey((prev) => {
+        const current = prev[key] || docObj;
+        const next = {
+          ...prev,
+          [key]: {
+            ...current,
+            analysis,
+            courseKey: key
+          }
+        };
+        persistCourseDocs(next);
+        return next;
+      });
+      return analysis;
+    },
+    [persistCourseDocs]
+  );
 
   const syncActivityIfStudent = useCallback((packageId, updatedActivity) => {
     const creds = readActiveStudentCredentials();
@@ -380,6 +455,7 @@ export function AulaIaProvider({ children }) {
       carenciaObservada,
       teacherNotes,
       evidenceImageBase64,
+      studyDocument = null,
       maxAttempts,
       publishImmediately = false,
       onProgress = null
@@ -391,6 +467,7 @@ export function AulaIaProvider({ children }) {
         carenciaObservada,
         teacherNotes,
         evidenceImageBase64,
+        studyDocument,
         maxAttempts,
         onProgress
       });
@@ -814,6 +891,10 @@ export function AulaIaProvider({ children }) {
         packagesByStudent,
         activityByPackage,
         piarAnalysisByStudent,
+        courseDocsByKey,
+        saveCourseStudyDocument,
+        removeCourseStudyDocument,
+        analyzeCourseStudyDocument,
         hydrateFromPiarRecord,
         hydrateFromStudentLogin,
         refreshActivityFromCloud,

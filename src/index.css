@@ -18235,3 +18235,1561 @@ body.dark-mode .aia-student-review-notice .material-symbols-outlined {
     transition: none !important;
   }
 }
+
+
+/* ==========================================================================
+   ESTUDIANTES UNIVERSITARIOS EN AULA ADAPTATIVA IA (DUA EDUCACIÓN SUPERIOR)
+   ========================================================================== */
+
+.aia-empty-actions-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.aia-context-eyebrow-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.aia-origin-filter-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--bg-app);
+  border: 1px solid var(--border-color);
+}
+
+.aia-origin-filter-pill {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition:
+    background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.aia-origin-filter-pill:hover {
+  color: var(--text-main);
+}
+
+.aia-origin-filter-pill.active {
+  background: var(--primary);
+  color: #ffffff;
+}
+
+.aia-origin-filter-pill:active {
+  transform: scale(0.97);
+}
+
+.aia-context-avatar.is-university {
+  background: linear-gradient(135deg, #2563eb, #4f46e5);
+  color: #ffffff;
+}
+
+.aia-add-uni-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 13px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+.aia-dna-title-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.aia-dna-header-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.aia-origin-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.aia-origin-pill.is-university {
+  background: rgba(37, 99, 235, 0.12);
+  color: #1d4ed8;
+  border: 1px solid rgba(37, 99, 235, 0.25);
+}
+
+body.dark-mode .aia-origin-pill.is-university {
+  background: rgba(96, 165, 250, 0.16);
+  color: #93c5fd;
+  border-color: rgba(96, 165, 250, 0.3);
+}
+
+.aia-btn-danger-icon-sm {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+}
+
+.aia-area-selector-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Modal de Registro / Edición de Estudiante Universitario */
+.aia-confirm-modal.aia-uni-modal {
+  max-width: 760px;
+  width: min(760px, calc(100vw - 32px));
+  max-height: min(90vh, 800px);
+  display: flex;
+  flex-direction: column;
+  padding: 22px 24px;
+  gap: 16px;
+  overflow: hidden;
+  text-align: left;
+}
+
+.aia-uni-block {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--bg-app);
+  border: 1px solid var(--border-color);
+}
+
+.aia-uni-block-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--primary);
+}
+
+.aia-uni-dua-accordion {
+  border-radius: 12px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-app);
+  overflow: hidden;
+}
+
+.aia-uni-dua-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 14px;
+  border: none;
+  background: transparent;
+  color: var(--text-main);
+  font-size: 0.82rem;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background-color 160ms ease;
+}
+
+.aia-uni-dua-toggle:hover {
+  background: rgba(37, 99, 235, 0.05);
+}
+
+.aia-uni-dua-toggle-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--primary);
+}
+
+.aia-uni-dua-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 0 14px 14px;
+  border-top: 1px solid var(--border-color);
+  padding-top: 12px;
+}
+
+.aia-uni-modal-icon {
+  background: rgba(37, 99, 235, 0.12);
+  color: #1d4ed8;
+}
+
+body.dark-mode .aia-uni-modal-icon {
+  background: rgba(96, 165, 250, 0.18);
+  color: #93c5fd;
+}
+
+.aia-uni-step-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--bg-app);
+  border: 1px solid var(--border-color);
+}
+
+.aia-uni-step-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.aia-uni-step-tab:hover {
+  color: var(--text-main);
+}
+
+.aia-uni-step-tab.active {
+  background: var(--bg-card);
+  color: var(--primary);
+  border-color: var(--border-color);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
+}
+
+.aia-uni-step-tab:active {
+  transform: scale(0.98);
+}
+
+.aia-uni-step-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: var(--border-color);
+  color: var(--text-main);
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.aia-uni-step-tab.active .aia-uni-step-num {
+  background: var(--primary);
+  color: #ffffff;
+}
+
+.aia-uni-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  flex: 1;
+}
+
+.aia-uni-form-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+  padding-right: 4px;
+  flex: 1;
+}
+
+.aia-uni-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.aia-uni-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.aia-uni-span-2 {
+  grid-column: span 2;
+}
+
+.aia-uni-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.aia-uni-field label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+.aia-uni-field label .required {
+  color: var(--danger);
+}
+
+.aia-uni-input,
+.aia-uni-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: 10px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-input);
+  color: var(--text-main);
+  font-size: 0.86rem;
+  font-family: inherit;
+  padding: 9px 11px;
+  transition:
+    border-color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.aia-uni-textarea {
+  resize: vertical;
+  min-height: 58px;
+  line-height: 1.4;
+}
+
+.aia-uni-input:focus-visible,
+.aia-uni-textarea:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+  border-color: var(--primary);
+}
+
+.aia-uni-section-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 2px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.aia-uni-section-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border-color);
+}
+
+.aia-uni-subjects-intro {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg-app);
+  border: 1px solid var(--border-color);
+}
+
+.aia-uni-subjects-intro p {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+.aia-uni-subjects-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.aia-uni-subject-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--bg-app);
+  border: 1px solid var(--border-color);
+}
+
+.aia-uni-subject-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.aia-uni-subject-index {
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--primary);
+}
+
+.aia-uni-remove-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    color 160ms ease,
+    transform 140ms ease;
+}
+
+.aia-uni-remove-btn:hover {
+  background: rgba(239, 68, 68, 0.1);
+  color: var(--danger);
+}
+
+.aia-uni-remove-btn:active {
+  transform: scale(0.95);
+}
+
+.aia-uni-modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-color);
+}
+
+@media (max-width: 640px) {
+  .aia-uni-modal {
+    padding: 16px;
+  }
+
+  .aia-uni-grid-2,
+  .aia-uni-grid-3 {
+    grid-template-columns: 1fr;
+  }
+
+  .aia-uni-span-2 {
+    grid-column: span 1;
+  }
+
+  .aia-uni-subjects-intro {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .aia-uni-modal-footer {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aia-origin-filter-pill,
+  .aia-uni-step-tab,
+  .aia-uni-remove-btn {
+    transition: none;
+  }
+}
+
+
+/* ==========================================================================
+   PANEL UNIVERSITARIO (DASHBOARD DE AGENDAMIENTO EN AULA ADAPTATIVA IA)
+   ========================================================================== */
+
+.aia-uni-dash {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.aia-uni-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.aia-uni-kpi-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+}
+
+.aia-uni-kpi-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  flex-shrink: 0;
+}
+
+.aia-uni-kpi-icon.is-primary {
+  background: rgba(37, 99, 235, 0.12);
+  color: #1d4ed8;
+}
+
+.aia-uni-kpi-icon.is-indigo {
+  background: rgba(99, 102, 241, 0.12);
+  color: #4f46e5;
+}
+
+.aia-uni-kpi-icon.is-emerald {
+  background: rgba(16, 185, 129, 0.12);
+  color: #059669;
+}
+
+body.dark-mode .aia-uni-kpi-icon.is-primary {
+  background: rgba(96, 165, 250, 0.16);
+  color: #93c5fd;
+}
+
+body.dark-mode .aia-uni-kpi-icon.is-indigo {
+  background: rgba(129, 140, 248, 0.16);
+  color: #a5b4fc;
+}
+
+body.dark-mode .aia-uni-kpi-icon.is-emerald {
+  background: rgba(52, 211, 153, 0.16);
+  color: #6ee7b7;
+}
+
+.aia-uni-kpi-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.aia-uni-kpi-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.aia-uni-kpi-value {
+  font-size: 1.35rem;
+  line-height: 1.1;
+  font-weight: 800;
+  color: var(--text-main);
+}
+
+.aia-uni-dash-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.aia-uni-dash-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.aia-uni-dash-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.aia-uni-search-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.aia-uni-search-icon {
+  position: absolute;
+  left: 12px;
+  font-size: 18px;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.aia-uni-search-input {
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: 10px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-input);
+  color: var(--text-main);
+  font-size: 0.86rem;
+  font-family: inherit;
+  padding: 9px 36px 9px 38px;
+  transition:
+    border-color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.aia-uni-search-input:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+  border-color: var(--primary);
+}
+
+.aia-uni-search-clear {
+  position: absolute;
+  right: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.aia-uni-search-clear:hover {
+  background: var(--bg-app);
+  color: var(--text-main);
+}
+
+.aia-uni-program-pills {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.aia-uni-dash-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 36px 20px;
+  border-radius: 12px;
+  background: var(--bg-app);
+  border: 1px dashed var(--border-color);
+}
+
+.aia-uni-dash-empty-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  background: rgba(37, 99, 235, 0.1);
+  color: var(--primary);
+  margin-bottom: 12px;
+}
+
+.aia-uni-dash-empty h4 {
+  margin: 0 0 6px;
+  font-size: 1rem;
+  color: var(--text-main);
+}
+
+.aia-uni-dash-empty p {
+  margin: 0 0 18px;
+  max-width: 480px;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.aia-uni-dash-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.aia-uni-dash-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-app);
+  transition:
+    border-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.aia-uni-dash-row:hover {
+  border-color: rgba(37, 99, 235, 0.38);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+  transform: translateY(-1px);
+}
+
+.aia-uni-dash-row.is-active {
+  border-color: var(--primary);
+  background: var(--bg-card);
+}
+
+.aia-uni-row-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+}
+
+.aia-uni-row-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  background: linear-gradient(135deg, #2563eb, #4f46e5);
+  color: #ffffff;
+  font-size: 0.85rem;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.aia-uni-row-info {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+
+.aia-uni-row-title-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.aia-uni-row-name {
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.aia-uni-active-badge {
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.14);
+  color: #047857;
+}
+
+body.dark-mode .aia-uni-active-badge {
+  background: rgba(52, 211, 153, 0.18);
+  color: #6ee7b7;
+}
+
+.aia-uni-row-doc {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
+.aia-uni-row-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+
+.aia-uni-meta-chip {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+.aia-uni-meta-text {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
+.aia-uni-row-subjects {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.aia-uni-subject-chip {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  color: var(--text-main);
+}
+
+.aia-uni-subject-chip.is-more {
+  color: var(--text-muted);
+}
+
+.aia-uni-pkg-count {
+  font-size: 0.73rem;
+  color: var(--text-muted);
+  margin-left: 2px;
+}
+
+.aia-uni-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+@media (max-width: 768px) {
+  .aia-uni-kpi-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .aia-uni-dash-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .aia-uni-row-actions {
+    justify-content: flex-end;
+    padding-top: 8px;
+    border-top: 1px solid var(--border-color);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aia-uni-dash-row {
+    transition: none;
+  }
+}
+
+
+/* ==========================================================================
+   FILTRO SEGMENTADO PIAR / UNIVERSITARIOS Y SELECTOR AGRUPADO EN AULA IA
+   ========================================================================== */
+
+.aia-origin-filter-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.aia-origin-eyebrow {
+  letter-spacing: 0.06em;
+  opacity: 0.82;
+}
+
+.aia-origin-segmented {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  height: 38px;
+  padding: 3px;
+  box-sizing: border-box;
+  border-radius: 11px;
+  background: var(--bg-app);
+  border: 1px solid var(--border-color);
+  isolation: isolate;
+}
+
+.aia-origin-seg-indicator {
+  position: absolute;
+  top: 3px;
+  left: 0;
+  height: calc(100% - 6px);
+  border-radius: 8px;
+  background: var(--bg-card);
+  border: 1px solid rgba(15, 23, 42, 0.07);
+  box-shadow:
+    0 1px 3px rgba(15, 23, 42, 0.08),
+    0 1px 1px rgba(15, 23, 42, 0.04);
+  z-index: 0;
+  pointer-events: none;
+  will-change: transform, width;
+  transition:
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    width 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.aia-origin-seg-indicator.is-piar {
+  border-color: rgba(16, 185, 129, 0.28);
+}
+
+.aia-origin-seg-indicator.is-uni {
+  border-color: rgba(37, 99, 235, 0.28);
+}
+
+body.dark-mode .aia-origin-seg-indicator {
+  border-color: rgba(255, 255, 255, 0.1);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.32);
+}
+
+.aia-origin-seg-btn {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 100%;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+  font-family: inherit;
+  padding: 0 11px;
+  border-radius: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 160ms ease;
+}
+
+.aia-origin-seg-btn:hover:not(:disabled) {
+  color: var(--text-main);
+}
+
+.aia-origin-seg-btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.aia-origin-seg-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.aia-origin-seg-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.aia-origin-seg-btn.active.is-all {
+  color: var(--text-main);
+}
+
+.aia-origin-seg-btn.active.is-piar {
+  color: #047857;
+}
+
+.aia-origin-seg-btn.active.is-uni {
+  color: #1d4ed8;
+}
+
+body.dark-mode .aia-origin-seg-btn.active.is-piar {
+  color: #6ee7b7;
+}
+
+body.dark-mode .aia-origin-seg-btn.active.is-uni {
+  color: #93c5fd;
+}
+
+.aia-origin-seg-icon {
+  font-size: 15px;
+  opacity: 0.85;
+}
+
+.aia-origin-seg-btn.active .aia-origin-seg-icon {
+  opacity: 1;
+}
+
+.aia-origin-seg-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(100, 116, 139, 0.11);
+  color: var(--text-muted);
+  font-size: 0.69rem;
+  font-weight: 700;
+  transition:
+    background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.aia-origin-seg-btn.active.is-all .aia-origin-seg-count {
+  background: rgba(15, 23, 42, 0.09);
+  color: var(--text-main);
+}
+
+.aia-origin-seg-btn.active.is-piar .aia-origin-seg-count {
+  background: rgba(16, 185, 129, 0.14);
+  color: #047857;
+}
+
+.aia-origin-seg-btn.active.is-uni .aia-origin-seg-count {
+  background: rgba(37, 99, 235, 0.14);
+  color: #1d4ed8;
+}
+
+body.dark-mode .aia-origin-seg-btn.active.is-all .aia-origin-seg-count {
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--text-main);
+}
+
+body.dark-mode .aia-origin-seg-btn.active.is-piar .aia-origin-seg-count {
+  background: rgba(52, 211, 153, 0.18);
+  color: #6ee7b7;
+}
+
+body.dark-mode .aia-origin-seg-btn.active.is-uni .aia-origin-seg-count {
+  background: rgba(96, 165, 250, 0.18);
+  color: #93c5fd;
+}
+
+/* Badges y grupos dentro de CustomSelect */
+.custom-select-trigger-content {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.custom-select-trigger-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.custom-select-group-header {
+  padding: 7px 12px 4px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+  background: var(--bg-app);
+  border-bottom: 1px solid var(--border-color);
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.custom-select-option-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.custom-select-option-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 1px;
+}
+
+.custom-select-option-label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: inherit;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.custom-select-option-sublabel {
+  font-size: 0.73rem;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.custom-select-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 6px;
+  border-radius: 5px;
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  flex-shrink: 0;
+}
+
+.custom-select-badge.is-uni {
+  background: rgba(37, 99, 235, 0.13);
+  color: #1d4ed8;
+}
+
+.custom-select-badge.is-piar {
+  background: rgba(16, 185, 129, 0.13);
+  color: #047857;
+}
+
+body.dark-mode .custom-select-badge.is-uni {
+  background: rgba(96, 165, 250, 0.18);
+  color: #93c5fd;
+}
+
+body.dark-mode .custom-select-badge.is-piar {
+  background: rgba(52, 211, 153, 0.18);
+  color: #6ee7b7;
+}
+
+@media (max-width: 768px) {
+  .aia-origin-filter-wrap {
+    width: 100%;
+    align-items: stretch;
+    margin-left: 0;
+  }
+
+  .aia-origin-segmented {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .aia-origin-seg-btn {
+    flex: 1;
+    justify-content: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aia-origin-seg-btn,
+  .aia-origin-seg-indicator,
+  .aia-origin-seg-count {
+    transition: none;
+  }
+}
+
+
+/* ==========================================================================
+   CRITERIOS DUA DEL CURSO Y MATERIAL DE ESTUDIO UNIVERSITARIO (AULA IA)
+   ========================================================================== */
+
+.aia-uni-criteria-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.aia-uni-criteria-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-app);
+}
+
+.aia-uni-criteria-card.is-difficulty {
+  border-left: 3px solid #f59e0b;
+}
+
+.aia-uni-criteria-card.is-support {
+  border-left: 3px solid var(--primary);
+}
+
+.aia-uni-criteria-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--text-muted);
+}
+
+.aia-uni-criteria-card.is-difficulty .aia-uni-criteria-label {
+  color: #b45309;
+}
+
+.aia-uni-criteria-card.is-support .aia-uni-criteria-label {
+  color: var(--primary);
+}
+
+body.dark-mode .aia-uni-criteria-card.is-difficulty .aia-uni-criteria-label {
+  color: #fbbf24;
+}
+
+.aia-uni-criteria-text {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--text-main);
+  line-height: 1.4;
+}
+
+.aia-study-doc-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 13px 15px;
+  border-radius: 12px;
+  border: 1px dashed rgba(37, 99, 235, 0.34);
+  background: rgba(37, 99, 235, 0.03);
+}
+
+body.dark-mode .aia-study-doc-panel {
+  border-color: rgba(96, 165, 250, 0.32);
+  background: rgba(37, 99, 235, 0.07);
+}
+
+.aia-study-doc-empty,
+.aia-study-doc-attached {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.aia-study-doc-file-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+}
+
+.aia-study-doc-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: rgba(37, 99, 235, 0.12);
+  color: var(--primary);
+  flex-shrink: 0;
+}
+
+.aia-study-doc-icon.is-ready {
+  background: rgba(16, 185, 129, 0.14);
+  color: #059669;
+}
+
+body.dark-mode .aia-study-doc-icon.is-ready {
+  background: rgba(52, 211, 153, 0.18);
+  color: #6ee7b7;
+}
+
+.aia-study-doc-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.aia-study-doc-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.aia-study-doc-copy strong {
+  font-size: 0.88rem;
+  color: var(--text-main);
+  word-break: break-word;
+}
+
+.aia-study-doc-copy p {
+  margin: 0;
+  font-size: 0.79rem;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+.aia-study-doc-ready-pill {
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.15);
+  color: #047857;
+}
+
+body.dark-mode .aia-study-doc-ready-pill {
+  background: rgba(52, 211, 153, 0.18);
+  color: #6ee7b7;
+}
+
+.aia-study-doc-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.aia-study-doc-paste-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-color);
+}
+
+.aia-study-doc-paste-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+@media (max-width: 640px) {
+  .aia-uni-criteria-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .aia-study-doc-empty,
+  .aia-study-doc-attached {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .aia-study-doc-actions {
+    justify-content: flex-end;
+  }
+}
+
+
+/* ==========================================================================
+   VERIFICACIÓN DISCIPLINAR Y PLAN DE TRATAMIENTO DUA DEL DOCUMENTO
+   ========================================================================== */
+
+.aia-study-doc-panel.is-verified {
+  border-style: solid;
+  border-color: rgba(16, 185, 129, 0.34);
+  background: rgba(16, 185, 129, 0.03);
+}
+
+.aia-study-doc-panel.is-mismatch {
+  border-style: solid;
+  border-color: rgba(239, 68, 68, 0.42);
+  background: rgba(239, 68, 68, 0.04);
+}
+
+.aia-study-doc-icon.is-mismatch {
+  background: rgba(239, 68, 68, 0.14);
+  color: #dc2626;
+}
+
+.aia-study-doc-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(100, 116, 139, 0.12);
+  color: var(--text-muted);
+}
+
+.aia-study-doc-status-pill.is-checking {
+  background: rgba(37, 99, 235, 0.12);
+  color: var(--primary);
+}
+
+.aia-study-doc-status-pill.is-ready {
+  background: rgba(16, 185, 129, 0.15);
+  color: #047857;
+}
+
+.aia-study-doc-status-pill.is-mismatch {
+  background: rgba(239, 68, 68, 0.15);
+  color: #b91c1c;
+}
+
+body.dark-mode .aia-study-doc-status-pill.is-ready {
+  background: rgba(52, 211, 153, 0.18);
+  color: #6ee7b7;
+}
+
+body.dark-mode .aia-study-doc-status-pill.is-mismatch {
+  background: rgba(248, 113, 113, 0.2);
+  color: #fca5a5;
+}
+
+.aia-doc-analyzing-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  font-size: 0.81rem;
+  color: var(--text-muted);
+}
+
+.aia-doc-mismatch-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 11px 13px;
+  border-radius: 10px;
+  background: rgba(239, 68, 68, 0.08);
+  border: 1px solid rgba(239, 68, 68, 0.28);
+  color: #991b1b;
+}
+
+body.dark-mode .aia-doc-mismatch-box {
+  background: rgba(239, 68, 68, 0.14);
+  color: #fecaca;
+}
+
+.aia-doc-mismatch-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.84rem;
+}
+
+.aia-doc-mismatch-text {
+  margin: 0;
+  font-size: 0.81rem;
+  line-height: 1.45;
+}
+
+.aia-doc-mismatch-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font-size: 0.77rem;
+  opacity: 0.92;
+}
+
+.aia-doc-plan-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 11px 13px;
+  border-radius: 10px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+}
+
+.aia-doc-plan-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.aia-doc-plan-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #047857;
+}
+
+body.dark-mode .aia-doc-plan-eyebrow {
+  color: #6ee7b7;
+}
+
+.aia-doc-plan-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.aia-doc-plan-summary {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--text-main);
+  line-height: 1.48;
+}
+
+.aia-doc-topics-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.aia-doc-topic-chip {
+  font-size: 0.73rem;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--bg-app);
+  border: 1px solid var(--border-color);
+  color: var(--text-main);
+}
+
+.aia-doc-resource-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.aia-doc-resource-item {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--bg-app);
+  border: 1px solid var(--border-color);
+}
+
+.aia-doc-resource-item strong {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--primary);
+}
+
+.aia-doc-resource-item span {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  line-height: 1.38;
+}
+
+@media (max-width: 768px) {
+  .aia-doc-resource-grid {
+    grid-template-columns: 1fr;
+  }
+}

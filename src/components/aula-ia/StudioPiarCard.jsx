@@ -1,4 +1,10 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
+import {
+  ACCEPTED_STUDY_DOC_TYPES,
+  buildPastedStudyDocument,
+  formatBytesCompact,
+  readStudyDocumentFile
+} from '../../lib/studyDocumentUtils';
 
 function formatAnalysisDate(isoString) {
   if (!isoString) return '';
@@ -16,6 +22,13 @@ function formatAnalysisDate(isoString) {
   }
 }
 
+function getStudyDocIcon(doc) {
+  if (!doc) return 'upload_file';
+  if (doc.sourceType === 'file_pdf' || doc.mimeType === 'application/pdf') return 'picture_as_pdf';
+  if (doc.sourceType === 'file_image' || String(doc.mimeType || '').startsWith('image/')) return 'image';
+  return 'description';
+}
+
 export default function StudioPiarCard({
   profile,
   detectedAreas,
@@ -29,8 +42,19 @@ export default function StudioPiarCard({
   studentAnalysis = null,
   isAnalysisStale = false,
   isAnalyzingPiar = false,
-  onAnalyzePiar
+  onAnalyzePiar,
+  activeCourseDoc = null,
+  isAnalyzingCourseDoc = false,
+  onSaveCourseDoc = null,
+  onRemoveCourseDoc = null
 }) {
+  const isUniversity = Boolean(profile?.isUniversity);
+  const fileInputRef = useRef(null);
+  const [docError, setDocError] = useState('');
+  const [isPasteOpen, setIsPasteOpen] = useState(false);
+  const [pasteTitle, setPasteTitle] = useState('');
+  const [pasteText, setPasteText] = useState('');
+  const [docPlanCollapsed, setDocPlanCollapsed] = useState(false);
   const [analysisCollapsed, setAnalysisCollapsed] = useState(() => {
     try {
       return window.sessionStorage.getItem('aula_ia_analysis_collapsed') === 'true';
@@ -51,6 +75,36 @@ export default function StudioPiarCard({
     });
   };
 
+  const handleFileChange = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    setDocError('');
+    const result = await readStudyDocumentFile(file);
+    if (!result.ok) {
+      setDocError(result.error);
+      return;
+    }
+    setIsPasteOpen(false);
+    if (onSaveCourseDoc) onSaveCourseDoc(result.doc);
+  };
+
+  const handleSavePastedDoc = () => {
+    setDocError('');
+    const result = buildPastedStudyDocument(
+      pasteText,
+      pasteTitle || `Apuntes · ${activeArea?.displayArea || 'Curso'}`
+    );
+    if (!result.ok) {
+      setDocError(result.error);
+      return;
+    }
+    if (onSaveCourseDoc) onSaveCourseDoc(result.doc);
+    setPasteText('');
+    setPasteTitle('');
+    setIsPasteOpen(false);
+  };
+
   const realPct =
     typeof profile.realCompleteness === 'number'
       ? profile.realCompleteness
@@ -59,226 +113,261 @@ export default function StudioPiarCard({
 
   return (
     <div className="aia-bento-card">
-      {/* Cabecera compacta con datos reales del expediente */}
+      {/* Cabecera compacta con datos reales del expediente o perfil universitario */}
       <div className="aia-dna-header-row">
         <div>
-          <h3 className="aia-bento-title">Expediente PIAR · {profile.nombreCompleto}</h3>
+          <div className="aia-dna-title-line">
+            <h3 className="aia-bento-title">
+              {isUniversity
+                ? `Perfil Universitario · ${profile.nombreCompleto}`
+                : `Expediente PIAR · ${profile.nombreCompleto}`}
+            </h3>
+            {isUniversity && (
+              <span className="aia-origin-pill is-university">
+                <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>
+                  school
+                </span>
+                <span>Educación Superior</span>
+              </span>
+            )}
+          </div>
           <p className="aia-piar-meta-line">
-            Grado {profile.grado} · {profile.edad} años · {profile.institucionEducativa}
+            {isUniversity
+              ? [profile.semestre, profile.programaAcademico, profile.facultad, profile.institucionEducativa]
+                  .filter(Boolean)
+                  .join(' · ')
+              : `Grado ${profile.grado} · ${profile.edad} años · ${profile.institucionEducativa}`}
           </p>
         </div>
 
-        <span className="aia-status-badge readonly aia-tabular" title="Porcentaje real de secciones diligenciadas en Anexos 1, 2 y 3">
-          {realPct}% diligenciado
-        </span>
+        <div className="aia-dna-header-actions">
+          <span
+            className="aia-status-badge readonly aia-tabular"
+            title={
+              isUniversity
+                ? 'Porcentaje de completitud del perfil universitario y sus cursos'
+                : 'Porcentaje real de secciones diligenciadas en Anexos 1, 2 y 3'
+            }
+          >
+            {realPct}% diligenciado
+          </span>
+        </div>
       </div>
 
-      {/* Bloque controlado: Resumen del Estudiante generado bajo demanda por el Agente IA */}
-      <div className="aia-piar-analysis-panel">
-        {isAnalyzingPiar ? (
-          <div className="aia-skel-analysis" role="status" aria-live="polite" aria-label="Analizando expediente PIAR con IA">
-            <div className="aia-skel-row-between">
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <span className="aia-skel aia-skel-pill" style={{ width: '124px', height: '24px' }} />
-                <span className="aia-skel" style={{ width: '88px', height: '12px' }} />
+      {/* MODO PIAR: Resumen psicopedagógico generado bajo demanda por el Agente IA */}
+      {!isUniversity && (
+        <div className="aia-piar-analysis-panel">
+          {isAnalyzingPiar ? (
+            <div className="aia-skel-analysis" role="status" aria-live="polite" aria-label="Analizando expediente con IA">
+              <div className="aia-skel-row-between">
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                  <span className="aia-skel aia-skel-pill" style={{ width: '124px', height: '24px' }} />
+                  <span className="aia-skel" style={{ width: '88px', height: '12px' }} />
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <span className="aia-skel" style={{ width: '112px', height: '26px', borderRadius: '8px' }} />
+                  <span className="aia-skel" style={{ width: '74px', height: '26px', borderRadius: '8px' }} />
+                </div>
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span className="aia-skel" style={{ width: '112px', height: '26px', borderRadius: '8px' }} />
-                <span className="aia-skel" style={{ width: '74px', height: '26px', borderRadius: '8px' }} />
+              <span className="aia-skel" style={{ width: '94%', height: '13px' }} />
+              <div className="aia-skel-analysis-grid">
+                <div className="aia-skel-analysis-box is-strength">
+                  <span className="aia-skel" style={{ width: '44%', height: '10px' }} />
+                  <span className="aia-skel" style={{ width: '88%', height: '12px' }} />
+                  <span className="aia-skel" style={{ width: '72%', height: '12px' }} />
+                  <span className="aia-skel" style={{ width: '80%', height: '12px' }} />
+                </div>
+                <div className="aia-skel-analysis-box is-barrier">
+                  <span className="aia-skel" style={{ width: '42%', height: '10px' }} />
+                  <span className="aia-skel" style={{ width: '86%', height: '12px' }} />
+                  <span className="aia-skel" style={{ width: '76%', height: '12px' }} />
+                  <span className="aia-skel" style={{ width: '82%', height: '12px' }} />
+                </div>
+                <div className="aia-skel-analysis-box full">
+                  <span className="aia-skel" style={{ width: '28%', height: '10px' }} />
+                  <span className="aia-skel" style={{ width: '64%', height: '12px' }} />
+                  <span className="aia-skel" style={{ width: '58%', height: '12px' }} />
+                  <span className="aia-skel" style={{ width: '68%', height: '12px' }} />
+                </div>
               </div>
+              <span className="aia-skel" style={{ width: '54%', height: '11px' }} />
             </div>
-            <span className="aia-skel" style={{ width: '94%', height: '13px' }} />
-            <div className="aia-skel-analysis-grid">
-              <div className="aia-skel-analysis-box is-strength">
-                <span className="aia-skel" style={{ width: '44%', height: '10px' }} />
-                <span className="aia-skel" style={{ width: '88%', height: '12px' }} />
-                <span className="aia-skel" style={{ width: '72%', height: '12px' }} />
-                <span className="aia-skel" style={{ width: '80%', height: '12px' }} />
+          ) : !studentAnalysis ? (
+            <div className="aia-analysis-empty">
+              <div className="aia-analysis-empty-copy">
+                <div className="aia-analysis-icon-badge" aria-hidden="true">
+                  <span className="material-symbols-outlined">psychology_alt</span>
+                </div>
+                <div>
+                  <strong className="aia-analysis-empty-title">
+                    Resumen psicopedagógico del estudiante (Agente IA)
+                  </strong>
+                  <p className="aia-analysis-empty-sub">
+                    Analiza los Anexos 1, 2 y 3 solo cuando lo necesites. El resumen queda guardado
+                    para que no tenga que cargarse cada vez que selecciones este estudiante.
+                  </p>
+                </div>
               </div>
-              <div className="aia-skel-analysis-box is-barrier">
-                <span className="aia-skel" style={{ width: '42%', height: '10px' }} />
-                <span className="aia-skel" style={{ width: '86%', height: '12px' }} />
-                <span className="aia-skel" style={{ width: '76%', height: '12px' }} />
-                <span className="aia-skel" style={{ width: '82%', height: '12px' }} />
-              </div>
-              <div className="aia-skel-analysis-box full">
-                <span className="aia-skel" style={{ width: '28%', height: '10px' }} />
-                <span className="aia-skel" style={{ width: '64%', height: '12px' }} />
-                <span className="aia-skel" style={{ width: '58%', height: '12px' }} />
-                <span className="aia-skel" style={{ width: '68%', height: '12px' }} />
-              </div>
-            </div>
-            <span className="aia-skel" style={{ width: '54%', height: '11px' }} />
-          </div>
-        ) : !studentAnalysis ? (
-          <div className="aia-analysis-empty">
-            <div className="aia-analysis-empty-copy">
-              <div className="aia-analysis-icon-badge" aria-hidden="true">
-                <span className="material-symbols-outlined">psychology_alt</span>
-              </div>
-              <div>
-                <strong className="aia-analysis-empty-title">
-                  Resumen psicopedagógico del estudiante (Agente IA)
-                </strong>
-                <p className="aia-analysis-empty-sub">
-                  Analiza los Anexos 1, 2 y 3 solo cuando lo necesites. El resumen queda guardado
-                  para que no tenga que cargarse cada vez que selecciones este estudiante.
-                </p>
-              </div>
-            </div>
 
-            <button
-              type="button"
-              className="aia-btn-secondary aia-analysis-action-btn"
-              disabled={isAnalyzingPiar || isGenerating}
-              aria-busy={isAnalyzingPiar}
-              onClick={onAnalyzePiar}
-            >
-              {isAnalyzingPiar ? (
-                <>
-                  <span className="aia-btn-spinner aia-spinner-dark" aria-hidden="true" />
-                  <span>Analizando PIAR...</span>
-                </>
-              ) : (
-                <>
-                  <span className="material-symbols-outlined" style={{ fontSize: '17px' }}>
-                    manage_search
-                  </span>
-                  <span>Analizar PIAR</span>
-                </>
-              )}
-            </button>
-          </div>
-        ) : (
-          <>
-            <div className="aia-analysis-bar">
-              <div className="aia-analysis-bar-left">
-                <span className="aia-analysis-mode-pill">
-                  <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>
-                    {studentAnalysis.engineMode === 'gemini' ? 'auto_awesome' : 'summarize'}
-                  </span>
-                  <span>
-                    {studentAnalysis.engineMode === 'gemini'
-                      ? 'Análisis Agente IA'
-                      : 'Resumen del PIAR'}
-                  </span>
-                </span>
-                {analyzedDateLabel && (
-                  <span className="aia-analysis-date aia-tabular">{analyzedDateLabel}</span>
+              <button
+                type="button"
+                className="aia-btn-secondary aia-analysis-action-btn"
+                disabled={isAnalyzingPiar || isGenerating}
+                aria-busy={isAnalyzingPiar}
+                onClick={onAnalyzePiar}
+              >
+                {isAnalyzingPiar ? (
+                  <>
+                    <span className="aia-btn-spinner aia-spinner-dark" aria-hidden="true" />
+                    <span>Analizando...</span>
+                  </>
+                ) : (
+                  <>
+                    <span className="material-symbols-outlined" style={{ fontSize: '17px' }}>
+                      manage_search
+                    </span>
+                    <span>Analizar</span>
+                  </>
                 )}
-                {isAnalysisStale && (
-                  <span
-                    className="aia-analysis-stale-pill"
-                    title="El expediente PIAR fue modificado después de este análisis"
-                  >
-                    PIAR actualizado · conviene renovar
-                  </span>
-                )}
-              </div>
-
-              <div className="aia-analysis-bar-actions">
-                <button
-                  type="button"
-                  className="aia-analysis-mini-btn"
-                  disabled={isAnalyzingPiar || isGenerating}
-                  aria-busy={isAnalyzingPiar}
-                  onClick={onAnalyzePiar}
-                  title="Volver a analizar los Anexos 1, 2 y 3 con el Agente IA"
-                >
-                  {isAnalyzingPiar ? (
-                    <>
-                      <span className="aia-btn-spinner aia-spinner-dark" aria-hidden="true" />
-                      <span>Renovando...</span>
-                    </>
-                  ) : (
-                    <>
-                      <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>
-                        refresh
-                      </span>
-                      <span>Renovar análisis</span>
-                    </>
-                  )}
-                </button>
-
-                <button
-                  type="button"
-                  className="aia-analysis-mini-btn is-ghost"
-                  onClick={handleToggleAnalysisCollapsed}
-                  aria-expanded={!analysisCollapsed}
-                >
-                  <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>
-                    {analysisCollapsed ? 'expand_more' : 'expand_less'}
-                  </span>
-                  <span>{analysisCollapsed ? 'Ver resumen' : 'Ocultar'}</span>
-                </button>
-              </div>
+              </button>
             </div>
-
-            {!analysisCollapsed && (
-              <div className="aia-analysis-body">
-                <p className="aia-analysis-summary-text">{studentAnalysis.resumenEjecutivo}</p>
-
-                <div className="aia-analysis-grid">
-                  {studentAnalysis.fortalezas?.length > 0 && (
-                    <div className="aia-analysis-box is-strength">
-                      <span className="aia-dna-label">Fortalezas y apoyos</span>
-                      <ul className="aia-analysis-list">
-                        {studentAnalysis.fortalezas.map((item, idx) => (
-                          <li key={idx}>{item}</li>
-                        ))}
-                      </ul>
-                    </div>
+          ) : (
+            <>
+              <div className="aia-analysis-bar">
+                <div className="aia-analysis-bar-left">
+                  <span className="aia-analysis-mode-pill">
+                    <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>
+                      {studentAnalysis.engineMode === 'gemini' ? 'auto_awesome' : 'summarize'}
+                    </span>
+                    <span>
+                      {studentAnalysis.engineMode === 'gemini'
+                        ? 'Análisis Agente IA'
+                        : 'Resumen del PIAR'}
+                    </span>
+                  </span>
+                  {analyzedDateLabel && (
+                    <span className="aia-analysis-date aia-tabular">{analyzedDateLabel}</span>
                   )}
-
-                  {studentAnalysis.barrerasClave?.length > 0 && (
-                    <div className="aia-analysis-box is-barrier">
-                      <span className="aia-dna-label">Barreras detectadas</span>
-                      <ul className="aia-analysis-list">
-                        {studentAnalysis.barrerasClave.map((item, idx) => (
-                          <li key={idx}>{item}</li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-
-                  {studentAnalysis.estrategiasAula?.length > 0 && (
-                    <div className="aia-analysis-box full">
-                      <span className="aia-dna-label">Estrategias recomendadas en aula</span>
-                      <ul className="aia-analysis-list">
-                        {studentAnalysis.estrategiasAula.map((item, idx) => (
-                          <li key={idx}>{item}</li>
-                        ))}
-                      </ul>
-                    </div>
+                  {isAnalysisStale && (
+                    <span
+                      className="aia-analysis-stale-pill"
+                      title="El expediente PIAR fue modificado después de este análisis"
+                    >
+                      PIAR actualizado · conviene renovar
+                    </span>
                   )}
                 </div>
 
-                {studentAnalysis.acuerdoHogar && (
-                  <p className="aia-analysis-home-line">
-                    <strong>Hogar / Anexo 3:</strong> {studentAnalysis.acuerdoHogar}
-                  </p>
-                )}
+                <div className="aia-analysis-bar-actions">
+                  <button
+                    type="button"
+                    className="aia-analysis-mini-btn"
+                    disabled={isAnalyzingPiar || isGenerating}
+                    aria-busy={isAnalyzingPiar}
+                    onClick={onAnalyzePiar}
+                    title="Volver a analizar los Anexos 1, 2 y 3 con el Agente IA"
+                  >
+                    {isAnalyzingPiar ? (
+                      <>
+                        <span className="aia-btn-spinner aia-spinner-dark" aria-hidden="true" />
+                        <span>Renovando...</span>
+                      </>
+                    ) : (
+                      <>
+                        <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>
+                          refresh
+                        </span>
+                        <span>Renovar análisis</span>
+                      </>
+                    )}
+                  </button>
 
-                {studentAnalysis.alertasPrioritarias?.length > 0 && (
-                  <div className="aia-analysis-alert-box">
+                  <button
+                    type="button"
+                    className="aia-analysis-mini-btn is-ghost"
+                    onClick={handleToggleAnalysisCollapsed}
+                    aria-expanded={!analysisCollapsed}
+                  >
                     <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>
-                      info
+                      {analysisCollapsed ? 'expand_more' : 'expand_less'}
                     </span>
-                    <div>
-                      <strong>Pendiente por completar en el PIAR:</strong>{' '}
-                      {studentAnalysis.alertasPrioritarias.join(' · ')}
-                    </div>
-                  </div>
-                )}
+                    <span>{analysisCollapsed ? 'Ver resumen' : 'Ocultar'}</span>
+                  </button>
+                </div>
               </div>
-            )}
-          </>
-        )}
-      </div>
 
-      {/* Selector de Área del PIAR (independiente del análisis general) */}
+              {!analysisCollapsed && (
+                <div className="aia-analysis-body">
+                  <p className="aia-analysis-summary-text">{studentAnalysis.resumenEjecutivo}</p>
+
+                  <div className="aia-analysis-grid">
+                    {studentAnalysis.fortalezas?.length > 0 && (
+                      <div className="aia-analysis-box is-strength">
+                        <span className="aia-dna-label">Fortalezas y apoyos</span>
+                        <ul className="aia-analysis-list">
+                          {studentAnalysis.fortalezas.map((item, idx) => (
+                            <li key={idx}>{item}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+
+                    {studentAnalysis.barrerasClave?.length > 0 && (
+                      <div className="aia-analysis-box is-barrier">
+                        <span className="aia-dna-label">Barreras detectadas</span>
+                        <ul className="aia-analysis-list">
+                          {studentAnalysis.barrerasClave.map((item, idx) => (
+                            <li key={idx}>{item}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+
+                    {studentAnalysis.estrategiasAula?.length > 0 && (
+                      <div className="aia-analysis-box full">
+                        <span className="aia-dna-label">Estrategias recomendadas en aula</span>
+                        <ul className="aia-analysis-list">
+                          {studentAnalysis.estrategiasAula.map((item, idx) => (
+                            <li key={idx}>{item}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </div>
+
+                  {studentAnalysis.acuerdoHogar && (
+                    <p className="aia-analysis-home-line">
+                      <strong>Hogar / Anexo 3:</strong> {studentAnalysis.acuerdoHogar}
+                    </p>
+                  )}
+
+                  {studentAnalysis.alertasPrioritarias?.length > 0 && (
+                    <div className="aia-analysis-alert-box">
+                      <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>
+                        info
+                      </span>
+                      <div>
+                        <strong>Pendiente por completar en el PIAR:</strong>{' '}
+                        {studentAnalysis.alertasPrioritarias.join(' · ')}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      )}
+
+      {/* Selector de Área del PIAR o Curso Universitario */}
       <div className="aia-area-selector-section">
-        <span className="aia-dna-label">Área del PIAR ({detectedAreas.length})</span>
+        <div className="aia-area-selector-head">
+          <span className="aia-dna-label">
+            {isUniversity
+              ? `Cursos del programa (${detectedAreas.length})`
+              : `Área del PIAR (${detectedAreas.length})`}
+          </span>
+        </div>
         <div className="aia-package-pills" style={{ marginTop: '8px', marginBottom: '12px' }}>
           {detectedAreas.map((ar, idx) => {
             const alreadyGenerated = hasPackageForArea(ar.displayArea);
@@ -286,7 +375,11 @@ export default function StudioPiarCard({
               <button
                 key={idx}
                 type="button"
-                onClick={() => onSelectAreaIndex(idx)}
+                onClick={() => {
+                  onSelectAreaIndex(idx);
+                  setDocError('');
+                  setIsPasteOpen(false);
+                }}
                 className={`aia-pkg-pill ${selectedAreaIndex === idx ? 'active' : ''}`}
               >
                 <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>
@@ -307,34 +400,352 @@ export default function StudioPiarCard({
               flag
             </span>
             <span>
-              <strong>Meta PIAR:</strong> {activeArea.objetivos}
+              <strong>{isUniversity ? 'Meta académica:' : 'Meta PIAR:'}</strong> {activeArea.objetivos}
             </span>
+          </div>
+        )}
+
+        {/* Criterios DUA del curso seleccionado (Dificultad + Apoyo que aplicará la IA) */}
+        {isUniversity && activeArea && (
+          <div className="aia-uni-criteria-grid">
+            <div className="aia-uni-criteria-card is-difficulty">
+              <span className="aia-uni-criteria-label">
+                <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>
+                  warning_amber
+                </span>
+                <span>Dificultad observada (criterio IA)</span>
+              </span>
+              <p className="aia-uni-criteria-text">{activeArea.barreras}</p>
+            </div>
+            <div className="aia-uni-criteria-card is-support">
+              <span className="aia-uni-criteria-label">
+                <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>
+                  support
+                </span>
+                <span>Apoyo DUA sugerido (criterio IA)</span>
+              </span>
+              <p className="aia-uni-criteria-text">{activeArea.ajustes}</p>
+            </div>
           </div>
         )}
       </div>
 
+      {/* MODO UNIVERSITARIO: Ingreso, Verificación Disciplinar y Plan DUA del Documento de Estudio */}
+      {isUniversity && activeArea && (() => {
+        const docAnalysis = activeCourseDoc?.analysis || null;
+        const isDocVerified = Boolean(docAnalysis?.perteneceAlCurso === true);
+        const isDocMismatch = Boolean(docAnalysis && docAnalysis.perteneceAlCurso === false);
+
+        return (
+          <div
+            className={`aia-study-doc-panel ${
+              isDocMismatch ? 'is-mismatch' : isDocVerified ? 'is-verified' : ''
+            }`}
+          >
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept={ACCEPTED_STUDY_DOC_TYPES}
+              style={{ display: 'none' }}
+              onChange={handleFileChange}
+            />
+
+            {activeCourseDoc ? (
+              <>
+                <div className="aia-study-doc-attached">
+                  <div className="aia-study-doc-file-info">
+                    <div
+                      className={`aia-study-doc-icon ${
+                        isDocMismatch ? 'is-mismatch' : isDocVerified ? 'is-ready' : ''
+                      }`}
+                      aria-hidden="true"
+                    >
+                      <span className="material-symbols-outlined">
+                        {isDocMismatch ? 'error_outline' : getStudyDocIcon(activeCourseDoc)}
+                      </span>
+                    </div>
+                    <div className="aia-study-doc-copy">
+                      <div className="aia-study-doc-title-row">
+                        <strong>{activeCourseDoc.fileName}</strong>
+                        {isAnalyzingCourseDoc ? (
+                          <span className="aia-study-doc-status-pill is-checking">
+                            <span className="aia-btn-spinner aia-spinner-dark" aria-hidden="true" />
+                            <span>Verificando...</span>
+                          </span>
+                        ) : isDocMismatch ? (
+                          <span className="aia-study-doc-status-pill is-mismatch">
+                            No corresponde al curso
+                          </span>
+                        ) : isDocVerified ? (
+                          <span className="aia-study-doc-status-pill is-ready aia-tabular">
+                            Verificado · {docAnalysis.porcentajeCoherencia}% coherencia
+                          </span>
+                        ) : (
+                          <span className="aia-study-doc-status-pill">Pendiente de verificar</span>
+                        )}
+                      </div>
+                      <p>
+                        Material para <strong>{activeArea.displayArea}</strong> ·{' '}
+                        {activeCourseDoc.sourceType === 'pasted_text'
+                          ? `${activeCourseDoc.textContent?.length || 0} caracteres`
+                          : formatBytesCompact(activeCourseDoc.sizeBytes)}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="aia-study-doc-actions">
+                    <button
+                      type="button"
+                      className="aia-analysis-mini-btn is-ghost"
+                      onClick={() => {
+                        setDocError('');
+                        if (onRemoveCourseDoc) onRemoveCourseDoc();
+                      }}
+                      disabled={isGenerating || isAnalyzingCourseDoc}
+                      title="Quitar documento o texto adjunto"
+                    >
+                      <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>
+                        close
+                      </span>
+                      <span>Quitar</span>
+                    </button>
+                  </div>
+                </div>
+
+                {isAnalyzingCourseDoc && (
+                  <div className="aia-doc-analyzing-box" role="status" aria-live="polite">
+                    <span className="aia-btn-spinner aia-spinner-dark" aria-hidden="true" />
+                    <span>
+                      Leyendo el documento, validando si pertenece a{' '}
+                      <strong>{activeArea.displayArea}</strong> y definiendo cómo adaptarlo según
+                      la dificultad y apoyo DUA...
+                    </span>
+                  </div>
+                )}
+
+                {!isAnalyzingCourseDoc && isDocMismatch && (
+                  <div className="aia-doc-mismatch-box" role="alert">
+                    <div className="aia-doc-mismatch-head">
+                      <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
+                        gpp_maybe
+                      </span>
+                      <strong>
+                        Incompatibilidad detectada: este material no pertenece a {activeArea.displayArea}
+                      </strong>
+                    </div>
+                    <p className="aia-doc-mismatch-text">{docAnalysis.justificacionPertinencia}</p>
+                    <div className="aia-doc-mismatch-meta">
+                      <span>
+                        <strong>Tema detectado:</strong> {docAnalysis.temaDetectadoEnDocumento}
+                      </span>
+                      {docAnalysis.areaDetectada && (
+                        <span>
+                          <strong>Área detectada:</strong> {docAnalysis.areaDetectada}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {!isAnalyzingCourseDoc && isDocVerified && (
+                  <div className="aia-doc-plan-box">
+                    <div className="aia-doc-plan-header">
+                      <span className="aia-doc-plan-eyebrow">
+                        <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>
+                          verified
+                        </span>
+                        <span>Plan de tratamiento DUA · {docAnalysis.temaDetectadoEnDocumento}</span>
+                      </span>
+                      <button
+                        type="button"
+                        className="aia-analysis-mini-btn is-ghost"
+                        onClick={() => setDocPlanCollapsed((prev) => !prev)}
+                        aria-expanded={!docPlanCollapsed}
+                      >
+                        <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>
+                          {docPlanCollapsed ? 'expand_more' : 'expand_less'}
+                        </span>
+                        <span>{docPlanCollapsed ? 'Ver plan' : 'Ocultar'}</span>
+                      </button>
+                    </div>
+
+                    {!docPlanCollapsed && (
+                      <div className="aia-doc-plan-body">
+                        <p className="aia-doc-plan-summary">{docAnalysis.planTratamientoDua}</p>
+
+                        {docAnalysis.temasClaveExtraidos?.length > 0 && (
+                          <div className="aia-doc-topics-row">
+                            {docAnalysis.temasClaveExtraidos.map((topicItem, idx) => (
+                              <span key={idx} className="aia-doc-topic-chip">
+                                {topicItem}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+
+                        {docAnalysis.adaptacionesPorRecurso && (
+                          <div className="aia-doc-resource-grid">
+                            {docAnalysis.adaptacionesPorRecurso.diapositivas && (
+                              <div className="aia-doc-resource-item">
+                                <strong>Diapositivas</strong>
+                                <span>{docAnalysis.adaptacionesPorRecurso.diapositivas}</span>
+                              </div>
+                            )}
+                            {docAnalysis.adaptacionesPorRecurso.audioYVideo && (
+                              <div className="aia-doc-resource-item">
+                                <strong>Audio y Video</strong>
+                                <span>{docAnalysis.adaptacionesPorRecurso.audioYVideo}</span>
+                              </div>
+                            )}
+                            {docAnalysis.adaptacionesPorRecurso.juegosYEvaluacion && (
+                              <div className="aia-doc-resource-item">
+                                <strong>Juegos y Examen</strong>
+                                <span>{docAnalysis.adaptacionesPorRecurso.juegosYEvaluacion}</span>
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </>
+            ) : (
+              <div className="aia-study-doc-empty">
+                <div className="aia-study-doc-file-info">
+                  <div className="aia-study-doc-icon" aria-hidden="true">
+                    <span className="material-symbols-outlined">upload_file</span>
+                  </div>
+                  <div className="aia-study-doc-copy">
+                    <strong>Material de estudio · {activeArea.displayArea}</strong>
+                    <p>
+                      Sube el documento guía (PDF, imagen o TXT) o pega apuntes del curso. El Agente
+                      IA verificará que pertenezca al área y definirá cómo adaptarlo según los
+                      criterios DUA antes de generar.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="aia-study-doc-actions">
+                  <button
+                    type="button"
+                    className="aia-btn-secondary aia-btn-sm"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={isGenerating}
+                  >
+                    <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>
+                      attach_file
+                    </span>
+                    <span>Subir documento</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="aia-analysis-mini-btn is-ghost"
+                    onClick={() => {
+                      setDocError('');
+                      setIsPasteOpen((prev) => !prev);
+                    }}
+                    disabled={isGenerating}
+                  >
+                    <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>
+                      notes
+                    </span>
+                    <span>{isPasteOpen ? 'Cerrar apuntes' : 'Pegar texto'}</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {isPasteOpen && !activeCourseDoc && (
+              <div className="aia-study-doc-paste-box">
+                <input
+                  type="text"
+                  className="aia-uni-input"
+                  placeholder={`Título del material (ej. Guía Unidad 2 - ${activeArea.displayArea})`}
+                  value={pasteTitle}
+                  onChange={(e) => setPasteTitle(e.target.value)}
+                />
+                <textarea
+                  rows={4}
+                  className="aia-uni-textarea"
+                  placeholder="Pega aquí el contenido, lectura o apuntes del curso que la IA debe verificar y adaptar..."
+                  value={pasteText}
+                  onChange={(e) => setPasteText(e.target.value)}
+                />
+                <div className="aia-study-doc-paste-footer">
+                  <button
+                    type="button"
+                    className="aia-btn-secondary aia-btn-sm"
+                    onClick={() => setIsPasteOpen(false)}
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="button"
+                    className="aia-btn-primary aia-btn-sm"
+                    onClick={handleSavePastedDoc}
+                  >
+                    <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>
+                      manage_search
+                    </span>
+                    <span>Adjuntar y verificar</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {docError && <div className="aia-access-feedback error">{docError}</div>}
+          </div>
+        );
+      })()}
+
       {/* Botón Único de Generación de Materiales con Gemini IA */}
-      <button
-        type="button"
-        className={`aia-btn-primary aia-btn-full ${isGenerating ? 'aia-btn-generating' : ''}`}
-        disabled={isGenerating}
-        aria-busy={isGenerating}
-        onClick={() => onGenerate(activeArea)}
-      >
-        {isGenerating ? (
-          <>
-            <span className="aia-btn-spinner" aria-hidden="true" />
-            <span>{shortGenerationLabel}</span>
-          </>
-        ) : (
-          <>
-            <span className="material-symbols-outlined" style={{ fontSize: '19px' }}>
-              auto_awesome
-            </span>
-            <span>Generar Material IA · {activeArea.displayArea}</span>
-          </>
-        )}
-      </button>
+      {(() => {
+        const isDocMismatch = Boolean(
+          isUniversity && activeCourseDoc?.analysis && activeCourseDoc.analysis.perteneceAlCurso === false
+        );
+        const isDocVerified = Boolean(
+          isUniversity && activeCourseDoc?.analysis?.perteneceAlCurso === true
+        );
+        return (
+          <button
+            type="button"
+            className={`aia-btn-primary aia-btn-full ${isGenerating ? 'aia-btn-generating' : ''}`}
+            disabled={isGenerating || isAnalyzingCourseDoc || isDocMismatch}
+            aria-busy={isGenerating || isAnalyzingCourseDoc}
+            onClick={() => onGenerate(activeArea)}
+          >
+            {isGenerating ? (
+              <>
+                <span className="aia-btn-spinner" aria-hidden="true" />
+                <span>{shortGenerationLabel}</span>
+              </>
+            ) : isAnalyzingCourseDoc ? (
+              <>
+                <span className="aia-btn-spinner" aria-hidden="true" />
+                <span>Verificando documento del curso...</span>
+              </>
+            ) : isDocMismatch ? (
+              <>
+                <span className="material-symbols-outlined" style={{ fontSize: '19px' }}>
+                  block
+                </span>
+                <span>Documento incompatible · Cambia o retira el archivo para generar</span>
+              </>
+            ) : (
+              <>
+                <span className="material-symbols-outlined" style={{ fontSize: '19px' }}>
+                  auto_awesome
+                </span>
+                <span>
+                  Generar Material IA · {activeArea.displayArea}
+                  {isDocVerified ? ' (documento verificado)' : ''}
+                </span>
+              </>
+            )}
+          </button>
+        );
+      })()}
     </div>
   );
 }

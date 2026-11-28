@@ -1,5 +1,6 @@
 import { usePiar } from '../context/PiarContext';
 import { useAulaIa } from '../context/AulaIaContext';
+import { isUniversityStudent } from '../lib/universityStudentUtils';
 
 export default function Sidebar({
   activeTab,
@@ -68,6 +69,13 @@ export default function Sidebar({
     icon: <span className="material-symbols-outlined">visibility</span>
   };
 
+  const aulaUniversityItem = {
+    subTab: 'ia-university',
+    label: 'Panel Universitario',
+    sub: 'Estudiantes y programas',
+    icon: <span className="material-symbols-outlined">groups</span>
+  };
+
   const aulaIaItems = [
     {
       subTab: 'ia-studio',
@@ -104,14 +112,16 @@ export default function Sidebar({
       </button>
 
       <div className="sidebar-inner">
-        {/* Header con emblema */}
+        {/* Header con emblema dinámico según el apartado activo */}
         <div className="sidebar-header">
           <div className="sidebar-brand-mark">
-            <span className="material-symbols-outlined">school</span>
+            <span className="material-symbols-outlined">
+              {isAulaIaMode ? 'psychology' : 'school'}
+            </span>
           </div>
           <div className="sidebar-logo-text">
-            <h1>Gestor PIAR</h1>
-            <p>DECRETO 1421 DE 2017</p>
+            <h1>{isAulaIaMode ? 'Aula Educativa' : 'Gestor PIAR'}</h1>
+            <p>{isAulaIaMode ? 'AULA ADAPTATIVA IA' : 'DECRETO 1421 DE 2017'}</p>
           </div>
         </div>
 
@@ -121,13 +131,17 @@ export default function Sidebar({
           {activeStudent ? (
             <div className="sidebar-student-card sidebar-student-card--active">
               <div className="sidebar-student-card__icon">
-                <span className="material-symbols-outlined">person</span>
+                <span className="material-symbols-outlined">
+                  {isUniversityStudent(activeStudent) ? 'school' : 'person'}
+                </span>
                 <span className="sidebar-student-card__dot" />
               </div>
               <div className="sidebar-student-card__info">
                 <span className="student-name">{activeStudent.nombre}</span>
                 <span className="sidebar-student-card__grade">
-                  Grado: {activeStudent.grado || 'Sin asignar'}
+                  {isUniversityStudent(activeStudent)
+                    ? activeStudent.grado || 'Universitario'
+                    : `Grado: ${activeStudent.grado || 'Sin asignar'}`}
                 </span>
               </div>
             </div>
@@ -232,7 +246,27 @@ export default function Sidebar({
           </div>
         ) : (
           <div className="sidebar-nav">
-            <div className="sidebar-section-label">APARTADO 2 · AULA ADAPTATIVA IA</div>
+            <div className="sidebar-section-label">APARTADO 2 · GESTIÓN</div>
+            <a
+              className={`nav-link nav-link-premium ${
+                isAulaIaMode && activeIaSubTab === aulaUniversityItem.subTab ? 'active' : ''
+              }`}
+              onClick={() => {
+                switchTab('tab-aula-ia');
+                if (setActiveIaSubTab) setActiveIaSubTab(aulaUniversityItem.subTab);
+              }}
+              data-tooltip={aulaUniversityItem.label}
+            >
+              <div className="nav-icon-box">{aulaUniversityItem.icon}</div>
+              <div className="nav-item-text">
+                <span className="nav-item-title">{aulaUniversityItem.label}</span>
+                <span className="nav-item-subtitle">{aulaUniversityItem.sub}</span>
+              </div>
+            </a>
+
+            <div className="sidebar-section-label" style={{ marginTop: '8px' }}>
+              AULA ADAPTATIVA IA
+            </div>
             <div className="sidebar-anexos-group">
               {aulaIaItems.map((item) => {
                 const isItemActive = isAulaIaMode && activeIaSubTab === item.subTab;

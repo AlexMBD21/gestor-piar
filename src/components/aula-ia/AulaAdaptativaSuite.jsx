@@ -14,9 +14,17 @@ import StudioPiarCard from './StudioPiarCard';
 import PackageAccordionList from './PackageAccordionList';
 import SubjectDock from './SubjectDock';
 import ConfirmModal from './ConfirmModal';
+import UniversityStudentModal from './UniversityStudentModal';
+import UniversityDashboard from './UniversityDashboard';
+import OriginFilterSwitch from './OriginFilterSwitch';
 import CustomSelect from '../CustomSelect';
 import { getStudentCredential } from '../../lib/studentAccessService';
 import { runViewTransition, animateStaggerIn } from '../../lib/motionCraft';
+import {
+  isUniversityStudent,
+  buildAulaStudentSelectOption
+} from '../../lib/universityStudentUtils';
+import { buildCourseDocKey } from '../../lib/studyDocumentUtils';
 
 export default function AulaAdaptativaSuite({
   activeSubTab = 'ia-studio',
@@ -24,7 +32,13 @@ export default function AulaAdaptativaSuite({
   showToast,
   onSwitchToPiarSuite
 }) {
-  const { piars, loading: piarsLoading } = usePiar();
+  const {
+    piars,
+    loading: piarsLoading,
+    createUniversityStudent,
+    updateUniversityStudent,
+    deletePiar
+  } = usePiar();
   const {
     ready: aulaReady,
     aulaStudentId,
@@ -32,6 +46,10 @@ export default function AulaAdaptativaSuite({
     packagesByStudent,
     activityByPackage,
     piarAnalysisByStudent,
+    courseDocsByKey,
+    saveCourseStudyDocument,
+    removeCourseStudyDocument,
+    analyzeCourseStudyDocument,
     hydrateFromPiarRecord,
     refreshActivityFromCloud,
     analyzeStudentPiar,
@@ -82,9 +100,116 @@ export default function AulaAdaptativaSuite({
   // Controla qué tarjeta de materia generada está desplegada (acordeón contraíble para no alargar la pantalla)
   const [expandedPkgId, setExpandedPkgId] = useState(null);
   const [pendingDeletePkg, setPendingDeletePkg] = useState(null);
+  const [pendingDeleteStudent, setPendingDeleteStudent] = useState(null);
   const [showAccessModal, setShowAccessModal] = useState(false);
+  const [universityModalState, setUniversityModalState] = useState({
+    isOpen: false,
+    editingStudent: null,
+    initialStep: 1
+  });
   const [studentAccessMeta, setStudentAccessMeta] = useState(null);
   const [isLoadingAccess, setIsLoadingAccess] = useState(false);
+  const [originFilter, setOriginFilter] = useState('all'); // 'all' | 'piar' | 'university'
+
+  const universityStudents = useMemo(
+    () => validPiars.filter((p) => isUniversityStudent(p)),
+    [validPiars]
+  );
+  const piarStudents = useMemo(
+    () => validPiars.filter((p) => !isUniversityStudent(p)),
+    [validPiars]
+  );
+
+  const studentSelectOptions = useMemo(() => {
+    const includeGroup = originFilter === 'all' && universityStudents.length > 0 && piarStudents.length > 0;
+    let orderedList = [];
+    if (originFilter === 'university') {
+      orderedList = universityStudents;
+    } else if (originFilter === 'piar') {
+      orderedList = piarStudents;
+    } else {
+      orderedList = [...universityStudents, ...piarStudents];
+    }
+    const opts = orderedList.map((p) => buildAulaStudentSelectOption(p, { includeGroup }));
+    if (activeStudent && !orderedList.some((p) => p.id === activeStudent.id)) {
+      return [buildAulaStudentSelectOption(activeStudent, { includeGroup: false }), ...opts];
+    }
+    return opts;
+  }, [originFilter, universityStudents, piarStudents, activeStudent]);
+
+  const handleChangeOriginFilter = (nextFilter) => {
+    setOriginFilter(nextFilter);
+    if (nextFilter === 'university' && universityStudents.length > 0) {
+      if (!activeStudent || !isUniversityStudent(activeStudent)) {
+        setAulaStudentId(universityStudents[0].id);
+      }
+    } else if (nextFilter === 'piar' && piarStudents.length > 0) {
+      if (!activeStudent || isUniversityStudent(activeStudent)) {
+        setAulaStudentId(piarStudents[0].id);
+      }
+    }
+  };
+
+  const openCreateUniversityModal = () => {
+    setUniversityModalState({ isOpen: true, editingStudent: null, initialStep: 1 });
+  };
+
+  const openEditUniversityModal = (targetStudent = activeStudent, initialStep = 1) => {
+    if (!targetStudent || !isUniversityStudent(targetStudent)) return;
+    setUniversityModalState({
+      isOpen: true,
+      editingStudent: targetStudent,
+      initialStep
+    });
+  };
+
+  const closeUniversityModal = () => {
+    setUniversityModalState({ isOpen: false, editingStudent: null, initialStep: 1 });
+  };
+
+  const handleSaveUniversityStudent = async (payload, editingRecord) => {
+    if (editingRecord?.id) {
+      const updated = await updateUniversityStudent(editingRecord.id, payload);
+      if (updated?.error) return updated;
+      if (showToast) {
+        showToast(`Perfil universitario de ${payload.estudianteNombre} actualizado.`);
+      }
+      return updated;
+    }
+
+    const created = await createUniversityStudent(payload);
+    if (created?.error) return created;
+    if (created?.id) {
+      if (showToast) {
+        showToast(`Estudiante universitario ${created.nombre} agendado en el Panel Universitario.`);
+      }
+    }
+    return created;
+  };
+
+  const handleConfirmDeleteUniversity = async () => {
+    if (!pendingDeleteStudent?.id) return;
+    const target = pendingDeleteStudent;
+    setPendingDeleteStudent(null);
+    await deletePiar(target.id);
+    if (aulaStudentId === target.id) {
+      setAulaStudentId(null);
+    }
+    if (showToast) {
+      showToast(`Estudiante universitario ${target.nombre} eliminado del Aula IA.`, 'danger');
+    }
+  };
+
+  const handleOpenUniversityInStudio = (student) => {
+    if (!student?.id) return;
+    setAulaStudentId(student.id);
+    if (setActiveSubTab) {
+      runViewTransition(() => setActiveSubTab('ia-studio'));
+    }
+    if (showToast) {
+      showToast(`Abriendo Aula IA de ${student.nombre}.`);
+    }
+  };
 
   const currentPkg =
     studentPackages.find((p) => p.id === selectedPkgId) || studentPackages[0] || null;
@@ -130,6 +255,7 @@ export default function AulaAdaptativaSuite({
   const [isGenerating, setIsGenerating] = useState(false);
   const [generationStep, setGenerationStep] = useState('');
   const [isAnalyzingPiar, setIsAnalyzingPiar] = useState(false);
+  const [isAnalyzingCourseDoc, setIsAnalyzingCourseDoc] = useState(false);
   const resultsSectionRef = useRef(null);
 
   const currentPiarFingerprint = useMemo(
@@ -598,24 +724,86 @@ export default function AulaAdaptativaSuite({
     );
   }
 
+  // SUB-VISTA 0: DASHBOARD DE ESTUDIANTES UNIVERSITARIOS (AGENDAMIENTO Y PROGRAMA ACADÉMICO)
+  if (activeSubTab === 'ia-university') {
+    return (
+      <>
+        <UniversityDashboard
+          students={universityStudents}
+          activeStudentId={activeStudent?.id || null}
+          packagesByStudent={packagesByStudent}
+          onOpenCreate={openCreateUniversityModal}
+          onOpenEdit={(student, step = 1) => openEditUniversityModal(student, step)}
+          onRequestDelete={setPendingDeleteStudent}
+          onSelectForStudio={handleOpenUniversityInStudio}
+        />
+
+        <UniversityStudentModal
+          isOpen={universityModalState.isOpen}
+          onClose={closeUniversityModal}
+          editingStudent={universityModalState.editingStudent}
+          initialStep={universityModalState.initialStep}
+          onSave={handleSaveUniversityStudent}
+        />
+
+        <ConfirmModal
+          isOpen={Boolean(pendingDeleteStudent)}
+          titleId="aia-delete-uni-title"
+          icon="person_remove"
+          title="¿Eliminar estudiante universitario?"
+          cancelLabel="Cancelar"
+          confirmLabel="Eliminar estudiante"
+          confirmIcon="delete"
+          confirmVariant="danger"
+          onCancel={() => setPendingDeleteStudent(null)}
+          onConfirm={handleConfirmDeleteUniversity}
+        >
+          {pendingDeleteStudent && (
+            <p>
+              Se eliminará a <strong>{pendingDeleteStudent.nombre}</strong> junto con sus
+              materiales generados, acceso al portal estudiantil y telemetría. Esta acción no se
+              puede deshacer.
+            </p>
+          )}
+        </ConfirmModal>
+      </>
+    );
+  }
+
   if (validPiars.length === 0) {
     return (
-      <div className="aia-bento-card" style={{ textAlign: 'center', padding: '48px 24px' }}>
-        <span className="material-symbols-outlined" style={{ fontSize: '42px', color: 'var(--primary)' }}>
-          person_search
-        </span>
-        <h3 style={{ marginTop: '12px' }}>Primero crea un estudiante en el Gestor PIAR</h3>
-        <p style={{ color: 'var(--text-muted)', maxWidth: '520px', margin: '8px auto 20px' }}>
-          Recuerda que el documento PIAR se crea primero en el Apartado 1 y es la fuente que alimenta en solo lectura al Aula Adaptativa IA.
-        </p>
-        {onSwitchToPiarSuite && (
-          <button type="button" className="aia-btn-primary" onClick={onSwitchToPiarSuite}>
-            <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
-              assignment
-            </span>
-            <span>Ir al Apartado 1 (Gestor PIAR)</span>
-          </button>
-        )}
+      <div className="aia-suite-container">
+        <div className="aia-bento-card" style={{ textAlign: 'center', padding: '48px 24px' }}>
+          <span className="material-symbols-outlined" style={{ fontSize: '42px', color: 'var(--primary)' }}>
+            school
+          </span>
+          <h3 style={{ marginTop: '12px' }}>Comienza agregando un estudiante al Aula IA</h3>
+          <p style={{ color: 'var(--text-muted)', maxWidth: '540px', margin: '8px auto 22px' }}>
+            Agenda estudiantes universitarios en el <strong>Panel Universitario</strong> o crea un expediente de secundaria en el <strong>Gestor PIAR</strong>.
+          </p>
+          <div className="aia-empty-actions-row">
+            {setActiveSubTab && (
+              <button
+                type="button"
+                className="aia-btn-primary"
+                onClick={() => runViewTransition(() => setActiveSubTab('ia-university'))}
+              >
+                <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
+                  groups
+                </span>
+                <span>Ir al Panel Universitario</span>
+              </button>
+            )}
+            {onSwitchToPiarSuite && (
+              <button type="button" className="aia-btn-secondary" onClick={onSwitchToPiarSuite}>
+                <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
+                  assignment
+                </span>
+                <span>Ir al Gestor PIAR (Secundaria)</span>
+              </button>
+            )}
+          </div>
+        </div>
       </div>
     );
   }
@@ -638,15 +826,22 @@ export default function AulaAdaptativaSuite({
                   className="aia-student-custom-select"
                   value=""
                   onChange={(val) => setAulaStudentId(val || null)}
-                  options={validPiars.map((p) => ({
-                    value: p.id,
-                    label: `${p.nombre} — Grado ${p.grado || 'S/A'}`
-                  }))}
+                  options={studentSelectOptions}
                   placeholder="Seleccionar estudiante para trabajar en el Aula..."
                 />
               </div>
             </div>
           </div>
+
+          <OriginFilterSwitch
+            value={originFilter}
+            onChange={handleChangeOriginFilter}
+            counts={{
+              all: validPiars.length,
+              piar: piarStudents.length,
+              university: universityStudents.length
+            }}
+          />
         </div>
 
         <div className="aia-bento-card" style={{ textAlign: 'center', padding: '44px 24px' }}>
@@ -656,8 +851,8 @@ export default function AulaAdaptativaSuite({
           <h3 style={{ marginTop: '12px', marginBottom: '6px' }}>
             Elige un estudiante para abrir su Aula IA
           </h3>
-          <p style={{ color: 'var(--text-muted)', maxWidth: '480px', margin: '0 auto' }}>
-            La selección del Aula es independiente del expediente que tengas abierto en el Gestor PIAR: cambiar aquí no afectará tu trabajo en los Anexos 1, 2 o 3.
+          <p style={{ color: 'var(--text-muted)', maxWidth: '500px', margin: '0 auto' }}>
+            Selecciona cualquier estudiante del listado superior (PIAR o Universitario). Para agendar nuevos universitarios usa el <strong>Panel Universitario</strong> en el menú lateral.
           </p>
         </div>
       </div>
@@ -665,6 +860,11 @@ export default function AulaAdaptativaSuite({
   }
 
   const activeArea = detectedAreas[selectedAreaIndex] || detectedAreas[0];
+  const activeCourseDocKey =
+    activeStudent?.id && activeArea
+      ? buildCourseDocKey(activeStudent.id, activeArea.displayArea || activeArea.area)
+      : '';
+  const activeCourseDoc = activeCourseDocKey ? courseDocsByKey[activeCourseDocKey] || null : null;
 
   const stepLower = String(generationStep || '').toLowerCase();
   const shortGenerationLabel = stepLower.includes('youtube') || stepLower.includes('video')
@@ -672,7 +872,7 @@ export default function AulaAdaptativaSuite({
     : stepLower.includes('validando')
       ? 'Validando material...'
       : stepLower.includes('leyendo')
-        ? 'Analizando PIAR...'
+        ? 'Analizando...'
         : 'Generando con IA...';
 
   // Análisis bajo demanda del expediente PIAR (independiente de la generación de materiales)
@@ -695,19 +895,63 @@ export default function AulaAdaptativaSuite({
     }
   };
 
-  // Ejecución 100% automática: el Agente IA toma los datos del PIAR, evalúa las carencias de esa área y genera el diagnóstico + materiales en borrador
+  const handleAnalyzeCourseDoc = async (docObj, areaObj = activeArea) => {
+    if (!activeStudent || !areaObj || !docObj || isAnalyzingCourseDoc) return;
+    const areaTitle = areaObj.displayArea || areaObj.area;
+    setIsAnalyzingCourseDoc(true);
+    try {
+      const analysis = await analyzeCourseStudyDocument(activeStudent, areaObj, docObj);
+      if (showToast && analysis) {
+        if (analysis.perteneceAlCurso) {
+          showToast(
+            `Documento verificado para ${areaTitle} (${analysis.porcentajeCoherencia}% coherencia). Plan DUA listo.`
+          );
+        } else {
+          showToast(
+            `Alerta: el documento no parece corresponder al curso "${areaTitle}". Revisa el diagnóstico antes de generar.`,
+            'danger'
+          );
+        }
+      }
+    } finally {
+      setIsAnalyzingCourseDoc(false);
+    }
+  };
+
+  // Ejecución 100% automática: toma PIAR o Perfil Universitario + documento de estudio del curso y genera materiales en borrador
   const handleAutoGenerateFromPiar = async (areaToProcess = activeArea) => {
     if (!areaToProcess) return;
+    const areaTitle = areaToProcess.displayArea || areaToProcess.area;
+    const docForCourse = profile.isUniversity
+      ? courseDocsByKey[buildCourseDocKey(activeStudent.id, areaTitle)] || null
+      : null;
+
+    if (profile.isUniversity && docForCourse?.analysis?.perteneceAlCurso === false) {
+      if (showToast) {
+        showToast(
+          `El documento adjunto no corresponde a ${areaTitle}. Cámbialo o retíralo antes de generar.`,
+          'danger'
+        );
+      }
+      return;
+    }
+
     setIsGenerating(true);
-    setGenerationStep(`Leyendo el PIAR para ${areaToProcess.displayArea || areaToProcess.area}...`);
+    setGenerationStep(
+      profile.isUniversity && docForCourse
+        ? `Leyendo "${docForCourse.fileName}" para ${areaTitle}...`
+        : `Leyendo criterios para ${areaTitle}...`
+    );
     try {
-      const areaTitle = areaToProcess.displayArea || areaToProcess.area;
       const created = await createAdaptivePackage({
         piar: activeStudent,
         subject: areaTitle,
         topic: areaToProcess.temaExtraidoPorIa || areaToProcess.objetivos,
         carenciaObservada: areaToProcess.carenciaDetectadaPorIa,
-        teacherNotes: `Barrera detectada automáticamente en el PIAR: "${areaToProcess.barreras}". Ajuste Razonable del PIAR: "${areaToProcess.ajustes}". Evaluación PIAR: "${areaToProcess.evaluacion}".`,
+        teacherNotes: profile.isUniversity
+          ? `Dificultad observada en el curso: "${areaToProcess.barreras}". Apoyo DUA sugerido: "${areaToProcess.ajustes}". Evaluación: "${areaToProcess.evaluacion}".`
+          : `Barrera detectada automáticamente en el PIAR: "${areaToProcess.barreras}". Ajuste Razonable del PIAR: "${areaToProcess.ajustes}". Evaluación PIAR: "${areaToProcess.evaluacion}".`,
+        studyDocument: docForCourse,
         maxAttempts: 3,
         publishImmediately: false, // Queda en supervisión para que el docente lo revise primero
         onProgress: (msg) => setGenerationStep(msg)
@@ -742,16 +986,20 @@ export default function AulaAdaptativaSuite({
 
   return (
     <div className="aia-suite-container">
-      {/* BARRA SUPERIOR DEL ESTUDIO DOCENTE: Selector de Estudiante y Credencial de Acceso */}
+      {/* BARRA SUPERIOR DEL ESTUDIO DOCENTE: Selector limpio de Estudiante y Credencial de Acceso */}
       {activeSubTab === 'ia-studio' && (
         <div className="aia-top-control-bar">
         <div className="aia-student-context-selector">
-          <div className="aia-context-avatar">
-            <span className="material-symbols-outlined">psychology</span>
+          <div className={`aia-context-avatar ${profile.isUniversity ? 'is-university' : ''}`}>
+            <span className="material-symbols-outlined">
+              {profile.isUniversity ? 'school' : 'psychology'}
+            </span>
           </div>
           <div className="aia-context-fields">
             <label htmlFor="aia-student-select" className="aia-context-eyebrow">
-              ESTUDIANTE ACTIVO · PIAR (SOLO LECTURA)
+              {profile.isUniversity
+                ? 'ESTUDIANTE ACTIVO · UNIVERSITARIO (AULA IA)'
+                : 'ESTUDIANTE ACTIVO · PIAR (SOLO LECTURA)'}
             </label>
             <div className="aia-context-row">
               <CustomSelect
@@ -759,10 +1007,7 @@ export default function AulaAdaptativaSuite({
                 className="aia-student-custom-select"
                 value={activeStudent.id}
                 onChange={(val) => setAulaStudentId(val || null)}
-                options={validPiars.map((p) => ({
-                  value: p.id,
-                  label: `${p.nombre} — Grado ${p.grado || 'S/A'}`
-                }))}
+                options={studentSelectOptions}
                 placeholder="Seleccionar estudiante..."
               />
 
@@ -794,7 +1039,7 @@ export default function AulaAdaptativaSuite({
                       ? `Acceso Activo · Doc: ${studentAccessMeta.studentDoc}`
                       : studentAccessMeta
                         ? `Acceso Pausado · Doc: ${studentAccessMeta.studentDoc}`
-                        : 'Asignar Acceso Alumno'}
+                        : 'Asignar Acceso'}
                   </span>
                   <span className="material-symbols-outlined aia-credential-btn-launch" aria-hidden="true">
                     open_in_new
@@ -804,6 +1049,16 @@ export default function AulaAdaptativaSuite({
             </div>
           </div>
         </div>
+
+        <OriginFilterSwitch
+          value={originFilter}
+          onChange={handleChangeOriginFilter}
+          counts={{
+            all: validPiars.length,
+            piar: piarStudents.length,
+            university: universityStudents.length
+          }}
+        />
         </div>
       )}
 
@@ -825,6 +1080,30 @@ export default function AulaAdaptativaSuite({
             isAnalysisStale={isAnalysisStale}
             isAnalyzingPiar={isAnalyzingPiar}
             onAnalyzePiar={handleAnalyzePiar}
+            activeCourseDoc={profile.isUniversity ? activeCourseDoc : null}
+            isAnalyzingCourseDoc={isAnalyzingCourseDoc}
+            onSaveCourseDoc={
+              profile.isUniversity && activeArea
+                ? (doc) => {
+                    const areaTitle = activeArea.displayArea || activeArea.area;
+                    saveCourseStudyDocument(activeStudent.id, areaTitle, doc);
+                    handleAnalyzeCourseDoc(doc, activeArea);
+                  }
+                : null
+            }
+            onRemoveCourseDoc={
+              profile.isUniversity && activeArea
+                ? () => {
+                    removeCourseStudyDocument(
+                      activeStudent.id,
+                      activeArea.displayArea || activeArea.area
+                    );
+                    if (showToast) {
+                      showToast('Documento de estudio retirado del curso.');
+                    }
+                  }
+                : null
+            }
           />
 
           {/* BLOQUE 2 (DEBAJO DEL BOTÓN): Lista Acordeón de Paquetes por Materia / Área */}
