@@ -529,9 +529,9 @@ Todo el contenido (las 5 diapositivas, los 4 bloques de audio, las 4 escenas del
 
 REGLA DE ALINEACIÓN CON LA META DE APRENDIZAJE (OBLIGATORIA):
 1. La meta de aprendizaje es: "${topic}". Las diapositivas ENSEÑAN esa meta, los juegos la PRACTICAN y el examen la EVALÚA. Nada puede salirse de ella.
-2. Genera EXACTAMENTE 5 diapositivas, EXACTAMENTE 5 preguntas de examen (4 opciones cada una, "correctIndex" entre 0 y 3) y EXACTAMENTE 4 juegos en este orden: memory, order, classify, fill.
+2. Genera EXACTAMENTE 5 diapositivas, EXACTAMENTE 5 preguntas de examen (4 opciones cada una, "correctIndex" entre 0 y 3) y EXACTAMENTE 4 juegos en este orden: memory, order, crossword, fill.
 3. Cada pregunta del examen evalúa un concepto que se explicó explícitamente en una diapositiva; su "remediationRef" debe decir "Repasar Diapositiva N" con el número real de esa lámina.
-4. Los juegos usan el MISMO vocabulario y conceptos de las diapositivas: memory = términos clave del tema con su significado; order = el proceso o secuencia real del tema; classify = dos categorías reales del tema; fill = frases clave de las diapositivas con la palabra técnica omitida ("___").
+4. Los juegos usan el MISMO vocabulario y conceptos de las diapositivas: memory = términos clave del tema con su significado; order = el proceso o secuencia real del tema; crossword = crucigrama con 5 palabras clave del tema (UNA sola palabra de 4 a 11 letras sin espacios ni signos, que compartan letras entre sí para poder cruzarse) y su pista breve y clara; fill = frases clave de las diapositivas con la palabra técnica omitida ("___").
 5. Las preguntas deben ser situaciones concretas y cercanas a un estudiante de ${profile.edad} años, aplicando el ajuste razonable del PIAR (enunciados cortos, una idea por pregunta, sin dobles negaciones).
 6. No repitas la misma respuesta correcta en la misma posición en todas las preguntas.
 
@@ -619,15 +619,15 @@ Responde ÚNICAMENTE con un objeto JSON válido con la siguiente estructura exac
       "steps": ["Paso 1...", "Paso 2...", "Paso 3...", "Paso 4..."]
     },
     {
-      "type": "classify",
-      "title": "Clasifica sin Confundirte",
-      "instructions": "Ubica cada tarjeta en la categoría correcta.",
-      "categories": ["Categoría A", "Categoría B"],
-      "items": [
-        { "text": "Caso 1...", "category": "Categoría A" },
-        { "text": "Caso 2...", "category": "Categoría B" },
-        { "text": "Caso 3...", "category": "Categoría A" },
-        { "text": "Caso 4...", "category": "Categoría B" }
+      "type": "crossword",
+      "title": "Crucigrama del Tema",
+      "instructions": "Lee cada pista y completa las palabras clave del tema en el crucigrama.",
+      "entries": [
+        { "answer": "CONCEPTO", "clue": "Pista breve y clara para descubrir esta palabra del tema" },
+        { "answer": "PROCESO", "clue": "Pista breve y clara para descubrir esta palabra del tema" },
+        { "answer": "EJEMPLO", "clue": "Pista breve y clara para descubrir esta palabra del tema" },
+        { "answer": "CLAVE", "clue": "Pista breve y clara para descubrir esta palabra del tema" },
+        { "answer": "META", "clue": "Pista breve y clara para descubrir esta palabra del tema" }
       ]
     },
     {

@@ -10915,7 +10915,6 @@ body.dark-mode .aia-student-topbar {
 }
 
 /* Juegos: grilla de 2 columnas en escritorio para evitar scroll largo */
-.aia-classify-stack,
 .aia-fill-stack {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
@@ -13048,6 +13047,54 @@ body.dark-mode .aia-student-topbar {
   border-radius: 11px;
   background: var(--bg-card);
   border: 1px solid var(--border-color);
+  cursor: grab;
+  user-select: none;
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.aia-order-row:hover {
+  border-color: color-mix(in srgb, var(--primary) 42%, var(--border-color));
+  transform: translateY(-1px);
+}
+
+.aia-order-row:active {
+  cursor: grabbing;
+}
+
+.aia-order-row.dragging {
+  opacity: 0.48;
+  transform: scale(0.985);
+  border-style: dashed;
+  border-color: var(--primary);
+}
+
+.aia-order-row.drag-over {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 10%, var(--bg-card));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 24%, transparent);
+}
+
+.aia-order-drag-handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  flex-shrink: 0;
+  opacity: 0.7;
+  transition: color 150ms cubic-bezier(0.22, 1, 0.36, 1), opacity 150ms ease;
+}
+
+.aia-order-row:hover .aia-order-drag-handle {
+  color: var(--primary);
+  opacity: 1;
+}
+
+.aia-order-drag-handle .material-symbols-outlined {
+  font-size: 18px;
 }
 
 .aia-order-row.correct {
@@ -13108,71 +13155,208 @@ body.dark-mode .aia-student-topbar {
   font-size: 16px;
 }
 
-/* Juego 3: Clasificar */
-.aia-classify-stack {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+/* Juego 3: Crucigrama Adaptativo */
+.aia-cw-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(240px, 0.85fr);
+  gap: 14px;
+  align-items: start;
 }
 
-.aia-classify-item {
+.aia-cw-grid-scroll {
+  overflow-x: auto;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
+  justify-content: center;
+}
+
+.aia-cw-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--cw-cols, 10), minmax(30px, 38px));
+  gap: 4px;
+  width: fit-content;
+}
+
+.aia-cw-block {
+  aspect-ratio: 1 / 1;
+  border-radius: 6px;
+  background: transparent;
+}
+
+.aia-cw-cell {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  border-radius: 7px;
+  background: var(--bg-input);
+  border: 1.5px solid var(--border-color);
+  transition: border-color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.aia-cw-cell.active {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 26%, transparent);
+  transform: scale(1.03);
+  z-index: 2;
+}
+
+.aia-cw-cell.correct {
+  border-color: #16a34a;
+  background: rgba(22, 163, 74, 0.13);
+}
+
+.aia-cw-cell.wrong {
+  border-color: #d97706;
+  background: rgba(217, 119, 6, 0.14);
+}
+
+.aia-cw-cell.hinted {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 16%, var(--bg-card));
+}
+
+.aia-cw-num {
+  position: absolute;
+  top: 2px;
+  left: 3px;
+  font-size: 0.6rem;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--text-muted);
+  pointer-events: none;
+  user-select: none;
+}
+
+.aia-cw-input {
+  width: 100%;
+  height: 100%;
+  border: none;
+  background: transparent;
+  text-align: center;
+  font-size: 0.96rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  color: var(--text-main);
+  padding: 5px 0 0 0;
+  outline: none;
+  caret-color: var(--primary);
+}
+
+.aia-cw-cell.correct .aia-cw-input {
+  color: #15803d;
+}
+
+body.dark-mode .aia-cw-cell.correct .aia-cw-input {
+  color: #4ade80;
+}
+
+.aia-cw-cell.wrong .aia-cw-input {
+  color: #b45309;
+}
+
+body.dark-mode .aia-cw-cell.wrong .aia-cw-input {
+  color: #fbbf24;
+}
+
+.aia-cw-clues {
+  display: flex;
+  flex-direction: column;
   gap: 10px;
-  padding: 11px 14px;
+}
+
+.aia-cw-clue-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 11px;
   border-radius: 11px;
   background: var(--bg-card);
   border: 1px solid var(--border-color);
 }
 
-.aia-classify-item.correct {
-  border-color: #16a34a;
-  background: rgba(22, 163, 74, 0.07);
-}
-
-.aia-classify-item.wrong {
-  border-color: #d97706;
-  background: rgba(217, 119, 6, 0.07);
-}
-
-.aia-classify-text {
-  margin: 0;
-  flex: 1;
-  min-width: 220px;
-  font-size: 0.84rem;
-  font-weight: 600;
-  color: var(--text-main);
-}
-
-.aia-classify-btns {
+.aia-cw-clue-heading {
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.76rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--text-muted);
+}
+
+.aia-cw-clue-list {
+  display: flex;
+  flex-direction: column;
   gap: 6px;
 }
 
-.aia-classify-pill {
-  padding: 6px 11px;
-  border-radius: 999px;
+.aia-cw-clue-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 8px;
   border: 1px solid var(--border-color);
   background: var(--bg-app);
   color: var(--text-main);
-  font-size: 0.75rem;
-  font-weight: 700;
-  cursor: pointer;
+  font-size: 0.81rem;
+  line-height: 1.38;
+  transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.aia-classify-pill.ok {
-  border-color: #16a34a;
-  background: rgba(22, 163, 74, 0.14);
-  color: #16a34a;
+.aia-cw-clue-item.solved {
+  border-color: rgba(22, 163, 74, 0.45);
+  background: rgba(22, 163, 74, 0.08);
 }
 
-.aia-classify-pill.err {
-  border-color: #d97706;
-  background: rgba(217, 119, 6, 0.14);
-  color: #d97706;
+.aia-cw-clue-num {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--primary) 14%, var(--bg-card));
+  color: var(--primary);
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.aia-cw-clue-item.solved .aia-cw-clue-num {
+  background: #16a34a;
+  color: #ffffff;
+}
+
+.aia-cw-clue-text {
+  flex: 1;
+}
+
+.aia-cw-clue-len {
+  font-style: normal;
+  color: var(--text-muted);
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aia-order-row,
+  .aia-cw-cell,
+  .aia-cw-clue-item {
+    transition: none;
+  }
+  .aia-order-row:hover,
+  .aia-order-row.dragging,
+  .aia-cw-cell.active {
+    transform: none;
+  }
 }
 
 /* Juego 4: Completar la Frase */
@@ -17119,7 +17303,7 @@ body.dark-mode .aia-attempt-kpi-card.tone-low .aia-attempt-score-big {
   .aia-student-hero-card,
   .aia-guided-match-grid,
   .aia-yt-split-layout,
-  .aia-classify-stack,
+  .aia-cw-layout,
   .aia-fill-stack {
     grid-template-columns: 1fr;
   }
