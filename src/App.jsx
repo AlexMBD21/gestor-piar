@@ -90,10 +90,30 @@ function AdminRoute({ children }) {
   return children;
 }
 
+function SignOutOverlay() {
+  const { signingOut } = useAuth();
+  if (!signingOut) return null;
+
+  return (
+    <div className="signout-overlay" role="status" aria-live="polite" aria-busy="true">
+      <div className="signout-card">
+        <div className="signout-spinner-well" aria-hidden="true">
+          <div className="signout-spinner" />
+        </div>
+        <div className="signout-text">
+          <strong className="signout-title">Cerrando sesión...</strong>
+          <span className="signout-subtitle">Finalizando tu sesión de forma segura</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
+        <SignOutOverlay />
         <PiarProvider>
           <AulaIaProvider>
             <Routes>

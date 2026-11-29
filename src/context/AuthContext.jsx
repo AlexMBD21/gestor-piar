@@ -17,6 +17,7 @@ export function AuthProvider({ children }) {
     }
   });
   const [loading, setLoading] = useState(true);
+  const [signingOut, setSigningOut] = useState(false);
 
   const fetchProfile = useCallback(async (userId) => {
     const { data, error } = await supabase
@@ -125,14 +126,22 @@ export function AuthProvider({ children }) {
   }, [studentSession?.studentDoc, studentSession?.accessPin, revokeStudentSession]);
 
   const signOut = async () => {
+    if (signingOut) return;
+    setSigningOut(true);
     try {
-      localStorage.removeItem(STUDENT_SESSION_KEY);
-      sessionStorage.removeItem('piar_student_selected_pkg');
-    } catch {
-      // Ignorar
+      // Mantiene la vista actual desenfocada durante el aviso antes de navegar al login
+      await new Promise((resolve) => setTimeout(resolve, 460));
+      try {
+        localStorage.removeItem(STUDENT_SESSION_KEY);
+        sessionStorage.removeItem('piar_student_selected_pkg');
+      } catch {
+        // Ignorar
+      }
+      setStudentSession(null);
+      await supabase.auth.signOut();
+    } finally {
+      setSigningOut(false);
     }
-    setStudentSession(null);
-    await supabase.auth.signOut();
   };
 
   const isSuperAdmin = profile?.role === 'superadmin';
@@ -146,6 +155,7 @@ export function AuthProvider({ children }) {
         studentSession,
         isStudent,
         loading,
+        signingOut,
         signIn,
         signInAsStudent,
         refreshStudentSession,

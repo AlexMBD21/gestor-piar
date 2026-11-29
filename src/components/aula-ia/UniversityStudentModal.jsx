@@ -544,7 +544,12 @@ export default function UniversityStudentModal({
                   </span>
                   <span>Volver a facultad</span>
                 </button>
-                <button type="submit" className="aia-btn-primary" disabled={saving}>
+                <button
+                  type="submit"
+                  className="aia-btn-success"
+                  disabled={saving}
+                  aria-busy={saving}
+                >
                   <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
                     {saving ? 'hourglass_top' : 'check_circle'}
                   </span>

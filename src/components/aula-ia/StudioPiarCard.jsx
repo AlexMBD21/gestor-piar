@@ -704,46 +704,42 @@ export default function StudioPiarCard({
         const isDocMismatch = Boolean(
           isUniversity && activeCourseDoc?.analysis && activeCourseDoc.analysis.perteneceAlCurso === false
         );
-        const isDocVerified = Boolean(
-          isUniversity && activeCourseDoc?.analysis?.perteneceAlCurso === true
-        );
         return (
-          <button
-            type="button"
-            className={`aia-btn-primary aia-btn-full ${isGenerating ? 'aia-btn-generating' : ''}`}
-            disabled={isGenerating || isAnalyzingCourseDoc || isDocMismatch}
-            aria-busy={isGenerating || isAnalyzingCourseDoc}
-            onClick={() => onGenerate(activeArea)}
-          >
-            {isGenerating ? (
-              <>
-                <span className="aia-btn-spinner" aria-hidden="true" />
-                <span>{shortGenerationLabel}</span>
-              </>
-            ) : isAnalyzingCourseDoc ? (
-              <>
-                <span className="aia-btn-spinner" aria-hidden="true" />
-                <span>Verificando documento del curso...</span>
-              </>
-            ) : isDocMismatch ? (
-              <>
-                <span className="material-symbols-outlined" style={{ fontSize: '19px' }}>
-                  block
-                </span>
-                <span>Documento incompatible · Cambia o retira el archivo para generar</span>
-              </>
-            ) : (
-              <>
-                <span className="material-symbols-outlined" style={{ fontSize: '19px' }}>
-                  auto_awesome
-                </span>
-                <span>
-                  Generar Material IA · {activeArea.displayArea}
-                  {isDocVerified ? ' (documento verificado)' : ''}
-                </span>
-              </>
-            )}
-          </button>
+          <div className="aia-studio-generate-row">
+            <button
+              type="button"
+              className={`aia-btn-primary aia-studio-generate-btn ${isGenerating ? 'aia-btn-generating' : ''}`}
+              disabled={isGenerating || isAnalyzingCourseDoc || isDocMismatch}
+              aria-busy={isGenerating || isAnalyzingCourseDoc}
+              onClick={() => onGenerate(activeArea)}
+            >
+              {isGenerating ? (
+                <>
+                  <span className="aia-btn-spinner" aria-hidden="true" />
+                  <span>{shortGenerationLabel}</span>
+                </>
+              ) : isAnalyzingCourseDoc ? (
+                <>
+                  <span className="aia-btn-spinner" aria-hidden="true" />
+                  <span>Verificando documento del curso...</span>
+                </>
+              ) : isDocMismatch ? (
+                <>
+                  <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
+                    block
+                  </span>
+                  <span>Documento incompatible · Cambia o retira el archivo</span>
+                </>
+              ) : (
+                <>
+                  <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
+                    auto_awesome
+                  </span>
+                  <span>Generar Material IA · {activeArea.displayArea}</span>
+                </>
+              )}
+            </button>
+          </div>
         );
       })()}
     </div>
