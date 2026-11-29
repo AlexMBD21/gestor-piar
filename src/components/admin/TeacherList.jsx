@@ -1,28 +1,34 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { supabase } from '../../lib/supabaseClient';
 import TeacherEditModal from './TeacherEditModal';
+import ConfirmModal from '../aula-ia/ConfirmModal';
+import ListPagination from '../ListPagination';
+
+const TEACHERS_PER_PAGE = 8;
+
+function formatCreatedDate(dateStr) {
+  if (!dateStr) return '—';
+  const parsed = new Date(dateStr);
+  if (Number.isNaN(parsed.getTime())) return '—';
+  return new Intl.DateTimeFormat('es-CO', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric'
+  }).format(parsed);
+}
 
 export default function TeacherList() {
   const [teachers, setTeachers] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [roleFilter, setRoleFilter] = useState('all'); // 'all' | 'teacher' | 'superadmin'
+  const [currentPage, setCurrentPage] = useState(1);
+
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [isClosingCreateModal, setIsClosingCreateModal] = useState(false);
   const [selectedTeacher, setSelectedTeacher] = useState(null);
   const [deleteModalTeacher, setDeleteModalTeacher] = useState(null);
-  const [isClosingDeleteTeacherModal, setIsClosingDeleteTeacherModal] = useState(false);
-
-  const handleCloseCreateModal = () => {
-    setIsClosingCreateModal(true);
-    setTimeout(() => {
-      setShowCreateModal(false);
-      setIsClosingCreateModal(false);
-      setErrorMsg('');
-      setCreateEmail('');
-      setCreatePassword('');
-      setCreateName('');
-    }, 350);
-  };
 
   // Form para crear profesor
   const [createEmail, setCreateEmail] = useState('');
@@ -48,6 +54,18 @@ export default function TeacherList() {
     setLoading(false);
   };
 
+  const handleCloseCreateModal = () => {
+    setIsClosingCreateModal(true);
+    setTimeout(() => {
+      setShowCreateModal(false);
+      setIsClosingCreateModal(false);
+      setErrorMsg('');
+      setCreateEmail('');
+      setCreatePassword('');
+      setCreateName('');
+    }, 260);
+  };
+
   const handleCreateTeacher = async (e) => {
     e.preventDefault();
     setErrorMsg('');
@@ -63,8 +81,8 @@ export default function TeacherList() {
       body: {
         teacher_email: createEmail.trim(),
         teacher_password: createPassword,
-        teacher_name: createName.trim(),
-      },
+        teacher_name: createName.trim()
+      }
     });
 
     setActionLoading(false);
@@ -76,18 +94,10 @@ export default function TeacherList() {
     }
   };
 
-  const handleCloseDeleteTeacherModal = () => {
-    setIsClosingDeleteTeacherModal(true);
-    setTimeout(() => {
-      setDeleteModalTeacher(null);
-      setIsClosingDeleteTeacherModal(false);
-    }, 350);
-  };
-
   const handleConfirmDeleteTeacher = async () => {
     if (!deleteModalTeacher) return;
     const target = deleteModalTeacher;
-    handleCloseDeleteTeacherModal();
+    setDeleteModalTeacher(null);
     const { error } = await supabase.rpc('admin_delete_teacher', {
       teacher_id: target.id
     });
@@ -98,228 +108,384 @@ export default function TeacherList() {
     }
   };
 
+  const adminCount = useMemo(
+    () => teachers.filter((t) => t.role === 'superadmin').length,
+    [teachers]
+  );
+
+  const teacherCount = Math.max(0, teachers.length - adminCount);
+
+  const filteredTeachers = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return teachers.filter((t) => {
+      const isAdmin = t.role === 'superadmin';
+      if (roleFilter === 'superadmin' && !isAdmin) return false;
+      if (roleFilter === 'teacher' && isAdmin) return false;
+      if (!q) return true;
+      const name = (t.full_name || '').toLowerCase();
+      const email = (t.email || '').toLowerCase();
+      const roleLabel = isAdmin ? 'administrador superadmin' : 'profesor teacher docente';
+      return name.includes(q) || email.includes(q) || roleLabel.includes(q);
+    });
+  }, [teachers, searchQuery, roleFilter]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredTeachers.length / TEACHERS_PER_PAGE));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedTeachers = useMemo(
+    () =>
+      filteredTeachers.slice(
+        (safePage - 1) * TEACHERS_PER_PAGE,
+        safePage * TEACHERS_PER_PAGE
+      ),
+    [filteredTeachers, safePage]
+  );
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, roleFilter]);
+
   return (
-    <div className="md3-card">
-      <div className="md3-card-header">
-        <div className="md3-card-title-group">
-          <span className="material-symbols-outlined icon-display" style={{ color: 'var(--text-main)', fontVariationSettings: "'FILL' 0, 'wght' 400" }}>admin_panel_settings</span>
-          <h3 className="font-headline-sm">Listado de Profesores</h3>
+    <div className="dashboard-layout">
+      {/* KPIs compactos (mismo lenguaje que PIAR y Aula IA) */}
+      <div className="dashboard-kpi-grid no-print">
+        <div className="dashboard-kpi-card">
+          <div className="dashboard-kpi-icon kpi-primary">
+            <span className="material-symbols-outlined">groups</span>
+          </div>
+          <div className="dashboard-kpi-info">
+            <span className="dashboard-kpi-label">Total Cuentas</span>
+            <strong className="dashboard-kpi-value aia-tabular">{teachers.length}</strong>
+          </div>
         </div>
-        <div className="md3-card-actions">
-          <button id="btn-new-teacher" className="btn-md3-filled" onClick={() => setShowCreateModal(true)}>
-            <span className="material-symbols-outlined text-[18px]">add</span>
-            <span>Nuevo Profesor</span>
-          </button>
+
+        <div className="dashboard-kpi-card">
+          <div className="dashboard-kpi-icon kpi-success">
+            <span className="material-symbols-outlined">school</span>
+          </div>
+          <div className="dashboard-kpi-info">
+            <span className="dashboard-kpi-label">Profesores</span>
+            <strong className="dashboard-kpi-value aia-tabular">{teacherCount}</strong>
+          </div>
+        </div>
+
+        <div className="dashboard-kpi-card">
+          <div className="dashboard-kpi-icon kpi-warning">
+            <span className="material-symbols-outlined">admin_panel_settings</span>
+          </div>
+          <div className="dashboard-kpi-info">
+            <span className="dashboard-kpi-label">Administradores</span>
+            <strong className="dashboard-kpi-value aia-tabular">{adminCount}</strong>
+          </div>
         </div>
       </div>
 
-      {loading ? (
-        <div style={{ textAlign: 'center', padding: 40, color: 'var(--text-muted)' }}>
-          <div className="login-spinner" style={{ width: 28, height: 28, margin: '0 auto 12px' }} />
-          Cargando profesores...
+      {/* Panel principal de gestión de docentes */}
+      <div className="md3-card">
+        <div className="md3-card-header">
+          <div className="md3-card-title-group">
+            <span className="material-symbols-outlined text-primary">admin_panel_settings</span>
+            <h3 className="font-headline-sm">Listado de Profesores</h3>
+          </div>
+          <div className="md3-card-actions">
+            <button
+              id="btn-new-teacher"
+              type="button"
+              className="btn-md3-filled"
+              onClick={() => setShowCreateModal(true)}
+            >
+              <span className="material-symbols-outlined text-[18px]">add</span>
+              <span>Nuevo Profesor</span>
+            </button>
+          </div>
         </div>
-      ) : (
-        <>
-          {/* Desktop Table View */}
-          <div className="table-wrapper hide-mobile-only" style={{ width: '100%', overflowX: 'auto' }}>
-            <table className="custom-table" style={{ width: '100%' }}>
-              <thead>
-                <tr>
-                  <th>Nombre Completo</th>
-                  <th>Correo Electrónico</th>
-                  <th>Rol</th>
-                  <th>Creado en</th>
-                  <th className="action-cell">Acciones</th>
-                </tr>
-              </thead>
-              <tbody>
-                {teachers.map(t => (
-                  <tr key={t.id}>
-                    <td style={{ fontWeight: 600 }}>{t.full_name || '—'}</td>
-                    <td>{t.email || '—'}</td>
-                    <td>
-                      <span className={`preview-badge ${t.role === 'superadmin' ? 'badge-si' : 'badge-no'}`} style={{ textTransform: 'capitalize' }}>
-                        {t.role}
-                      </span>
-                    </td>
-                    <td style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
-                      {new Date(t.created_at).toLocaleDateString()}
-                    </td>
-                    <td className="action-cell">
-                      <div className="action-cell-buttons">
-                        <button className="btn-edit-teacher" onClick={() => setSelectedTeacher(t)}>
-                          Editar
-                        </button>
-                        {t.role !== 'superadmin' && (
-                          <button className="btn-delete-teacher" onClick={() => setDeleteModalTeacher(t)}>
-                            Eliminar
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
 
-          {/* Mobile Card List */}
-          <div className="admin-mobile-cards show-mobile-only">
-            {teachers.map(t => (
-              <div key={t.id} className="admin-teacher-card">
-                <div className="teacher-card-row">
-                  <span className="teacher-card-label">Nombre</span>
-                  <span className="teacher-card-value" style={{ fontWeight: 600 }}>{t.full_name || '—'}</span>
-                </div>
-                <div className="teacher-card-row">
-                  <span className="teacher-card-label">Correo</span>
-                  <span className="teacher-card-value">{t.email || '—'}</span>
-                </div>
-                <div className="teacher-card-row">
-                  <span className="teacher-card-label">Rol</span>
-                  <span className={`preview-badge ${t.role === 'superadmin' ? 'badge-si' : 'badge-no'}`} style={{ textTransform: 'capitalize' }}>
-                    {t.role}
+        {teachers.length > 0 && (
+          <div className="dashboard-toolbar no-print">
+            <div className="dashboard-search-box">
+              <span className="material-symbols-outlined dashboard-search-icon" aria-hidden="true">
+                search
+              </span>
+              <input
+                type="text"
+                className="dashboard-search-input"
+                placeholder="Buscar por nombre o correo electrónico..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                aria-label="Buscar profesores"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  className="dashboard-search-clear"
+                  onClick={() => setSearchQuery('')}
+                  title="Limpiar búsqueda"
+                  aria-label="Limpiar búsqueda"
+                >
+                  <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>
+                    close
                   </span>
-                </div>
-                <div className="teacher-card-row">
-                  <span className="teacher-card-label">Creado</span>
-                  <span className="teacher-card-value">{new Date(t.created_at).toLocaleDateString()}</span>
-                </div>
-                <div className="teacher-card-actions">
-                  <button className="btn-edit-teacher" onClick={() => setSelectedTeacher(t)}>
-                    Editar
-                  </button>
-                  {t.role !== 'superadmin' && (
-                    <button className="btn-delete-teacher" onClick={() => setDeleteModalTeacher(t)}>
-                      Eliminar
-                    </button>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        </>
-      )}
-
-      {/* Modal para Crear */}
-      {showCreateModal && createPortal(
-        <div id="modal-create-teacher" className={`modal-overlay active ${isClosingCreateModal ? 'closing' : ''}`} onClick={(e) => e.target.id === 'modal-create-teacher' && handleCloseCreateModal()}>
-          <div className="modal-container" style={{ maxWidth: '450px', width: '100%' }}>
-            <div className="modal-header">
-               <h3 className="modal-title">Registrar Nuevo Profesor</h3>
-               <button type="button" className="modal-close" onClick={handleCloseCreateModal} aria-label="Cerrar modal">
-                 <span className="material-symbols-outlined" style={{ fontSize: '20px' }}>close</span>
-               </button>
+                </button>
+              )}
             </div>
-            <form onSubmit={handleCreateTeacher}>
-              <div className="modal-body">
-                {errorMsg && (
-                  <div className="login-error" style={{ marginBottom: 12 }}>
-                    {errorMsg}
+
+            <div className="dashboard-filter-pills" role="group" aria-label="Filtrar por rol">
+              {[
+                { id: 'all', label: `Todos (${teachers.length})` },
+                { id: 'teacher', label: `Profesores (${teacherCount})` },
+                { id: 'superadmin', label: `Admins (${adminCount})` }
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  className={`dashboard-filter-pill ${roleFilter === tab.id ? 'active' : ''}`}
+                  onClick={() => setRoleFilter(tab.id)}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <div className="student-list-container">
+          {loading ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="skeleton-card">
+                  <div className="sc-body" style={{ width: '100%', gap: '10px' }}>
+                    <div className="sc-row sc-row-top" style={{ alignItems: 'center', gap: '12px' }}>
+                      <div className="skeleton skeleton-line title" style={{ margin: 0, height: '20px', width: '36%' }} />
+                      <div className="skeleton skeleton-line badge" style={{ margin: 0, height: '22px', width: '90px', borderRadius: '999px' }} />
+                    </div>
+                    <div className="sc-row sc-row-meta" style={{ gap: '18px' }}>
+                      <div className="skeleton skeleton-line sub" style={{ margin: 0, width: '34%', height: '14px' }} />
+                      <div className="skeleton skeleton-line sub" style={{ margin: 0, width: '22%', height: '14px' }} />
+                    </div>
                   </div>
-                )}
-                <div className="form-group">
-                  <label>Nombre Completo</label>
-                  <input
-                    type="text"
-                    className="form-control"
-                    placeholder="Ej. Juan Pérez"
-                    value={createName}
-                    onChange={e => setCreateName(e.target.value)}
-                    required
-                  />
+                  <div className="skeleton-actions">
+                    <div className="skeleton skeleton-btn-wide" style={{ width: '92px', height: '32px', borderRadius: '8px' }} />
+                    <div className="skeleton skeleton-btn" style={{ width: '34px', height: '34px', borderRadius: '9px' }} />
+                  </div>
                 </div>
-                <div className="form-group">
-                  <label>Correo Electrónico</label>
-                  <input
-                    type="email"
-                    className="form-control"
-                    placeholder="juan@institucion.edu.co"
-                    value={createEmail}
-                    onChange={e => setCreateEmail(e.target.value)}
-                    required
-                  />
-                </div>
-                <div className="form-group">
-                  <label>Contraseña Inicial</label>
-                  <div className="password-input-wrapper">
-                    <input
-                      type={showCreatePassword ? 'text' : 'password'}
-                      className="form-control"
-                      placeholder="Mínimo 6 caracteres"
-                      value={createPassword}
-                      onChange={e => setCreatePassword(e.target.value)}
-                      required
-                    />
+              ))}
+            </div>
+          ) : filteredTeachers.length === 0 ? (
+            <div className="aia-uni-dash-empty">
+              <span
+                className="material-symbols-outlined"
+                style={{ fontSize: '32px', color: 'var(--primary)', opacity: 0.75, marginBottom: '8px' }}
+              >
+                manage_search
+              </span>
+              <h4>No se encontraron coincidencias</h4>
+              <p style={{ marginBottom: '12px' }}>
+                Prueba con otro término de búsqueda o cambia el filtro de rol.
+              </p>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => {
+                  setSearchQuery('');
+                  setRoleFilter('all');
+                }}
+              >
+                Limpiar filtros
+              </button>
+            </div>
+          ) : (
+            paginatedTeachers.map((t) => {
+              const isAdmin = t.role === 'superadmin';
+              return (
+                <div key={t.id} className="student-card-item">
+                  <div className="sc-body">
+                    {/* Fila 1: Nombre + Pill de rol */}
+                    <div className="sc-row sc-row-top">
+                      <span className="sc-name">{t.full_name || 'Sin nombre'}</span>
+                      <span className={`sc-pill ${isAdmin ? 'sc-pill-active' : 'sc-pill-success'}`}>
+                        <span className="sc-pill-dot" />
+                        {isAdmin ? 'Administrador' : 'Profesor'}
+                      </span>
+                    </div>
+
+                    {/* Fila 2: Correo + Fecha de creación */}
+                    <div className="sc-row sc-row-meta">
+                      <span className="sc-meta-item">
+                        <span className="material-symbols-outlined sc-meta-icon" aria-hidden="true">
+                          mail
+                        </span>
+                        <strong>{t.email || 'Sin correo'}</strong>
+                      </span>
+                      <span className="sc-meta-item">
+                        <span className="material-symbols-outlined sc-meta-icon" aria-hidden="true">
+                          calendar_today
+                        </span>
+                        Creado:{' '}
+                        <strong className="aia-tabular">{formatCreatedDate(t.created_at)}</strong>
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Acciones derecha: Editar (Neumorfismo 2.0) + Eliminar unificado */}
+                  <div className="sc-actions no-print">
                     <button
                       type="button"
-                      className="password-toggle-btn"
-                      onClick={() => setShowCreatePassword(v => !v)}
-                      aria-label={showCreatePassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                      className="sc-btn-manage"
+                      onClick={() => setSelectedTeacher(t)}
+                      title={`Editar cuenta de ${t.full_name || t.email}`}
                     >
-                      <span className="material-symbols-outlined" style={{ fontSize: '20px' }}>
-                        {showCreatePassword ? 'visibility_off' : 'visibility'}
+                      <span className="material-symbols-outlined" style={{ fontSize: '17px' }}>
+                        edit
                       </span>
+                      <span>Editar</span>
                     </button>
+
+                    {!isAdmin && (
+                      <button
+                        type="button"
+                        className="btn-icon-danger"
+                        onClick={() => setDeleteModalTeacher(t)}
+                        title={`Eliminar cuenta de ${t.full_name || t.email}`}
+                        aria-label={`Eliminar profesor ${t.full_name || t.email}`}
+                      >
+                        <span className="material-symbols-outlined">delete</span>
+                      </button>
+                    )}
                   </div>
                 </div>
-              </div>
-              <div className="modal-footer">
+              );
+            })
+          )}
+        </div>
+
+        <ListPagination
+          currentPage={safePage}
+          totalItems={filteredTeachers.length}
+          pageSize={TEACHERS_PER_PAGE}
+          onPageChange={setCurrentPage}
+        />
+      </div>
+
+      {/* Modal para Crear Profesor */}
+      {showCreateModal &&
+        createPortal(
+          <div
+            id="modal-create-teacher"
+            className={`modal-overlay active ${isClosingCreateModal ? 'closing' : ''}`}
+            onClick={(e) => e.target.id === 'modal-create-teacher' && handleCloseCreateModal()}
+          >
+            <div className="modal-container" style={{ maxWidth: '450px', width: '100%' }}>
+              <div className="modal-header">
+                <h3 className="modal-title">Registrar Nuevo Profesor</h3>
                 <button
-                  type="submit"
-                  className="btn-md3-success"
-                  disabled={actionLoading}
-                  aria-busy={actionLoading}
+                  type="button"
+                  className="modal-close"
+                  onClick={handleCloseCreateModal}
+                  aria-label="Cerrar modal"
                 >
-                  {actionLoading ? 'Registrando...' : 'Registrar'}
+                  <span className="material-symbols-outlined" style={{ fontSize: '20px' }}>
+                    close
+                  </span>
                 </button>
               </div>
-            </form>
-          </div>
-        </div>,
-        document.body
-      )}
+              <form onSubmit={handleCreateTeacher}>
+                <div className="modal-body">
+                  {errorMsg && (
+                    <div className="login-error" style={{ marginBottom: 12 }}>
+                      {errorMsg}
+                    </div>
+                  )}
+                  <div className="form-group">
+                    <label>Nombre Completo</label>
+                    <input
+                      type="text"
+                      className="form-control"
+                      placeholder="Ej. Juan Pérez"
+                      value={createName}
+                      onChange={(e) => setCreateName(e.target.value)}
+                      required
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label>Correo Electrónico</label>
+                    <input
+                      type="email"
+                      className="form-control"
+                      placeholder="juan@institucion.edu.co"
+                      value={createEmail}
+                      onChange={(e) => setCreateEmail(e.target.value)}
+                      required
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label>Contraseña Inicial</label>
+                    <div className="password-input-wrapper">
+                      <input
+                        type={showCreatePassword ? 'text' : 'password'}
+                        className="form-control"
+                        placeholder="Mínimo 6 caracteres"
+                        value={createPassword}
+                        onChange={(e) => setCreatePassword(e.target.value)}
+                        required
+                      />
+                      <button
+                        type="button"
+                        className="password-toggle-btn"
+                        onClick={() => setShowCreatePassword((v) => !v)}
+                        aria-label={showCreatePassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                      >
+                        <span className="material-symbols-outlined" style={{ fontSize: '20px' }}>
+                          {showCreatePassword ? 'visibility_off' : 'visibility'}
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <div className="modal-footer">
+                  <button
+                    type="submit"
+                    className="btn-md3-success"
+                    disabled={actionLoading}
+                    aria-busy={actionLoading}
+                  >
+                    {actionLoading ? 'Registrando...' : 'Registrar'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>,
+          document.body
+        )}
 
       {/* Modal para Editar */}
       {selectedTeacher && (
         <TeacherEditModal
           teacher={selectedTeacher}
           onClose={() => setSelectedTeacher(null)}
-          onSuccess={() => { setSelectedTeacher(null); fetchTeachers(); }}
+          onSuccess={() => {
+            setSelectedTeacher(null);
+            fetchTeachers();
+          }}
         />
       )}
 
       {/* Modal de Confirmación para Eliminar Profesor */}
-      {deleteModalTeacher && createPortal(
-        <div id="modal-delete-teacher" className={`modal-overlay active ${isClosingDeleteTeacherModal ? 'closing' : ''}`} onClick={(e) => e.target.id === 'modal-delete-teacher' && handleCloseDeleteTeacherModal()}>
-          <div className="modal-container" style={{ maxWidth: '420px', width: '100%' }}>
-            <div className="modal-header" style={{ borderBottom: 'none', paddingBottom: '8px' }}>
-              <h3 className="modal-title" style={{ fontSize: '1.2rem', color: 'var(--danger)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span className="material-symbols-outlined" style={{ color: 'var(--danger)', fontSize: '24px' }}>person_remove</span>
-                ¿Eliminar cuenta de profesor?
-              </h3>
-              <button type="button" className="modal-close" onClick={handleCloseDeleteTeacherModal} aria-label="Cerrar modal">
-                <span className="material-symbols-outlined" style={{ fontSize: '20px' }}>close</span>
-              </button>
-            </div>
-            <div className="modal-body" style={{ padding: '0 24px 20px 24px', fontSize: '0.95rem', color: 'var(--text-main)', lineHeight: '1.5' }}>
-              ¿Estás seguro de que deseas eliminar al profesor <strong>{deleteModalTeacher.full_name || deleteModalTeacher.email}</strong>? Esta acción eliminará permanentemente la cuenta y todos sus PIARs asociados.
-            </div>
-            <div className="modal-footer" style={{ borderTop: 'none', paddingTop: '0' }}>
-              <button 
-                type="button" 
-                className="btn btn-danger" 
-                onClick={handleConfirmDeleteTeacher}
-                style={{ width: '100%', padding: '12px 16px', height: 'auto', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}
-              >
-                <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>delete</span>
-                Eliminar Profesor
-              </button>
-            </div>
-          </div>
-        </div>,
-        document.body
-      )}
+      <ConfirmModal
+        isOpen={Boolean(deleteModalTeacher)}
+        titleId="modal-delete-teacher-title"
+        icon="person_remove"
+        title="¿Eliminar cuenta de profesor?"
+        confirmLabel="Eliminar Profesor"
+        confirmIcon="delete"
+        confirmVariant="danger"
+        onCancel={() => setDeleteModalTeacher(null)}
+        onConfirm={handleConfirmDeleteTeacher}
+      >
+        <p>
+          ¿Estás seguro de que deseas eliminar al profesor{' '}
+          <strong>{deleteModalTeacher?.full_name || deleteModalTeacher?.email}</strong>? Esta acción
+          eliminará permanentemente la cuenta y todos sus PIARs asociados.
+        </p>
+      </ConfirmModal>
     </div>
   );
 }

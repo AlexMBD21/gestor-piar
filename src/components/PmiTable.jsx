@@ -56,11 +56,13 @@ export default function PmiTable({ list, studentData, onUpdate }) {
             {recommendations.map(item => (
               <tr key={item.actor}>
                 <td data-label="Actor" style={{ fontWeight: 700, fontSize: '0.82rem', verticalAlign: 'top', paddingTop: '14px', color: 'var(--text-main)' }}>
-                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px' }}>
-                    <span className="material-symbols-outlined no-print" style={{ fontSize: '18px', color: 'var(--primary)', background: 'var(--primary-light)', padding: '5px', borderRadius: '8px', flexShrink: 0 }}>
-                      {item.icon || 'person'}
+                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
+                    <span className="pmi-actor-icon-well no-print" aria-hidden="true">
+                      <span className="material-symbols-outlined" style={{ fontSize: '17px' }}>
+                        {item.icon || 'person'}
+                      </span>
                     </span>
-                    <span style={{ lineHeight: 1.35, paddingTop: '2px' }}>{item.actor}</span>
+                    <span style={{ lineHeight: 1.35, paddingTop: '4px' }}>{item.actor}</span>
                   </div>
                 </td>
                 <td data-label="Acciones">

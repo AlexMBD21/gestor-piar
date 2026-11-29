@@ -1,5 +1,8 @@
 import { useState, useMemo, useRef, useEffect } from 'react';
 import { animateStaggerIn } from '../../lib/motionCraft';
+import ListPagination from '../ListPagination';
+
+const UNIVERSITY_STUDENTS_PER_PAGE = 8;
 
 function formatEditDate(dateStr) {
   if (!dateStr) return null;
@@ -25,6 +28,7 @@ export default function UniversityDashboard({
 }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'with-material' | 'pending'
+  const [currentPage, setCurrentPage] = useState(1);
   const [activeDropdownId, setActiveDropdownId] = useState(null);
   const listRef = useRef(null);
 
@@ -91,14 +95,29 @@ export default function UniversityDashboard({
     });
   }, [students, packagesByStudent, searchQuery, statusFilter]);
 
+  const totalPages = Math.max(1, Math.ceil(filteredStudents.length / UNIVERSITY_STUDENTS_PER_PAGE));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedStudents = useMemo(
+    () =>
+      filteredStudents.slice(
+        (safePage - 1) * UNIVERSITY_STUDENTS_PER_PAGE,
+        safePage * UNIVERSITY_STUDENTS_PER_PAGE
+      ),
+    [filteredStudents, safePage]
+  );
+
   useEffect(() => {
-    if (!listRef.current || filteredStudents.length === 0) return undefined;
+    setCurrentPage(1);
+  }, [searchQuery, statusFilter]);
+
+  useEffect(() => {
+    if (!listRef.current || paginatedStudents.length === 0) return undefined;
     return animateStaggerIn(listRef.current, '.student-card-item', {
       y: 8,
       duration: 0.3,
       stagger: 0.04
     });
-  }, [filteredStudents.length, statusFilter]);
+  }, [paginatedStudents.length, statusFilter, safePage]);
 
   return (
     <div className="aia-suite-container aia-uni-dash">
@@ -247,7 +266,7 @@ export default function UniversityDashboard({
               </button>
             </div>
           ) : (
-            filteredStudents.map((student) => {
+            paginatedStudents.map((student) => {
               const up = student?.data?.universityProfile || {};
               const materias = Array.isArray(up.materias)
                 ? up.materias.filter((m) => m?.asignatura?.trim())
@@ -437,6 +456,13 @@ export default function UniversityDashboard({
             })
           )}
         </div>
+
+        <ListPagination
+          currentPage={safePage}
+          totalItems={filteredStudents.length}
+          pageSize={UNIVERSITY_STUDENTS_PER_PAGE}
+          onPageChange={setCurrentPage}
+        />
       </div>
     </div>
   );

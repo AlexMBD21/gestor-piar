@@ -39,12 +39,12 @@ export default function CustomSelect({
   const updatePosition = () => {
     if (!triggerRef.current) return;
     const rect = triggerRef.current.getBoundingClientRect();
-    const dropdownMaxHeight = 220;
+    const dropdownMaxHeight = 280;
     const spaceBelow = window.innerHeight - rect.bottom;
     const openUpward = spaceBelow < dropdownMaxHeight && rect.top > dropdownMaxHeight;
 
     setCoords({
-      top: openUpward ? rect.top - 4 : rect.bottom + 4,
+      top: openUpward ? rect.top - 6 : rect.bottom + 6,
       left: rect.left,
       width: rect.width,
       openUpward

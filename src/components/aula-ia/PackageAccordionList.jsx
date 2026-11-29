@@ -1,6 +1,9 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { prefersReducedMotion, smoothScrollToElement } from '../../lib/motionCraft';
+import ListPagination from '../ListPagination';
+
+const PACKAGES_PER_PAGE = 8;
 
 export default function PackageAccordionList({
   sectionRef,
@@ -16,6 +19,30 @@ export default function PackageAccordionList({
   onRequestDelete
 }) {
   const cardRefs = useRef({});
+  const [currentPage, setCurrentPage] = useState(1);
+
+  const safePackages = useMemo(() => (Array.isArray(packages) ? packages : []), [packages]);
+  const totalPages = Math.max(1, Math.ceil(safePackages.length / PACKAGES_PER_PAGE));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedPackages = safePackages.slice(
+    (safePage - 1) * PACKAGES_PER_PAGE,
+    safePage * PACKAGES_PER_PAGE
+  );
+
+  useEffect(() => {
+    if (!expandedPkgId) return;
+    const idx = safePackages.findIndex((p) => p.id === expandedPkgId);
+    if (idx !== -1) {
+      const targetPage = Math.floor(idx / PACKAGES_PER_PAGE) + 1;
+      setCurrentPage((prev) => (prev === targetPage ? prev : targetPage));
+    }
+  }, [expandedPkgId, safePackages]);
+
+  useEffect(() => {
+    if (isGenerating && !safePackages.some((p) => p.subject === generatingSubject)) {
+      setCurrentPage(1);
+    }
+  }, [isGenerating, generatingSubject, safePackages]);
 
   useEffect(() => {
     if (!expandedPkgId) return undefined;
@@ -54,6 +81,12 @@ export default function PackageAccordionList({
   }, [expandedPkgId]);
 
   const hasPackages = Array.isArray(packages) && packages.length > 0;
+  const isUpdatingExisting = Boolean(
+    isGenerating &&
+      generatingSubject &&
+      hasPackages &&
+      packages.some((p) => p.subject === generatingSubject)
+  );
   if (!hasPackages && !isLoading && !isGenerating) return null;
 
   return (
@@ -68,7 +101,7 @@ export default function PackageAccordionList({
       </div>
 
       <div className="aia-packages-accordion-stack aia-packages-compact-list">
-        {isGenerating && (
+        {isGenerating && !isUpdatingExisting && (
           <div
             className="aia-bento-card aia-skel-pkg-card is-generating"
             role="status"
@@ -121,10 +154,13 @@ export default function PackageAccordionList({
                 </div>
               </div>
             ))
-          : (packages || []).map((pkg) => {
+          : paginatedPackages.map((pkg) => {
           const isExpanded = expandedPkgId === pkg.id;
           const pkgDiag = pkg.teacherDiagnosis || {};
           const isPublished = pkg.status === 'published';
+          const isUpdatingRow = Boolean(
+            isGenerating && generatingSubject && pkg.subject === generatingSubject
+          );
 
           return (
             <div
@@ -135,7 +171,8 @@ export default function PackageAccordionList({
               }}
               className={`aia-bento-card aia-collapsible-pkg-card aia-pkg-row-compact ${
                 isExpanded ? 'expanded' : 'collapsed'
-              }`}
+              } ${isUpdatingRow ? 'is-updating' : ''}`}
+              aria-busy={isUpdatingRow}
             >
               {/* Cabecera compacta de 2 líneas por materia */}
               <div className="aia-collapsible-pkg-header">
@@ -144,10 +181,13 @@ export default function PackageAccordionList({
                   className="aia-collapsible-pkg-trigger"
                   onClick={() => onToggleExpand(pkg.id)}
                   aria-expanded={isExpanded}
+                  disabled={isUpdatingRow}
                   title={
-                    isExpanded
-                      ? `Contraer diagnóstico de ${pkg.subject}`
-                      : `Desplegar diagnóstico de ${pkg.subject}`
+                    isUpdatingRow
+                      ? `Actualizando material de ${pkg.subject}...`
+                      : isExpanded
+                        ? `Contraer diagnóstico de ${pkg.subject}`
+                        : `Desplegar diagnóstico de ${pkg.subject}`
                   }
                 >
                   <span className="aia-collapsible-pkg-icon">
@@ -159,17 +199,28 @@ export default function PackageAccordionList({
                   <div className="aia-collapsible-pkg-title-wrap aia-pkg-two-line">
                     <div className="aia-pkg-line-top">
                       <strong className="aia-collapsible-pkg-subject">{pkg.subject}</strong>
-                      <span
-                        className={`aia-pkg-status-pill ${isPublished ? 'published' : 'draft'}`}
-                        title={
-                          isPublished
-                            ? 'Publicado y activo en el Portal del Estudiante'
-                            : 'En Supervisión Docente (Oculto al estudiante)'
-                        }
-                      >
-                        <span className="aia-pkg-status-dot" aria-hidden="true" />
-                        <span>{isPublished ? 'Publicado' : 'En revisión'}</span>
-                      </span>
+                      {isUpdatingRow ? (
+                        <span
+                          className="aia-pkg-status-pill updating"
+                          role="status"
+                          aria-live="polite"
+                        >
+                          <span className="aia-btn-spinner aia-spinner-dark" aria-hidden="true" />
+                          <span>Actualizando material...</span>
+                        </span>
+                      ) : (
+                        <span
+                          className={`aia-pkg-status-pill ${isPublished ? 'published' : 'draft'}`}
+                          title={
+                            isPublished
+                              ? 'Publicado y activo en el Portal del Estudiante'
+                              : 'En Supervisión Docente (Oculto al estudiante)'
+                          }
+                        >
+                          <span className="aia-pkg-status-dot" aria-hidden="true" />
+                          <span>{isPublished ? 'Publicado' : 'En revisión'}</span>
+                        </span>
+                      )}
                       <span className="aia-pkg-inline-meta">
                         Diapositivas · Video · Juegos didácticos · Examen
                         {pkg.engineMode === 'local' ? ' · Respaldo local' : ''}
@@ -185,6 +236,7 @@ export default function PackageAccordionList({
                     className={
                       isPublished ? 'aia-btn-secondary aia-btn-sm' : 'aia-btn-primary aia-btn-sm'
                     }
+                    disabled={isUpdatingRow}
                     onClick={() => onSupervise(pkg.id)}
                     title={`Entrar a supervisar los materiales didácticos de ${pkg.subject} como los verá el estudiante`}
                   >
@@ -275,6 +327,13 @@ export default function PackageAccordionList({
           );
         })}
       </div>
+
+      <ListPagination
+        currentPage={safePage}
+        totalItems={safePackages.length}
+        pageSize={PACKAGES_PER_PAGE}
+        onPageChange={setCurrentPage}
+      />
     </div>
   );
 }

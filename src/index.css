@@ -641,7 +641,12 @@ body.dark-mode .nav-link.active {
 
 .footer-link:hover {
   background: var(--primary-light);
+  border-color: rgba(43, 87, 154, 0.22);
   color: var(--primary);
+}
+
+.footer-link:active {
+  transform: scale(0.98);
 }
 
 .footer-link-logout {
@@ -653,7 +658,8 @@ body.dark-mode .nav-link.active {
 }
 
 .footer-link-logout:hover {
-  background: rgba(239, 68, 68, 0.12) !important;
+  background: rgba(239, 68, 68, 0.1) !important;
+  border-color: rgba(239, 68, 68, 0.28) !important;
   color: #ef4444 !important;
 }
 
@@ -845,7 +851,7 @@ body.dark-mode .nav-link.active {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 0 0 0 24px;
+  padding: 0 24px;
   background: var(--bg-sidebar);
   border-bottom: 1px solid rgba(148, 163, 184, 0.28);
   box-shadow: 0 4px 12px -2px rgba(15, 23, 42, 0.1), 0 2px 5px -1px rgba(15, 23, 42, 0.06);
@@ -9049,9 +9055,12 @@ body.dark-mode .nav-link-preview.active {
 .aia-credential-chip {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 7px;
+  width: 158px;
   height: 34px;
   padding: 0 12px;
+  box-sizing: border-box;
   border-radius: 8px;
   border: 1px solid var(--border-color);
   background: var(--bg-card);
@@ -9062,6 +9071,7 @@ body.dark-mode .nav-link-preview.active {
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
   transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
   white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .aia-credential-btn:hover,
@@ -9086,44 +9096,74 @@ body.dark-mode .nav-link-preview.active {
 
 .aia-credential-btn.is-active,
 .aia-credential-chip.is-active {
-  border-color: rgba(22, 163, 74, 0.5);
-  background: rgba(22, 163, 74, 0.1);
-  color: #15803d;
-  box-shadow: 0 1px 3px rgba(22, 163, 74, 0.12);
+  border-color: rgba(13, 148, 136, 0.34);
+  background: rgba(13, 148, 136, 0.08);
+  color: #0f766e;
+  box-shadow: var(--neu-btn-surface);
 }
 
 body.dark-mode .aia-credential-btn.is-active,
 body.dark-mode .aia-credential-chip.is-active {
-  border-color: rgba(34, 197, 94, 0.45);
-  background: rgba(34, 197, 94, 0.15);
-  color: #4ade80;
+  border-color: rgba(45, 212, 191, 0.34);
+  background: rgba(20, 184, 166, 0.14);
+  color: #5eead4;
 }
 
 .aia-credential-btn.is-active:hover,
 .aia-credential-chip.is-active:hover {
-  border-color: #16a34a;
-  background: rgba(22, 163, 74, 0.16);
-  color: #166534;
-  box-shadow: 0 3px 8px rgba(22, 163, 74, 0.2);
+  border-color: rgba(13, 148, 136, 0.52);
+  background: rgba(13, 148, 136, 0.13);
+  color: #115e59;
+  box-shadow: var(--neu-pill-active);
+}
+
+.aia-credential-btn.is-active:active:not(:disabled),
+.aia-credential-btn.is-paused:active:not(:disabled) {
+  transform: scale(0.97);
+  box-shadow: var(--neu-btn-pressed);
 }
 
 body.dark-mode .aia-credential-btn.is-active:hover,
 body.dark-mode .aia-credential-chip.is-active:hover {
-  border-color: #4ade80;
-  background: rgba(34, 197, 94, 0.22);
-  color: #86efac;
+  border-color: #2dd4bf;
+  background: rgba(20, 184, 166, 0.22);
+  color: #99f6e4;
 }
 
 .aia-credential-btn.is-paused {
-  border-color: rgba(217, 119, 6, 0.45);
-  background: rgba(217, 119, 6, 0.1);
+  border-color: rgba(217, 119, 6, 0.38);
+  background: rgba(217, 119, 6, 0.09);
   color: #b45309;
+  box-shadow: var(--neu-btn-surface);
+}
+
+.aia-credential-btn.is-paused:hover {
+  border-color: rgba(217, 119, 6, 0.55);
+  background: rgba(217, 119, 6, 0.15);
+  box-shadow: var(--neu-pill-active);
 }
 
 body.dark-mode .aia-credential-btn.is-paused {
-  border-color: rgba(245, 158, 11, 0.45);
-  background: rgba(245, 158, 11, 0.18);
+  border-color: rgba(245, 158, 11, 0.42);
+  background: rgba(245, 158, 11, 0.16);
   color: #fbbf24;
+}
+
+.aia-credential-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.aia-credential-dot.is-active {
+  background: #10b981;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.22);
+}
+
+.aia-credential-dot.is-paused {
+  background: #f59e0b;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.22);
 }
 
 .aia-credential-btn.is-unassigned {
@@ -10250,9 +10290,9 @@ body.dark-mode .aia-skel {
 }
 
 .aia-skel-access-pill {
-  width: 210px;
-  height: 40px;
-  border-radius: 10px;
+  width: 158px;
+  height: 34px;
+  border-radius: 8px;
   flex-shrink: 0;
 }
 
@@ -16075,31 +16115,19 @@ body.dark-mode .aia-attempt-segment.is-active {
 /* Estado de carga limpio y animado para el botón Generar Material IA */
 .aia-btn-generating {
   position: relative;
-  overflow: hidden;
   opacity: 0.94 !important;
   cursor: progress !important;
 }
 
-.aia-btn-generating::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  height: 3px;
-  width: 38%;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.72);
-  animation: aiaBtnProgressSlide 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-}
-
 .aia-btn-spinner {
-  width: 17px;
-  height: 17px;
+  display: inline-block;
+  width: 16px;
+  height: 16px;
   border-radius: 50%;
-  border: 2.2px solid rgba(255, 255, 255, 0.34);
+  border: 2.2px solid rgba(255, 255, 255, 0.32);
   border-top-color: #ffffff;
   flex-shrink: 0;
-  animation: aiaBtnSpin 0.75s linear infinite;
+  animation: aiaBtnSpin 0.72s linear infinite;
 }
 
 @keyframes aiaBtnSpin {
@@ -16108,21 +16136,9 @@ body.dark-mode .aia-attempt-segment.is-active {
   }
 }
 
-@keyframes aiaBtnProgressSlide {
-  0% {
-    transform: translateX(-110%);
-  }
-
-  100% {
-    transform: translateX(360%);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-
-  .aia-btn-generating::after,
   .aia-btn-spinner {
-    animation: none;
+    animation-duration: 1.4s;
   }
 }
 
@@ -17889,12 +17905,31 @@ body.dark-mode .aia-pkg-status-pill.draft {
 }
 
 .aia-student-custom-select .custom-select-trigger {
-  height: 34px;
-  min-height: 34px;
+  height: 36px;
+  min-height: 36px;
   padding: 0 10px 0 12px;
-  border-radius: 8px;
+  border-radius: 10px;
+  border: 1px solid var(--neu-border-edge, var(--border-color));
+  background: var(--bg-card);
+  box-shadow: var(--neu-btn-surface);
   font-size: 0.83rem;
   font-weight: 600;
+  transition:
+    border-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.aia-student-custom-select .custom-select-trigger:hover:not(:disabled) {
+  border-color: rgba(43, 87, 154, 0.35);
+  box-shadow: var(--neu-pill-active);
+}
+
+.aia-student-custom-select.open .custom-select-trigger {
+  border-color: var(--primary);
+  box-shadow:
+    0 0 0 3px rgba(43, 87, 154, 0.14),
+    var(--neu-pill-active);
 }
 
 /* Chip Compacto de Rol en Topbar (Administrador / Profesor / Estudiante) */
@@ -20060,6 +20095,42 @@ body.dark-mode .aia-doc-plan-eyebrow {
   margin-top: 14px;
 }
 
+/* Estado de actualización en sitio para un material existente */
+.aia-collapsible-pkg-card.is-updating {
+  border-color: rgba(43, 87, 154, 0.36);
+  background: linear-gradient(180deg, rgba(43, 87, 154, 0.04) 0%, var(--bg-card) 100%);
+}
+
+body.dark-mode .aia-collapsible-pkg-card.is-updating {
+  border-color: rgba(96, 165, 250, 0.4);
+  background: linear-gradient(180deg, rgba(96, 165, 250, 0.08) 0%, var(--bg-card) 100%);
+}
+
+.aia-pkg-status-pill.updating {
+  background: rgba(43, 87, 154, 0.11);
+  color: var(--primary);
+  border: 1px solid rgba(43, 87, 154, 0.24);
+}
+
+.aia-pkg-status-pill.updating .aia-btn-spinner {
+  width: 12px;
+  height: 12px;
+  border-width: 2px;
+  border-color: rgba(43, 87, 154, 0.24);
+  border-top-color: var(--primary);
+}
+
+body.dark-mode .aia-pkg-status-pill.updating {
+  background: rgba(96, 165, 250, 0.16);
+  color: #93c5fd;
+  border-color: rgba(96, 165, 250, 0.3);
+}
+
+body.dark-mode .aia-pkg-status-pill.updating .aia-btn-spinner {
+  border-color: rgba(147, 197, 253, 0.25);
+  border-top-color: #93c5fd;
+}
+
 .aia-studio-generate-btn {
   width: auto;
   padding: 9px 20px;
@@ -20634,6 +20705,1163 @@ body.dark-mode .aia-btn-success:hover:not(:disabled) {
   }
 }
 
+/* Botón eliminar unificado (mismo aspecto Neumorfismo 2.0 en Aula IA y Anexos PIAR) */
+.btn-icon-danger,
+.btn-delete-area-card {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 9px;
+  border: 1px solid rgba(220, 38, 38, 0.25);
+  background: rgba(220, 38, 38, 0.06);
+  color: var(--danger, #dc2626);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  box-shadow: var(--neu-btn-surface);
+  transition:
+    background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.btn-icon-danger .material-symbols-outlined,
+.btn-delete-area-card .material-symbols-outlined {
+  font-size: 18px;
+}
+
+.btn-icon-danger:hover:not(:disabled),
+.btn-delete-area-card:hover:not(:disabled),
+.aia-btn-danger-icon:hover:not(:disabled) {
+  background: var(--danger, #dc2626);
+  border-color: var(--danger, #dc2626);
+  color: #ffffff;
+  transform: translateY(-1px);
+  box-shadow: var(--neu-btn-danger-hover);
+}
+
+.btn-icon-danger:active:not(:disabled),
+.btn-delete-area-card:active:not(:disabled) {
+  transform: scale(0.97);
+  box-shadow: var(--neu-btn-pressed);
+}
+
+.btn-icon-danger:focus-visible,
+.btn-delete-area-card:focus-visible {
+  outline: 2px solid var(--danger, #ef4444);
+  outline-offset: 2px;
+}
+
+.btn-icon-danger:disabled,
+.btn-delete-area-card:disabled {
+  opacity: 0.56;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+body.dark-mode .btn-icon-danger,
+body.dark-mode .btn-delete-area-card {
+  border-color: rgba(248, 113, 113, 0.3);
+  background: rgba(248, 113, 113, 0.1);
+  color: #f87171;
+}
+
+body.dark-mode .btn-icon-danger:hover:not(:disabled),
+body.dark-mode .btn-delete-area-card:hover:not(:disabled) {
+  background: #ef4444;
+  border-color: #ef4444;
+  color: #ffffff;
+}
+
+/* Modal Compacto de Áreas y Asignaturas (Anexo 2 · UI Design Pro + Feel Better UX + Neumorfismo 2.0) */
+.area-modal-shell {
+  max-width: 580px;
+  width: 100%;
+  max-height: 86vh;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+
+.area-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  margin-bottom: 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.area-modal-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.area-modal-icon-well {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: rgba(43, 87, 154, 0.1);
+  color: var(--primary);
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  box-shadow: var(--neu-inset-soft);
+  flex-shrink: 0;
+}
+
+.area-modal-icon-well .material-symbols-outlined {
+  font-size: 19px;
+}
+
+.area-modal-title-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 1px;
+}
+
+.area-modal-title {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: var(--text-main);
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.area-modal-subtitle {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  line-height: 1.25;
+}
+
+.area-modal-body {
+  padding: 14px 18px 18px;
+  overflow-y: auto;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.45) transparent;
+}
+
+.area-modal-body::-webkit-scrollbar {
+  width: 6px;
+}
+
+.area-modal-body::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.42);
+  border-radius: 999px;
+}
+
+.area-modal-form-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--bg-card-subtle, var(--bg-app));
+  border: 1px solid var(--neu-border-edge);
+  box-shadow: var(--neu-inset-soft);
+  transition: border-color 180ms ease;
+}
+
+.area-modal-form-card.is-editing {
+  border-color: rgba(43, 87, 154, 0.36);
+}
+
+.area-modal-form-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+.area-modal-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.area-modal-label {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--text-main);
+  margin: 0;
+}
+
+.area-modal-optional {
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.area-modal-input {
+  height: 34px !important;
+  min-height: 34px !important;
+  padding: 4px 10px !important;
+  font-size: 0.83rem !important;
+  border-radius: 8px !important;
+}
+
+.area-modal-asig-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.area-modal-assoc-btn {
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 8px;
+  white-space: nowrap;
+  gap: 4px;
+  font-size: 0.78rem;
+  flex-shrink: 0;
+}
+
+.area-modal-chips-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.area-modal-chip {
+  padding: 3px 8px;
+  font-size: 0.75rem;
+}
+
+.area-modal-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  padding-top: 2px;
+}
+
+.area-modal-action-btn {
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 8px;
+  font-size: 0.79rem;
+  gap: 5px;
+}
+
+.area-modal-catalog {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.area-modal-catalog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.76rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.area-catalog-count-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--bg-app);
+  border: 1px solid var(--neu-border-edge);
+  color: var(--text-main);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.area-modal-catalog-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.area-modal-cat-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px !important;
+  border-radius: 10px !important;
+  border: 1px solid var(--neu-border-edge) !important;
+  background: var(--bg-card);
+  box-shadow: var(--neu-surface-sm);
+  transition:
+    border-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.area-modal-cat-row.is-editing {
+  border-color: rgba(43, 87, 154, 0.42) !important;
+  background: rgba(43, 87, 154, 0.04);
+}
+
+.area-modal-cat-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.area-modal-cat-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--text-main);
+  line-height: 1.25;
+}
+
+.area-modal-editing-badge {
+  font-size: 0.66rem;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(43, 87, 154, 0.12);
+  color: var(--primary);
+  border: 1px solid rgba(43, 87, 154, 0.25);
+}
+
+.area-modal-cat-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.area-modal-cat-chips .area-catalog-mini-chip {
+  font-size: 0.71rem;
+  padding: 1px 7px;
+}
+
+.area-modal-cat-empty {
+  font-size: 0.73rem;
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+.area-modal-cat-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.area-modal-edit-btn {
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font-size: 0.76rem;
+  gap: 4px;
+}
+
+.area-modal-del-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+}
+
+body.dark-mode .area-modal-header {
+  border-bottom-color: rgba(255, 255, 255, 0.08);
+}
+
+body.dark-mode .area-modal-icon-well {
+  background: rgba(96, 165, 250, 0.14);
+  color: #93c5fd;
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+body.dark-mode .area-modal-cat-row.is-editing {
+  border-color: rgba(96, 165, 250, 0.45) !important;
+  background: rgba(96, 165, 250, 0.08);
+}
+
+/* Botón ScrollToTop · FAB Azul Primario Neumorfismo 2.0 con sombra flotante oscura */
+.scroll-to-top {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  z-index: 900;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  background: linear-gradient(145deg, #2b579a 0%, #1e40af 100%);
+  color: #ffffff;
+  border: 1px solid rgba(30, 64, 175, 0.35);
+  box-shadow:
+    0 10px 24px -4px rgba(15, 23, 42, 0.28),
+    0 4px 10px -2px rgba(43, 87, 154, 0.32),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.52),
+    inset 0 -1px 0 rgba(15, 23, 42, 0.22);
+  opacity: 0;
+  transform: translate3d(0, 12px, 0) scale(0.92);
+  pointer-events: none;
+  transition:
+    opacity 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    filter 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.scroll-to-top.is-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+  pointer-events: auto;
+}
+
+.scroll-to-top-icon {
+  font-size: 20px;
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.scroll-to-top:hover {
+  filter: brightness(1.06);
+  transform: translate3d(0, -2px, 0) scale(1.02);
+  box-shadow:
+    0 14px 28px -4px rgba(15, 23, 42, 0.34),
+    0 6px 14px -2px rgba(43, 87, 154, 0.38),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.62),
+    inset 0 -1px 0 rgba(15, 23, 42, 0.22);
+}
+
+.scroll-to-top:hover .scroll-to-top-icon {
+  transform: translateY(-1.5px);
+}
+
+.scroll-to-top:active {
+  transform: scale(0.94);
+  box-shadow:
+    0 4px 10px rgba(15, 23, 42, 0.24),
+    inset 0 2px 5px rgba(15, 23, 42, 0.32);
+}
+
+.scroll-to-top:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+
+body.dark-mode .scroll-to-top {
+  background: linear-gradient(145deg, #2563eb 0%, #1d4ed8 100%);
+  border-color: rgba(147, 197, 253, 0.28);
+  box-shadow:
+    0 12px 28px -4px rgba(0, 0, 0, 0.65),
+    0 4px 12px rgba(37, 99, 235, 0.35),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.36);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scroll-to-top,
+  .scroll-to-top-icon {
+    transition: none;
+  }
+
+  .scroll-to-top:hover,
+  .scroll-to-top:active,
+  .scroll-to-top:hover .scroll-to-top-icon {
+    transform: none;
+  }
+}
+
+/* Unificación de radios y botones de Anexos 1, 2 y 3 (Firmas + Navegación Wizard) */
+.btn-md3-filled,
+.btn-md3-success,
+.btn-md3-outlined,
+.btn-md3-tonal,
+.btn-md3-success-outlined,
+.btn-wizard-prev,
+.btn-wizard-next {
+  border-radius: 9px;
+}
+
+.btn-md3-filled.btn-sm,
+.btn-md3-success.btn-sm,
+.btn-md3-outlined.btn-sm,
+.btn-md3-tonal.btn-sm,
+.btn-md3-success-outlined.btn-sm {
+  border-radius: 8px;
+}
+
+/* Botones Limpiar / Volver a Firmar (.btn-md3-outlined) con el mismo estilo que Editar (.sc-btn-manage) */
+.btn-md3-outlined {
+  border: 1px solid rgba(43, 87, 154, 0.18);
+  background: rgba(43, 87, 154, 0.08);
+  color: #1e40af;
+  box-shadow: var(--neu-btn-surface);
+  transition:
+    transform 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.btn-md3-outlined:hover:not(:disabled) {
+  background: rgba(43, 87, 154, 0.14);
+  border-color: rgba(43, 87, 154, 0.32);
+  color: #1e3a8a;
+  transform: translateY(-1px);
+  box-shadow: var(--neu-pill-active);
+}
+
+.btn-md3-outlined:active:not(:disabled) {
+  transform: scale(0.97);
+  box-shadow: var(--neu-btn-pressed);
+}
+
+.btn-md3-outlined:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.btn-md3-outlined:disabled {
+  opacity: 0.52;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+body.dark-mode .btn-md3-outlined {
+  background: rgba(59, 130, 246, 0.12);
+  border-color: rgba(96, 165, 250, 0.25);
+  color: #93c5fd;
+  box-shadow: var(--neu-btn-surface);
+}
+
+body.dark-mode .btn-md3-outlined:hover:not(:disabled) {
+  background: rgba(59, 130, 246, 0.22);
+  border-color: rgba(96, 165, 250, 0.45);
+  color: #ffffff;
+  box-shadow: var(--neu-pill-active);
+}
+
+/* Pozo de ícono limpio para actores PMI en Anexo 2 */
+.pmi-actor-icon-well {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: var(--primary-light);
+  color: var(--primary);
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  box-shadow: var(--neu-inset-soft);
+  flex-shrink: 0;
+}
+
+body.dark-mode .pmi-actor-icon-well {
+  background: rgba(96, 165, 250, 0.14);
+  color: #93c5fd;
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+/* Tarjetas de estudiantes/profesores · Neumorfismo Escultórico Suave */
+.student-list-container {
+  background: #e8eef5;
+  padding: 14px;
+  border-radius: 15px;
+  gap: 14px !important;
+  box-shadow: inset 1.5px 1.5px 4px rgba(15, 23, 42, 0.05);
+}
+
+body.dark-mode .student-list-container {
+  background: rgba(9, 9, 11, 0.46);
+  box-shadow: inset 1.5px 1.5px 5px rgba(0, 0, 0, 0.4);
+}
+
+.student-card-item {
+  background: #f5f8fc !important;
+  border: 1px solid rgba(255, 255, 255, 0.94) !important;
+  border-radius: 14px !important;
+  box-shadow:
+    8px 8px 16px rgba(15, 23, 42, 0.11),
+    -6px -6px 14px #ffffff;
+  transition:
+    transform 190ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.student-card-item:hover {
+  background: #f8fafd !important;
+  border-color: #ffffff !important;
+  transform: translateY(-1px);
+  box-shadow:
+    10px 11px 22px rgba(15, 23, 42, 0.13),
+    -7px -7px 16px #ffffff;
+}
+
+.student-card-item.active {
+  background: #f3f7ff !important;
+  border-color: rgba(43, 87, 154, 0.24) !important;
+  box-shadow:
+    8px 9px 18px rgba(43, 87, 154, 0.14),
+    -6px -6px 14px #ffffff,
+    inset 0 1px 0 rgba(255, 255, 255, 0.96);
+}
+
+body.dark-mode .student-card-item {
+  background: #1c1d22 !important;
+  border-color: rgba(255, 255, 255, 0.07) !important;
+  box-shadow:
+    6px 6px 16px rgba(0, 0, 0, 0.48),
+    -4px -4px 10px rgba(255, 255, 255, 0.025);
+}
+
+body.dark-mode .student-card-item:hover {
+  background: #202228 !important;
+  border-color: rgba(255, 255, 255, 0.11) !important;
+  box-shadow:
+    9px 11px 22px rgba(0, 0, 0, 0.56),
+    -4px -4px 12px rgba(255, 255, 255, 0.035);
+}
+
+body.dark-mode .student-card-item.active {
+  background: #1a2232 !important;
+  border-color: rgba(96, 165, 250, 0.42) !important;
+  box-shadow:
+    7px 8px 18px rgba(0, 0, 0, 0.52),
+    -4px -4px 10px rgba(96, 165, 250, 0.06);
+}
+
+/* Paginación compacta Neumorfismo 2.0 (PIAR, Aula Universitaria y Administración) */
+.list-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.list-pagination-summary {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.list-pagination-summary strong {
+  color: var(--text-main);
+  font-weight: 700;
+}
+
+.list-pagination-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.list-page-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid var(--neu-border-edge);
+  background: var(--bg-card);
+  color: var(--text-main);
+  font-size: 0.78rem;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  box-shadow: var(--neu-btn-surface);
+  transition:
+    transform 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.list-page-nav {
+  padding: 0;
+  width: 30px;
+}
+
+.list-page-nav .material-symbols-outlined {
+  font-size: 18px;
+}
+
+.list-page-btn:hover:not(:disabled):not(.active) {
+  border-color: rgba(43, 87, 154, 0.35);
+  color: var(--primary);
+  transform: translateY(-1px);
+  box-shadow: var(--neu-pill-active);
+}
+
+.list-page-btn:active:not(:disabled) {
+  transform: scale(0.96);
+  box-shadow: var(--neu-btn-pressed);
+}
+
+.list-page-btn.active {
+  background: var(--primary);
+  border-color: rgba(30, 64, 175, 0.3);
+  color: #ffffff;
+  font-weight: 700;
+  box-shadow: var(--neu-btn-primary);
+}
+
+.list-page-btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.list-page-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+.list-page-ellipsis {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  user-select: none;
+}
+
+body.dark-mode .list-pagination {
+  border-top-color: rgba(255, 255, 255, 0.08);
+}
+
+@media (max-width: 640px) {
+  .list-pagination {
+    justify-content: center;
+  }
+}
+
+/* Bandeja Neumorfismo Escultórico Suave para Materiales generados (Aula IA) */
+.aia-packages-compact-list {
+  background: #e8eef5;
+  padding: 14px;
+  border-radius: 15px;
+  gap: 12px;
+  box-shadow: inset 1.5px 1.5px 4px rgba(15, 23, 42, 0.05);
+}
+
+body.dark-mode .aia-packages-compact-list {
+  background: rgba(9, 9, 11, 0.46);
+  box-shadow: inset 1.5px 1.5px 5px rgba(0, 0, 0, 0.4);
+}
+
+.aia-packages-compact-list .aia-pkg-row-compact {
+  background: #f5f8fc;
+  border: 1px solid rgba(255, 255, 255, 0.94);
+  border-radius: 14px;
+  box-shadow:
+    8px 8px 16px rgba(15, 23, 42, 0.11),
+    -6px -6px 14px #ffffff;
+  transition:
+    transform 190ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.aia-packages-compact-list .aia-pkg-row-compact:hover {
+  background: #f8fafd;
+  border-color: #ffffff;
+  box-shadow:
+    10px 11px 22px rgba(15, 23, 42, 0.13),
+    -7px -7px 16px #ffffff;
+}
+
+.aia-packages-compact-list .aia-pkg-row-compact.expanded,
+.aia-packages-compact-list .aia-pkg-row-compact.is-updating {
+  background: #f3f7ff;
+  border-color: rgba(43, 87, 154, 0.26);
+  box-shadow:
+    8px 9px 18px rgba(43, 87, 154, 0.14),
+    -6px -6px 14px #ffffff,
+    inset 0 1px 0 rgba(255, 255, 255, 0.96);
+}
+
+body.dark-mode .aia-packages-compact-list .aia-pkg-row-compact {
+  background: #1c1d22;
+  border-color: rgba(255, 255, 255, 0.07);
+  box-shadow:
+    6px 6px 16px rgba(0, 0, 0, 0.48),
+    -4px -4px 10px rgba(255, 255, 255, 0.025);
+}
+
+body.dark-mode .aia-packages-compact-list .aia-pkg-row-compact:hover {
+  background: #202228;
+  border-color: rgba(255, 255, 255, 0.11);
+}
+
+body.dark-mode .aia-packages-compact-list .aia-pkg-row-compact.expanded,
+body.dark-mode .aia-packages-compact-list .aia-pkg-row-compact.is-updating {
+  background: #1a2232;
+  border-color: rgba(96, 165, 250, 0.42);
+}
+
+/* Neumorfismo 2.0 · Supervisión (Ver como Estudiante) y Portal del Estudiante */
+.aia-mirror-dock,
+.aia-portal-focus-wrap,
+.aia-student-hero-card {
+  border-color: var(--neu-border-edge);
+  box-shadow: var(--neu-surface);
+}
+
+/* Bandeja escultórica de materias en la Portada del Estudiante */
+.aia-student-subjects-grid {
+  background: #e8eef5;
+  padding: 14px;
+  border-radius: 16px;
+  box-shadow: inset 1.5px 1.5px 4px rgba(15, 23, 42, 0.05);
+}
+
+body.dark-mode .aia-student-subjects-grid {
+  background: rgba(9, 9, 11, 0.46);
+  box-shadow: inset 1.5px 1.5px 5px rgba(0, 0, 0, 0.4);
+}
+
+.aia-student-subject-card {
+  background: #f5f8fc;
+  border: 1px solid rgba(255, 255, 255, 0.94);
+  border-radius: 15px;
+  box-shadow:
+    8px 8px 16px rgba(15, 23, 42, 0.11),
+    -6px -6px 14px #ffffff;
+  transition:
+    transform 190ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.aia-student-subject-card:hover {
+  background: #f8fafd;
+  border-color: #ffffff;
+  transform: translateY(-2px);
+  box-shadow:
+    10px 12px 24px rgba(15, 23, 42, 0.13),
+    -7px -7px 16px #ffffff;
+}
+
+body.dark-mode .aia-student-subject-card {
+  background: #1c1d22;
+  border-color: rgba(255, 255, 255, 0.07);
+  box-shadow:
+    6px 6px 16px rgba(0, 0, 0, 0.48),
+    -4px -4px 10px rgba(255, 255, 255, 0.025);
+}
+
+body.dark-mode .aia-student-subject-card:hover {
+  background: #202228;
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.aia-student-subject-cta {
+  box-shadow: var(--neu-btn-primary);
+  transition:
+    transform 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    filter 180ms ease;
+}
+
+.aia-student-subject-cta:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--neu-btn-primary-hover);
+}
+
+.aia-student-subject-cta:active {
+  transform: scale(0.97);
+  box-shadow: var(--neu-btn-primary-pressed);
+}
+
+/* Stepper de los 4 pasos (Diapositivas, Video, Juegos, Examen) */
+.aia-student-module-grid.aia-stepper-compact {
+  background: #e8eef5;
+  padding: 10px;
+  border-radius: 15px;
+  box-shadow: inset 1.5px 1.5px 4px rgba(15, 23, 42, 0.05);
+}
+
+body.dark-mode .aia-student-module-grid.aia-stepper-compact {
+  background: rgba(9, 9, 11, 0.46);
+  box-shadow: inset 1.5px 1.5px 5px rgba(0, 0, 0, 0.4);
+}
+
+.aia-module-nav-card {
+  background: #f5f8fc;
+  border: 1px solid rgba(255, 255, 255, 0.94);
+  box-shadow:
+    6px 6px 12px rgba(15, 23, 42, 0.095),
+    -4px -4px 10px #ffffff;
+  transition:
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 190ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 190ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 190ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.aia-module-nav-card:hover {
+  background: #f8fafd;
+  border-color: #ffffff;
+  transform: translateY(-1px);
+  box-shadow:
+    8px 9px 18px rgba(15, 23, 42, 0.12),
+    -5px -5px 12px #ffffff;
+}
+
+.aia-module-nav-card:active {
+  transform: scale(0.98);
+  box-shadow: var(--neu-btn-pressed);
+}
+
+.aia-module-nav-card.active {
+  background: linear-gradient(135deg, #2b579a 0%, #1e40af 100%);
+  border-color: rgba(30, 64, 175, 0.35);
+  color: #ffffff;
+  box-shadow: var(--neu-btn-primary);
+}
+
+.aia-module-nav-card.active:hover {
+  background: linear-gradient(135deg, #2b579a 0%, #1e40af 100%);
+  border-color: rgba(30, 64, 175, 0.45);
+  box-shadow: var(--neu-btn-primary-hover);
+}
+
+.aia-module-nav-card.active .aia-module-icon-wrap {
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.18);
+}
+
+.aia-module-nav-card:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.aia-module-icon-wrap {
+  box-shadow: var(--neu-inset-soft);
+}
+
+body.dark-mode .aia-module-nav-card {
+  background: #1c1d22;
+  border-color: rgba(255, 255, 255, 0.07);
+  box-shadow:
+    5px 5px 12px rgba(0, 0, 0, 0.46),
+    -3px -3px 8px rgba(255, 255, 255, 0.025);
+}
+
+body.dark-mode .aia-module-nav-card.active {
+  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+  border-color: rgba(147, 197, 253, 0.35);
+  color: #ffffff;
+  box-shadow: var(--neu-btn-primary);
+}
+
+/* Controles auxiliares táctiles del portal estudiantil */
+.aia-portal-guide-toggle,
+.aia-back-subjects-btn,
+.aia-portal-fs-btn,
+.aia-portal-subject-pill {
+  border-color: var(--neu-border-edge);
+  box-shadow: var(--neu-btn-surface);
+  transition:
+    transform 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.aia-portal-guide-toggle:hover,
+.aia-back-subjects-btn:hover,
+.aia-portal-fs-btn:hover,
+.aia-portal-subject-pill:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--neu-pill-active);
+}
+
+.aia-portal-guide-toggle:active,
+.aia-back-subjects-btn:active,
+.aia-portal-fs-btn:active,
+.aia-portal-subject-pill:active {
+  transform: scale(0.97);
+  box-shadow: var(--neu-btn-pressed);
+}
+
+.aia-portal-guide-toggle.is-open,
+.aia-portal-fs-btn.active {
+  box-shadow: var(--neu-btn-pressed);
+}
+
+.aia-portal-subject-pill.active {
+  box-shadow: var(--neu-btn-primary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aia-student-subject-card,
+  .aia-student-subject-cta,
+  .aia-module-nav-card,
+  .aia-portal-guide-toggle,
+  .aia-back-subjects-btn,
+  .aia-portal-fs-btn,
+  .aia-portal-subject-pill {
+    transition: none;
+  }
+
+  .aia-student-subject-card:hover,
+  .aia-student-subject-cta:hover,
+  .aia-student-subject-cta:active,
+  .aia-module-nav-card:hover,
+  .aia-module-nav-card:active,
+  .aia-portal-guide-toggle:hover,
+  .aia-portal-guide-toggle:active,
+  .aia-back-subjects-btn:hover,
+  .aia-back-subjects-btn:active,
+  .aia-portal-fs-btn:hover,
+  .aia-portal-fs-btn:active,
+  .aia-portal-subject-pill:hover,
+  .aia-portal-subject-pill:active {
+    transform: none;
+  }
+}
+
+/* 8. Desplegable CustomSelect · Neumorfismo 2.0 y contraste WCAG AA */
+.custom-select-dropdown {
+  background: rgba(255, 255, 255, 0.97);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--neu-border-edge);
+  border-radius: 14px;
+  box-shadow:
+    0 18px 36px -6px rgba(15, 23, 42, 0.16),
+    0 6px 14px -4px rgba(15, 23, 42, 0.08),
+    inset 0 1px 0 var(--neu-border-light);
+  max-height: 280px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.45) transparent;
+}
+
+.custom-select-dropdown::-webkit-scrollbar {
+  width: 6px;
+}
+
+.custom-select-dropdown::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.custom-select-dropdown::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.42);
+  border-radius: 999px;
+}
+
+.custom-select-dropdown::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.6);
+}
+
+body.dark-mode .custom-select-dropdown {
+  background: rgba(24, 24, 27, 0.96);
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow:
+    0 20px 40px -6px rgba(0, 0, 0, 0.6),
+    0 6px 14px rgba(0, 0, 0, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.custom-select-option {
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  transition:
+    background-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 120ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.custom-select-option:hover {
+  background-color: rgba(15, 23, 42, 0.045);
+  color: var(--text-main);
+}
+
+.custom-select-option:active {
+  transform: scale(0.99);
+}
+
+.custom-select-option.selected {
+  background-color: rgba(43, 87, 154, 0.09);
+  border-color: rgba(43, 87, 154, 0.22);
+  color: var(--primary);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+
+.custom-select-option.selected .custom-select-option-label {
+  color: var(--primary);
+  font-weight: 700;
+}
+
+.custom-select-option.selected .custom-select-option-sublabel {
+  color: var(--text-muted);
+}
+
+.custom-select-option.selected .option-check {
+  color: var(--primary);
+  font-size: 18px;
+}
+
+body.dark-mode .custom-select-option:hover {
+  background-color: rgba(255, 255, 255, 0.06);
+  color: #f8fafc;
+}
+
+body.dark-mode .custom-select-option.selected {
+  background-color: rgba(96, 165, 250, 0.16);
+  border-color: rgba(96, 165, 250, 0.32);
+  color: #93c5fd;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+body.dark-mode .custom-select-option.selected .custom-select-option-label,
+body.dark-mode .custom-select-option.selected .option-check {
+  color: #93c5fd;
+}
+
+body.dark-mode .custom-select-option.selected .custom-select-option-sublabel {
+  color: #cbd5e1;
+}
+
 button[aria-busy='true'] {
   cursor: progress;
   animation: neu-btn-busy-pulse 1.15s cubic-bezier(0.22, 1, 0.36, 1) infinite;
@@ -20723,7 +21951,8 @@ button[aria-busy='true'] {
   .aia-welcome-collapse-btn:hover,
   .aia-welcome-collapse-btn:active,
   .header-unsaved-btn:active,
-  .btn-wizard-save:active {
+  .btn-wizard-save:active,
+  .custom-select-option:active {
     transform: none;
   }
 

@@ -1,8 +1,9 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import CollaborativeSection from './CollaborativeSection';
 import CustomSelect from './CustomSelect';
 import ConfirmModal from './aula-ia/ConfirmModal';
+import { prefersReducedMotion } from '../lib/motionCraft';
 
 const TRIMESTRE_OPTIONS = [
   { value: 'Primer Cuatrimestre', label: '1er Trimestre' },
@@ -134,6 +135,8 @@ export default function AjustesTable({ list, studentData, onUpdate, docentesElab
   const [tempAsignaturas, setTempAsignaturas] = useState([]);
   const [editingAreaOriginalName, setEditingAreaOriginalName] = useState(null);
   const [targetRowIdForNewArea, setTargetRowIdForNewArea] = useState(null);
+  const areaModalBodyRef = useRef(null);
+  const areaNameInputRef = useRef(null);
 
   const [deleteModalAjuste, setDeleteModalAjuste] = useState(null);
   const [deleteModalTrimestre, setDeleteModalTrimestre] = useState(null); // { areaId, trimestreId, label }
@@ -189,6 +192,19 @@ export default function AjustesTable({ list, studentData, onUpdate, docentesElab
     }
     setNewAsignaturaInput('');
     setIsAreaModalOpen(true);
+
+    // Al editar una creada o abrir el modal, subir suavemente hasta el formulario superior
+    window.requestAnimationFrame(() => {
+      if (areaModalBodyRef.current) {
+        areaModalBodyRef.current.scrollTo({
+          top: 0,
+          behavior: prefersReducedMotion() ? 'auto' : 'smooth'
+        });
+      }
+      if (areaToEdit && areaNameInputRef.current) {
+        areaNameInputRef.current.focus({ preventScroll: true });
+      }
+    });
   };
 
   const handleCloseAreaModal = () => {
@@ -760,127 +776,151 @@ export default function AjustesTable({ list, studentData, onUpdate, docentesElab
         )}
       </div>
 
-      {/* Modal para Crear Área y Asociar Asignaturas */}
+      {/* Modal Compacto para Crear Área y Asociar Asignaturas */}
       {isAreaModalOpen && createPortal(
         <div
           id="modal-manage-areas"
           className={`modal-overlay active ${isClosingAreaModal ? 'closing' : ''}`}
           onClick={(e) => e.target.id === 'modal-manage-areas' && handleCloseAreaModal()}
         >
-          <div className="modal-container" style={{ maxWidth: '560px', width: '100%', maxHeight: '88vh', display: 'flex', flexDirection: 'column' }}>
-            <div className="modal-header" style={{ paddingBottom: '12px' }}>
-              <h3 className="modal-title" style={{ fontSize: '1.15rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span className="material-symbols-outlined" style={{ color: 'var(--primary)', fontSize: '24px' }}>category</span>
-                {editingAreaOriginalName ? `Editar Área: ${editingAreaOriginalName}` : 'Crear Área y Asociar Asignaturas'}
-              </h3>
-              <button type="button" className="modal-close" onClick={handleCloseAreaModal} aria-label="Cerrar modal">
-                <span className="material-symbols-outlined" style={{ fontSize: '20px' }}>close</span>
+          <div className="modal-container area-modal-shell">
+            <div className="modal-header area-modal-header">
+              <div className="area-modal-title-wrap">
+                <span className="area-modal-icon-well" aria-hidden="true">
+                  <span className="material-symbols-outlined">category</span>
+                </span>
+                <div className="area-modal-title-copy">
+                  <h3 className="modal-title area-modal-title">
+                    {editingAreaOriginalName
+                      ? `Editar Área: ${editingAreaOriginalName}`
+                      : 'Áreas y Asignaturas'}
+                  </h3>
+                  <span className="area-modal-subtitle">
+                    {editingAreaOriginalName
+                      ? 'Actualiza el nombre o las asignaturas asociadas'
+                      : 'Crea áreas y asocia ramas para el desplegable del PIAR'}
+                  </span>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="modal-close"
+                onClick={handleCloseAreaModal}
+                aria-label="Cerrar modal"
+              >
+                <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>close</span>
               </button>
             </div>
 
-            <div className="modal-body" style={{ padding: '16px 24px', overflowY: 'auto', flex: 1 }}>
-              <div style={{ background: 'var(--bg-input)', padding: '16px', borderRadius: '10px', marginBottom: '20px', border: '1px solid var(--border-color)' }}>
-                <div className="form-group" style={{ marginBottom: '12px' }}>
-                  <label style={{ display: 'block', fontWeight: 600, fontSize: '0.85rem', marginBottom: '6px' }}>
-                    1. Nombre del Área
-                  </label>
-                  <input
-                    type="text"
-                    className="form-control"
-                    placeholder="Ej. Matemáticas, Ciencias Naturales, Idiomas..."
-                    value={newAreaName}
-                    onChange={e => setNewAreaName(e.target.value)}
-                  />
-                </div>
-
-                <div className="form-group" style={{ marginBottom: '12px' }}>
-                  <label style={{ display: 'block', fontWeight: 600, fontSize: '0.85rem', marginBottom: '4px' }}>
-                    2. Asignaturas asociadas a esta Área <span style={{ fontWeight: 400, color: 'var(--text-muted)' }}>(Opcional)</span>
-                  </label>
-                  <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: '8px' }}>
-                    Si esta área se divide en ramas o asignaturas (ej. Estadística, Geometría), agrégalas aquí para que aparezcan en su desplegable. Si no tiene ramas, déjalo vacío.
-                  </p>
-                  <div style={{ display: 'flex', gap: '8px' }}>
+            <div ref={areaModalBodyRef} className="modal-body area-modal-body">
+              {/* Formulario compacto superior */}
+              <div className={`area-modal-form-card ${editingAreaOriginalName ? 'is-editing' : ''}`}>
+                <div className="area-modal-form-grid">
+                  <div className="area-modal-field">
+                    <label htmlFor="area-modal-name-input" className="area-modal-label">
+                      Nombre del área
+                    </label>
                     <input
+                      ref={areaNameInputRef}
+                      id="area-modal-name-input"
                       type="text"
-                      className="form-control"
-                      placeholder="Ej. Estadística, Geometría, Biología..."
-                      value={newAsignaturaInput}
-                      onChange={e => setNewAsignaturaInput(e.target.value)}
-                      onKeyDown={e => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault();
-                          handleAddTempAsignatura();
-                        }
-                      }}
+                      className="form-control area-modal-input"
+                      placeholder="Ej. Matemáticas, Ciencias Naturales..."
+                      value={newAreaName}
+                      onChange={e => setNewAreaName(e.target.value)}
                     />
-                    <button
-                      type="button"
-                      className="btn btn-primary btn-sm"
-                      onClick={handleAddTempAsignatura}
-                      style={{ whiteSpace: 'nowrap', borderRadius: '8px', padding: '0 14px', height: '38px', gap: '4px' }}
-                    >
-                      <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>add</span>
-                      <span>Asociar</span>
-                    </button>
                   </div>
 
-                  {tempAsignaturas.length > 0 && (
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '10px' }}>
-                      {tempAsignaturas.map(asig => (
-                        <span key={asig} className="asignatura-chip">
-                          <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>menu_book</span>
-                          <span>{asig}</span>
-                          <button
-                            type="button"
-                            className="asignatura-chip-remove"
-                            onClick={() => handleRemoveTempAsignatura(asig)}
-                            title="Quitar asignatura"
-                            aria-label={`Quitar asignatura ${asig}`}
-                          >
-                            <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>close</span>
-                          </button>
-                        </span>
-                      ))}
+                  <div className="area-modal-field">
+                    <label htmlFor="area-modal-asig-input" className="area-modal-label">
+                      Asignaturas asociadas <span className="area-modal-optional">(opcional)</span>
+                    </label>
+                    <div className="area-modal-asig-row">
+                      <input
+                        id="area-modal-asig-input"
+                        type="text"
+                        className="form-control area-modal-input"
+                        placeholder="Ej. Estadística, Geometría... (Enter)"
+                        value={newAsignaturaInput}
+                        onChange={e => setNewAsignaturaInput(e.target.value)}
+                        onKeyDown={e => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            handleAddTempAsignatura();
+                          }
+                        }}
+                      />
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm area-modal-assoc-btn"
+                        onClick={handleAddTempAsignatura}
+                        disabled={!newAsignaturaInput.trim()}
+                      >
+                        <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>add</span>
+                        <span>Asociar</span>
+                      </button>
                     </div>
-                  )}
+                  </div>
                 </div>
 
-                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '12px' }}>
+                {tempAsignaturas.length > 0 && (
+                  <div className="area-modal-chips-row">
+                    {tempAsignaturas.map(asig => (
+                      <span key={asig} className="asignatura-chip area-modal-chip">
+                        <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>menu_book</span>
+                        <span>{asig}</span>
+                        <button
+                          type="button"
+                          className="asignatura-chip-remove"
+                          onClick={() => handleRemoveTempAsignatura(asig)}
+                          title="Quitar asignatura"
+                          aria-label={`Quitar asignatura ${asig}`}
+                        >
+                          <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>close</span>
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                <div className="area-modal-form-actions">
                   {editingAreaOriginalName && (
                     <button
                       type="button"
-                      className="btn btn-secondary btn-sm"
+                      className="btn btn-secondary btn-sm area-modal-action-btn"
                       onClick={() => {
                         setEditingAreaOriginalName(null);
                         setNewAreaName('');
                         setTempAsignaturas([]);
                         setNewAsignaturaInput('');
                       }}
-                      style={{ borderRadius: '8px', padding: '0 14px', height: '36px' }}
                     >
-                      Cancelar Edición
+                      Cancelar
                     </button>
                   )}
                   <button
                     type="button"
-                    className="btn btn-primary btn-sm"
+                    className="aia-btn-success area-modal-action-btn"
                     onClick={handleSaveAreaModal}
                     disabled={!newAreaName.trim()}
-                    style={{ borderRadius: '8px', padding: '0 16px', height: '36px' }}
                   >
-                    <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>save</span>
+                    <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>
+                      {editingAreaOriginalName ? 'check_circle' : 'save'}
+                    </span>
                     <span>{editingAreaOriginalName ? 'Actualizar Área' : 'Guardar Área'}</span>
                   </button>
                 </div>
               </div>
 
-              <div>
-                <h4 style={{ fontSize: '0.88rem', fontWeight: 600, marginBottom: '10px', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <span>Áreas disponibles en el desplegable</span>
-                  <span className="area-catalog-mini-chip">{effectiveAreasCatalog.length} áreas</span>
-                </h4>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              {/* Catálogo compacto inferior */}
+              <div className="area-modal-catalog">
+                <div className="area-modal-catalog-header">
+                  <span>Áreas disponibles</span>
+                  <span className="area-catalog-count-pill aia-tabular">
+                    {effectiveAreasCatalog.length}
+                  </span>
+                </div>
+                <div className="area-modal-catalog-list">
                   {effectiveAreasCatalog.map(cat => {
                     const isEditingThis = Boolean(
                       editingAreaOriginalName && editingAreaOriginalName.toLowerCase() === cat.area.toLowerCase()
@@ -888,19 +928,17 @@ export default function AjustesTable({ list, studentData, onUpdate, docentesElab
                     return (
                       <div
                         key={cat.area}
-                        className={`area-catalog-card ${isEditingThis ? 'is-editing' : ''}`}
+                        className={`area-catalog-card area-modal-cat-row ${isEditingThis ? 'is-editing' : ''}`}
                       >
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ fontWeight: 700, fontSize: '0.9rem', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                        <div className="area-modal-cat-info">
+                          <div className="area-modal-cat-title">
                             <span>{cat.area}</span>
                             {isEditingThis && (
-                              <span style={{ fontSize: '0.68rem', background: 'var(--primary)', color: '#fff', padding: '1px 7px', borderRadius: '999px', fontWeight: 600 }}>
-                                Editando
-                              </span>
+                              <span className="area-modal-editing-badge">Editando</span>
                             )}
                           </div>
                           {cat.asignaturas.length > 0 ? (
-                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', marginTop: '6px' }}>
+                            <div className="area-modal-cat-chips">
                               {cat.asignaturas.map(asig => (
                                 <span key={asig} className="area-catalog-mini-chip">
                                   {asig}
@@ -908,17 +946,14 @@ export default function AjustesTable({ list, studentData, onUpdate, docentesElab
                               ))}
                             </div>
                           ) : (
-                            <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginTop: '3px', fontStyle: 'italic' }}>
-                              Sin asignaturas asociadas (Solo área)
-                            </div>
+                            <span className="area-modal-cat-empty">Solo área</span>
                           )}
                         </div>
-                        <div style={{ display: 'flex', gap: '6px', flexShrink: 0 }}>
+                        <div className="area-modal-cat-actions">
                           <button
                             type="button"
-                            className="btn btn-secondary btn-sm"
+                            className="sc-btn-manage area-modal-edit-btn"
                             onClick={() => handleOpenAreaModal(cat, targetRowIdForNewArea)}
-                            style={{ padding: '4px 10px', fontSize: '0.78rem', borderRadius: '6px' }}
                             title="Editar área o sus asignaturas"
                           >
                             <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>edit</span>
@@ -926,13 +961,12 @@ export default function AjustesTable({ list, studentData, onUpdate, docentesElab
                           </button>
                           <button
                             type="button"
-                            className="btn-icon-danger"
+                            className="btn-icon-danger area-modal-del-btn"
                             onClick={() => handleDeleteAreaFromCatalog(cat.area)}
                             title="Eliminar área del listado"
                             aria-label={`Eliminar área ${cat.area}`}
-                            style={{ padding: '4px' }}
                           >
-                            <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>delete</span>
+                            <span className="material-symbols-outlined" style={{ fontSize: '17px' }}>delete</span>
                           </button>
                         </div>
                       </div>

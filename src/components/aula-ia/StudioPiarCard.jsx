@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import {
   ACCEPTED_STUDY_DOC_TYPES,
   buildPastedStudyDocument,
@@ -55,6 +55,29 @@ export default function StudioPiarCard({
   const [pasteTitle, setPasteTitle] = useState('');
   const [pasteText, setPasteText] = useState('');
   const [docPlanCollapsed, setDocPlanCollapsed] = useState(false);
+  const [justCompletedAction, setJustCompletedAction] = useState(null); // null | 'created' | 'updated'
+  const wasGeneratingRef = useRef(false);
+  const isUpdatingRunRef = useRef(false);
+  const activeAreaLabel = activeArea?.displayArea || activeArea?.area || '';
+  const hasExistingForActiveArea = Boolean(activeAreaLabel && hasPackageForArea(activeAreaLabel));
+
+  useEffect(() => {
+    let timerId = null;
+    if (isGenerating) {
+      if (!wasGeneratingRef.current) {
+        isUpdatingRunRef.current = hasExistingForActiveArea;
+      }
+      wasGeneratingRef.current = true;
+      setJustCompletedAction(null);
+    } else if (wasGeneratingRef.current) {
+      wasGeneratingRef.current = false;
+      setJustCompletedAction(isUpdatingRunRef.current ? 'updated' : 'created');
+      timerId = window.setTimeout(() => setJustCompletedAction(null), 2400);
+    }
+    return () => {
+      if (timerId) window.clearTimeout(timerId);
+    };
+  }, [isGenerating, hasExistingForActiveArea]);
   const [analysisCollapsed, setAnalysisCollapsed] = useState(() => {
     try {
       return window.sessionStorage.getItem('aula_ia_analysis_collapsed') === 'true';
@@ -708,20 +731,30 @@ export default function StudioPiarCard({
           <div className="aia-studio-generate-row">
             <button
               type="button"
-              className={`aia-btn-primary aia-studio-generate-btn ${isGenerating ? 'aia-btn-generating' : ''}`}
+              className={`${justCompletedAction ? 'aia-btn-success' : 'aia-btn-primary'} aia-studio-generate-btn ${isGenerating ? 'aia-btn-generating' : ''}`}
               disabled={isGenerating || isAnalyzingCourseDoc || isDocMismatch}
-              aria-busy={isGenerating || isAnalyzingCourseDoc}
+              aria-busy={isGenerating}
               onClick={() => onGenerate(activeArea)}
             >
               {isGenerating ? (
                 <>
                   <span className="aia-btn-spinner" aria-hidden="true" />
-                  <span>{shortGenerationLabel}</span>
+                  <span>
+                    {isUpdatingRunRef.current && shortGenerationLabel.startsWith('Generando')
+                      ? shortGenerationLabel.replace(/^Generando/, 'Actualizando')
+                      : shortGenerationLabel}
+                  </span>
                 </>
-              ) : isAnalyzingCourseDoc ? (
+              ) : justCompletedAction ? (
                 <>
-                  <span className="aia-btn-spinner" aria-hidden="true" />
-                  <span>Verificando documento del curso...</span>
+                  <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
+                    check_circle
+                  </span>
+                  <span>
+                    {justCompletedAction === 'updated'
+                      ? 'Material actualizado'
+                      : 'Material generado'}
+                  </span>
                 </>
               ) : isDocMismatch ? (
                 <>
@@ -733,9 +766,12 @@ export default function StudioPiarCard({
               ) : (
                 <>
                   <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
-                    auto_awesome
+                    {hasExistingForActiveArea ? 'autorenew' : 'auto_awesome'}
                   </span>
-                  <span>Generar Material IA · {activeArea.displayArea}</span>
+                  <span>
+                    {hasExistingForActiveArea ? 'Actualizar Material IA' : 'Generar Material IA'} ·{' '}
+                    {activeArea.displayArea}
+                  </span>
                 </>
               )}
             </button>

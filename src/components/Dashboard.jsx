@@ -3,7 +3,10 @@ import { createPortal } from 'react-dom';
 import { usePiar } from '../context/PiarContext';
 import { useAuth } from '../context/AuthContext';
 import ConfirmModal from './aula-ia/ConfirmModal';
+import ListPagination from './ListPagination';
 import { isUniversityStudent } from '../lib/universityStudentUtils';
+
+const STUDENTS_PER_PAGE = 8;
 
 export default function Dashboard({ switchTab, showToast, onNewStudent }) {
   const { piars, activeStudentId, setActiveStudentId, deletePiar, loading, editLogs } = usePiar();
@@ -13,6 +16,7 @@ export default function Dashboard({ switchTab, showToast, onNewStudent }) {
   const [activeDropdownId, setActiveDropdownId] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'diligenciado' | 'pendiente'
+  const [currentPage, setCurrentPage] = useState(1);
 
   useEffect(() => {
     const handleOutsideClick = () => setActiveDropdownId(null);
@@ -50,6 +54,17 @@ export default function Dashboard({ switchTab, showToast, onNewStudent }) {
     const docente = (piar.owner_name || piar.owner_email || '').toLowerCase();
     return nombre.includes(q) || doc.includes(q) || grado.includes(q) || docente.includes(q);
   });
+
+  const totalPages = Math.max(1, Math.ceil(filteredPiars.length / STUDENTS_PER_PAGE));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedPiars = filteredPiars.slice(
+    (safePage - 1) * STUDENTS_PER_PAGE,
+    safePage * STUDENTS_PER_PAGE
+  );
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, statusFilter]);
 
   const handleManage = (piar) => {
     setActiveStudentId(piar.id);
@@ -272,7 +287,7 @@ export default function Dashboard({ switchTab, showToast, onNewStudent }) {
                   Limpiar filtros
                 </button>
               </div>
-            ) : filteredPiars.map((piar) => {
+            ) : paginatedPiars.map((piar) => {
               const isActive = piar.id === activeStudentId;
               const isDiligenciado = checkIsDiligenciado(piar);
               // Eliminada isLastItem por falta de uso
@@ -412,6 +427,13 @@ export default function Dashboard({ switchTab, showToast, onNewStudent }) {
               );
             })}
           </div>
+
+            <ListPagination
+              currentPage={safePage}
+              totalItems={filteredPiars.length}
+              pageSize={STUDENTS_PER_PAGE}
+              onPageChange={setCurrentPage}
+            />
           </div>
       </div>
 

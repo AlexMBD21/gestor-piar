@@ -128,21 +128,43 @@ export default function AppPage() {
     ? piars.find((p) => p.id === aulaStudentId) || null
     : null;
 
-  const tabTitles = {
-    'tab-dashboard': 'Panel de Control',
-    'tab-anexo1': activeStudent ? activeStudent.nombre : 'Anexo 1',
-    'tab-anexo2': activeStudent ? activeStudent.nombre : 'Anexo 2',
-    'tab-anexo3': activeStudent ? activeStudent.nombre : 'Anexo 3',
-    'tab-preview': 'Vista Previa',
+  const iaSubTabLabels = {
+    'ia-university': 'Estudiantes Universitarios',
+    'ia-studio': 'Estudio Docente',
+    'ia-mirror': 'Supervisión',
+    'ia-analytics': 'Analítica'
+  };
+  const currentIaLabel = iaSubTabLabels[activeIaSubTab] || 'Aula Adaptativa IA';
+
+  const headerMetaByTab = {
+    'tab-dashboard': { eyebrow: null, title: 'Panel de Control' },
+    'tab-anexo1': {
+      eyebrow: 'Anexo 1 · Paso 1 de 4',
+      title: activeStudent ? activeStudent.nombre : 'Anexo 1'
+    },
+    'tab-anexo2': {
+      eyebrow: 'Anexo 2 · Paso 2 de 4',
+      title: activeStudent ? activeStudent.nombre : 'Anexo 2'
+    },
+    'tab-anexo3': {
+      eyebrow: 'Anexo 3 · Paso 3 de 4',
+      title: activeStudent ? activeStudent.nombre : 'Anexo 3'
+    },
+    'tab-preview': {
+      eyebrow: 'Vista Previa · Paso 4 de 4',
+      title: activeStudent ? activeStudent.nombre : 'Vista Previa'
+    },
     'tab-aula-ia':
       activeIaSubTab === 'ia-university'
-        ? 'Panel Universitario · Aula IA'
+        ? { eyebrow: null, title: 'Estudiantes Universitarios' }
         : aulaActiveStudent
-          ? `Aula IA · ${aulaActiveStudent.nombre}`
-          : 'Aula Adaptativa IA',
-    'tab-admin': 'Administración'
+          ? { eyebrow: currentIaLabel, title: aulaActiveStudent.nombre }
+          : { eyebrow: null, title: currentIaLabel },
+    'tab-admin': { eyebrow: null, title: 'Administración' }
   };
-  const headerTitle = tabTitles[activeTab] || 'Gestor PIAR';
+
+  const { eyebrow: headerEyebrow, title: headerTitle } =
+    headerMetaByTab[activeTab] || { eyebrow: null, title: 'Gestor PIAR' };
   const [suiteVisualMode, setSuiteVisualMode] = useState(
     () => (activeTab === 'tab-aula-ia' ? 'aula' : 'piar')
   );
@@ -217,15 +239,9 @@ export default function AppPage() {
         <header className="app-header no-print">
           <div className="app-header-context">
             <div className="app-header-title-block">
-              <span className="app-header-eyebrow">
-                {activeTab === 'tab-dashboard' && 'Apartado 1 · Gestión Institucional'}
-                {activeTab === 'tab-anexo1' && 'Paso 1 de 4 · Información General'}
-                {activeTab === 'tab-anexo2' && 'Paso 2 de 4 · Ajustes Razonables'}
-                {activeTab === 'tab-anexo3' && 'Paso 3 de 4 · Acta de Acuerdo'}
-                {activeTab === 'tab-preview' && 'Paso 4 de 4 · Documento Oficial'}
-                {activeTab === 'tab-aula-ia' && 'Apartado 2 · Ecosistema Psicopedagógico & Gemini API'}
-                {activeTab === 'tab-admin' && 'Configuración del Sistema'}
-              </span>
+              {headerEyebrow && (
+                <span className="app-header-eyebrow">{headerEyebrow}</span>
+              )}
               <h2 className="app-header-page-title">{headerTitle}</h2>
             </div>
           </div>

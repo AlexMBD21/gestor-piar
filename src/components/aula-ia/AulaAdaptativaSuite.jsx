@@ -927,6 +927,7 @@ export default function AulaAdaptativaSuite({
   const handleAutoGenerateFromPiar = async (areaToProcess = activeArea) => {
     if (!areaToProcess) return;
     const areaTitle = areaToProcess.displayArea || areaToProcess.area;
+    const isUpdatingExisting = studentPackages.some((p) => p.subject === areaTitle);
     const docForCourse = profile.isUniversity
       ? courseDocsByKey[buildCourseDocKey(activeStudent.id, areaTitle)] || null
       : null;
@@ -964,13 +965,25 @@ export default function AulaAdaptativaSuite({
       setSelectedPkgId(created.id);
       setExpandedPkgId(created.id); // Abre la nueva área generada y contrae automáticamente las anteriores
       if (showToast) {
-        if (created.engineMode === 'gemini') {
+        if (isUpdatingExisting) {
+          if (created.engineMode === 'gemini') {
+            showToast(
+              `Material de ${areaTitle} actualizado correctamente con Gemini IA.`
+            );
+          } else {
+            showToast(
+              `Material de ${areaTitle} actualizado con respaldo local.`,
+              'warning'
+            );
+          }
+        } else if (created.engineMode === 'gemini') {
           showToast(
             `Gemini IA generó diapositivas, juegos y examen de ${areaTitle} alineados al PIAR de ${profile.primerNombre}.`
           );
         } else {
           showToast(
-            `Gemini no respondió a tiempo; se creó un paquete de respaldo local para ${areaTitle}. Puedes volver a generar cuando desees.`
+            `Gemini no respondió a tiempo; se creó un paquete de respaldo local para ${areaTitle}. Puedes volver a generar cuando desees.`,
+            'warning'
           );
         }
       }
@@ -1033,17 +1046,27 @@ export default function AulaAdaptativaSuite({
                         : 'is-unassigned'
                   }`}
                   onClick={() => setShowAccessModal(true)}
-                  title="Abrir modal para asignar o gestionar el documento y PIN de acceso del estudiante"
+                  title={
+                    studentAccessMeta?.studentDoc
+                      ? `Gestionar acceso del estudiante (Doc: ${studentAccessMeta.studentDoc})`
+                      : 'Abrir modal para asignar o gestionar el documento y PIN de acceso del estudiante'
+                  }
                   aria-haspopup="dialog"
                 >
-                  <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>
-                    key
-                  </span>
-                  <span className="aia-tabular">
+                  {studentAccessMeta?.isActive ? (
+                    <span className="aia-credential-dot is-active" aria-hidden="true" />
+                  ) : studentAccessMeta ? (
+                    <span className="aia-credential-dot is-paused" aria-hidden="true" />
+                  ) : (
+                    <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>
+                      key
+                    </span>
+                  )}
+                  <span>
                     {studentAccessMeta?.isActive
-                      ? `Acceso Activo · Doc: ${studentAccessMeta.studentDoc}`
+                      ? 'Acceso Activo'
                       : studentAccessMeta
-                        ? `Acceso Pausado · Doc: ${studentAccessMeta.studentDoc}`
+                        ? 'Acceso Pausado'
                         : 'Asignar Acceso'}
                   </span>
                   <span className="material-symbols-outlined aia-credential-btn-launch" aria-hidden="true">
