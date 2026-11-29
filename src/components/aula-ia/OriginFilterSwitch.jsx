@@ -1,15 +1,14 @@
 import { useRef, useLayoutEffect, useState, useCallback } from 'react';
 
 const FILTER_OPTIONS = [
-  { id: 'all', label: 'Todos', icon: 'apps', tone: 'is-all' },
   { id: 'piar', label: 'PIAR', icon: 'assignment', tone: 'is-piar' },
   { id: 'university', label: 'Univ.', icon: 'school', tone: 'is-uni' }
 ];
 
 export default function OriginFilterSwitch({
-  value = 'all',
+  value = 'piar',
   onChange,
-  counts = { all: 0, piar: 0, university: 0 }
+  counts = { piar: 0, university: 0 }
 }) {
   const trackRef = useRef(null);
   const btnRefs = useRef({});
@@ -33,10 +32,10 @@ export default function OriginFilterSwitch({
     const handleResize = () => measure();
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
-  }, [measure, counts.all, counts.piar, counts.university]);
+  }, [measure, counts.piar, counts.university]);
 
   const activeTone =
-    FILTER_OPTIONS.find((opt) => opt.id === value)?.tone || 'is-all';
+    FILTER_OPTIONS.find((opt) => opt.id === value)?.tone || 'is-piar';
 
   return (
     <div className="aia-origin-filter-wrap">
@@ -61,7 +60,7 @@ export default function OriginFilterSwitch({
         {FILTER_OPTIONS.map((opt) => {
           const isActive = value === opt.id;
           const count = counts[opt.id] ?? 0;
-          const isEmptyGroup = opt.id !== 'all' && count === 0;
+          const isEmptyGroup = count === 0;
           return (
             <button
               key={opt.id}

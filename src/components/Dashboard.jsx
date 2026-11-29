@@ -2,7 +2,6 @@ import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { usePiar } from '../context/PiarContext';
 import { useAuth } from '../context/AuthContext';
-import GuideCard from './GuideCard';
 import ConfirmModal from './aula-ia/ConfirmModal';
 import { isUniversityStudent } from '../lib/universityStudentUtils';
 
@@ -106,11 +105,8 @@ export default function Dashboard({ switchTab, showToast, onNewStudent }) {
         </div>
       </div>
 
-      {/* Main Content Grid */}
-      <div className="dashboard-main-grid">
-        
-        {/* Left Column (Estudiantes) */}
-        <div className="dashboard-col-left">
+      {/* Main Content */}
+      <div className="dashboard-col-left">
           <div className="md3-card">
             <div className="md3-card-header">
               <div className="md3-card-title-group">
@@ -417,15 +413,6 @@ export default function Dashboard({ switchTab, showToast, onNewStudent }) {
             })}
           </div>
           </div>
-        </div>
-
-        {/* Right Column (Activity/Widgets) */}
-        <div className="dashboard-col-right">
-
-
-          <GuideCard />
-        </div>
-
       </div>
 
       {/* Modal de Historial de Ediciones */}

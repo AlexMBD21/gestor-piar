@@ -179,7 +179,12 @@ export default function TeacherEditModal({ teacher, onClose, onSuccess }) {
             )}
           </div>
           <div className="modal-footer">
-            <button type="submit" className="btn-md3-success" disabled={loading}>
+            <button
+              type="submit"
+              className="btn-md3-success"
+              disabled={loading}
+              aria-busy={loading}
+            >
               {loading ? 'Guardando...' : 'Guardar Cambios'}
             </button>
           </div>

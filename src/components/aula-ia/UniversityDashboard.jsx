@@ -1,14 +1,17 @@
 import { useState, useMemo, useRef, useEffect } from 'react';
 import { animateStaggerIn } from '../../lib/motionCraft';
 
-function getInitials(name = '') {
-  const parts = String(name || '')
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean);
-  if (parts.length === 0) return 'U';
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+function formatEditDate(dateStr) {
+  if (!dateStr) return null;
+  const parsed = new Date(dateStr);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return new Intl.DateTimeFormat('es-CO', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit'
+  }).format(parsed);
 }
 
 export default function UniversityDashboard({
@@ -21,8 +24,22 @@ export default function UniversityDashboard({
   onSelectForStudio
 }) {
   const [searchQuery, setSearchQuery] = useState('');
-  const [programFilter, setProgramFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'with-material' | 'pending'
+  const [activeDropdownId, setActiveDropdownId] = useState(null);
   const listRef = useRef(null);
+
+  useEffect(() => {
+    const handleOutsideClick = () => setActiveDropdownId(null);
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') setActiveDropdownId(null);
+    };
+    document.addEventListener('click', handleOutsideClick);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('click', handleOutsideClick);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, []);
 
   const uniquePrograms = useMemo(() => {
     const set = new Set();
@@ -42,18 +59,27 @@ export default function UniversityDashboard({
     [students]
   );
 
+  const withMaterialCount = useMemo(
+    () => students.filter((s) => (packagesByStudent[s.id] || []).length > 0).length,
+    [students, packagesByStudent]
+  );
+
+  const pendingCount = Math.max(0, students.length - withMaterialCount);
+
   const filteredStudents = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return students.filter((s) => {
-      const up = s?.data?.universityProfile || {};
-      const prog = up.programaAcademico?.trim() || '';
-      if (programFilter !== 'all' && prog !== programFilter) return false;
+      const pkgCount = (packagesByStudent[s.id] || []).length;
+      if (statusFilter === 'with-material' && pkgCount === 0) return false;
+      if (statusFilter === 'pending' && pkgCount > 0) return false;
+
       if (!q) return true;
+      const up = s?.data?.universityProfile || {};
       const searchable = [
         s.nombre,
         up.numeroIdentificacion,
         up.facultad,
-        prog,
+        up.programaAcademico,
         up.semestre,
         up.universidad,
         up.modalidad,
@@ -63,16 +89,16 @@ export default function UniversityDashboard({
         .toLowerCase();
       return searchable.includes(q);
     });
-  }, [students, searchQuery, programFilter]);
+  }, [students, packagesByStudent, searchQuery, statusFilter]);
 
   useEffect(() => {
     if (!listRef.current || filteredStudents.length === 0) return undefined;
-    return animateStaggerIn(listRef.current, '.aia-uni-dash-row', {
+    return animateStaggerIn(listRef.current, '.student-card-item', {
       y: 8,
       duration: 0.3,
       stagger: 0.04
     });
-  }, [filteredStudents.length, programFilter]);
+  }, [filteredStudents.length, statusFilter]);
 
   return (
     <div className="aia-suite-container aia-uni-dash">
@@ -109,36 +135,35 @@ export default function UniversityDashboard({
         </div>
       </div>
 
-      {/* Panel principal de gestión de universitarios */}
-      <div className="aia-bento-card aia-uni-dash-panel">
-        <div className="aia-uni-dash-header">
-          <div>
-            <h3 className="aia-bento-title">Estudiantes Universitarios · Aula IA</h3>
-            <p className="aia-piar-meta-line">
-              Agenda estudiantes de educación superior, asigna su programa académico y ábrelos en el Estudio Docente IA.
-            </p>
+      {/* Panel principal de gestión (mismo lenguaje visual que Estudiantes en Gestión) */}
+      <div className="md3-card">
+        <div className="md3-card-header">
+          <div className="md3-card-title-group">
+            <span className="material-symbols-outlined text-primary">school</span>
+            <h3 className="font-headline-sm">Estudiantes Universitarios</h3>
           </div>
-          <button
-            type="button"
-            className="aia-btn-primary"
-            onClick={onOpenCreate}
-          >
-            <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
-              person_add
-            </span>
-            <span>Agendar Universitario</span>
-          </button>
+          <div className="md3-card-actions">
+            <button
+              type="button"
+              className="btn-md3-filled"
+              onClick={onOpenCreate}
+              title="Agendar nuevo estudiante universitario"
+            >
+              <span className="material-symbols-outlined text-[18px]">add</span>
+              <span>Nuevo</span>
+            </button>
+          </div>
         </div>
 
         {students.length > 0 && (
-          <div className="aia-uni-dash-toolbar">
-            <div className="aia-uni-search-box">
-              <span className="material-symbols-outlined aia-uni-search-icon" aria-hidden="true">
+          <div className="dashboard-toolbar no-print">
+            <div className="dashboard-search-box">
+              <span className="material-symbols-outlined dashboard-search-icon" aria-hidden="true">
                 search
               </span>
               <input
                 type="text"
-                className="aia-uni-search-input"
+                className="dashboard-search-input"
                 placeholder="Buscar por nombre, documento, programa, semestre o asignatura..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
@@ -147,7 +172,7 @@ export default function UniversityDashboard({
               {searchQuery && (
                 <button
                   type="button"
-                  className="aia-uni-search-clear"
+                  className="dashboard-search-clear"
                   onClick={() => setSearchQuery('')}
                   title="Limpiar búsqueda"
                   aria-label="Limpiar búsqueda"
@@ -159,168 +184,259 @@ export default function UniversityDashboard({
               )}
             </div>
 
-            {uniquePrograms.length > 1 && (
-              <div className="aia-uni-program-pills" role="group" aria-label="Filtrar por programa académico">
+            <div className="dashboard-filter-pills" role="group" aria-label="Filtrar por estado de material">
+              {[
+                { id: 'all', label: `Todos (${students.length})` },
+                { id: 'with-material', label: `Con material (${withMaterialCount})` },
+                { id: 'pending', label: `Sin material (${pendingCount})` }
+              ].map((tab) => (
                 <button
+                  key={tab.id}
                   type="button"
-                  className={`aia-origin-filter-pill ${programFilter === 'all' ? 'active' : ''}`}
-                  onClick={() => setProgramFilter('all')}
+                  className={`dashboard-filter-pill ${statusFilter === tab.id ? 'active' : ''}`}
+                  onClick={() => setStatusFilter(tab.id)}
                 >
-                  Todos ({students.length})
+                  {tab.label}
                 </button>
-                {uniquePrograms.map((prog) => (
-                  <button
-                    key={prog}
-                    type="button"
-                    className={`aia-origin-filter-pill ${programFilter === prog ? 'active' : ''}`}
-                    onClick={() => setProgramFilter(prog)}
-                  >
-                    {prog}
-                  </button>
-                ))}
-              </div>
-            )}
+              ))}
+            </div>
           </div>
         )}
 
-        {students.length === 0 ? (
-          <div className="aia-uni-dash-empty">
-            <div className="aia-uni-dash-empty-icon">
-              <span className="material-symbols-outlined">school</span>
+        <div ref={listRef} className="student-list-container">
+          {students.length === 0 ? (
+            <div className="aia-uni-dash-empty">
+              <div className="aia-uni-dash-empty-icon">
+                <span className="material-symbols-outlined">school</span>
+              </div>
+              <h4>Aún no hay estudiantes universitarios agendados</h4>
+              <p>
+                Registra estudiantes de educación superior, asigna su programa académico y ábrelos
+                en el Estudio Docente IA.
+              </p>
+              <button
+                type="button"
+                className="btn-md3-filled"
+                onClick={onOpenCreate}
+              >
+                <span className="material-symbols-outlined text-[18px]">person_add</span>
+                <span>Agendar primer universitario</span>
+              </button>
             </div>
-            <h4>Aún no hay estudiantes universitarios agendados</h4>
-            <p style={{ marginBottom: 0 }}>
-              Usa el botón <strong>Agendar Universitario</strong> para registrar estudiantes de
-              educación superior sin expediente PIAR, asignar su programa académico y seleccionarlos
-              luego en el Estudio IA.
-            </p>
-          </div>
-        ) : filteredStudents.length === 0 ? (
-          <div className="aia-uni-dash-empty">
-            <p style={{ marginBottom: '12px' }}>
-              No se encontraron estudiantes universitarios con los filtros actuales.
-            </p>
-            <button
-              type="button"
-              className="aia-btn-secondary aia-btn-sm"
-              onClick={() => {
-                setSearchQuery('');
-                setProgramFilter('all');
-              }}
-            >
-              Limpiar filtros
-            </button>
-          </div>
-        ) : (
-          <div ref={listRef} className="aia-uni-dash-list">
-            {filteredStudents.map((student) => {
+          ) : filteredStudents.length === 0 ? (
+            <div className="aia-uni-dash-empty">
+              <span
+                className="material-symbols-outlined"
+                style={{ fontSize: '32px', color: 'var(--primary)', opacity: 0.75, marginBottom: '8px' }}
+              >
+                manage_search
+              </span>
+              <h4>No se encontraron coincidencias</h4>
+              <p style={{ marginBottom: '12px' }}>
+                Prueba con otro término de búsqueda o cambia el filtro de estado.
+              </p>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => {
+                  setSearchQuery('');
+                  setStatusFilter('all');
+                }}
+              >
+                Limpiar filtros
+              </button>
+            </div>
+          ) : (
+            filteredStudents.map((student) => {
               const up = student?.data?.universityProfile || {};
               const materias = Array.isArray(up.materias)
                 ? up.materias.filter((m) => m?.asignatura?.trim())
                 : [];
               const pkgCount = (packagesByStudent[student.id] || []).length;
               const isSelected = activeStudentId === student.id;
+              const formattedDate = formatEditDate(
+                up.updatedAt || student.updated_at || student.created_at
+              );
 
               return (
                 <div
                   key={student.id}
-                  className={`aia-uni-dash-row ${isSelected ? 'is-active' : ''}`}
+                  className={`student-card-item ${isSelected ? 'active' : ''} ${
+                    activeDropdownId === student.id ? 'menu-open' : ''
+                  }`}
                 >
-                  <div className="aia-uni-row-main">
-                    <div className="aia-uni-row-avatar" aria-hidden="true">
-                      {getInitials(student.nombre)}
+                  {/* Área de información izquierda */}
+                  <div className="sc-body">
+                    {/* Fila 1: Nombre + Badge de semestre */}
+                    <div className="sc-row sc-row-top">
+                      <span className="sc-name">{student.nombre}</span>
+                      <span className="sc-grade-badge">
+                        {up.semestre || '1° Semestre'}
+                      </span>
                     </div>
-                    <div className="aia-uni-row-info">
-                      <div className="aia-uni-row-title-line">
-                        <strong className="aia-uni-row-name">{student.nombre}</strong>
-                        {isSelected && (
-                          <span className="aia-uni-active-badge">Activo en Estudio</span>
-                        )}
-                        {up.numeroIdentificacion && (
-                          <span className="aia-uni-row-doc aia-tabular">
-                            Doc: {up.numeroIdentificacion}
-                          </span>
-                        )}
-                      </div>
 
-                      <div className="aia-uni-row-meta">
-                        <span className="aia-origin-pill is-university">
-                          <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>
-                            school
-                          </span>
-                          <span>{up.programaAcademico || 'Programa sin asignar'}</span>
+                    {/* Fila 2: Documento + Programa + Modalidad / Cursos */}
+                    <div className="sc-row sc-row-meta">
+                      <span className="sc-meta-item">
+                        <span className="material-symbols-outlined sc-meta-icon" aria-hidden="true">
+                          badge
                         </span>
-                        {up.facultad && (
-                          <span className="aia-uni-meta-text">{up.facultad}</span>
-                        )}
-                        <span className="aia-uni-meta-chip">
-                          {up.semestre || '1° Semestre'} · {up.modalidad || 'Presencial'}
+                        Documento:{' '}
+                        <strong className="aia-tabular">
+                          {up.numeroIdentificacion || 'Sin documento'}
+                        </strong>
+                      </span>
+                      <span className="sc-meta-item">
+                        <span className="material-symbols-outlined sc-meta-icon" aria-hidden="true">
+                          school
                         </span>
-                        {up.universidad && (
-                          <span className="aia-uni-meta-text">{up.universidad}</span>
-                        )}
-                      </div>
+                        Programa:{' '}
+                        <strong>{up.programaAcademico || 'Sin asignar'}</strong>
+                      </span>
+                      <span className="sc-meta-item">
+                        <span className="material-symbols-outlined sc-meta-icon" aria-hidden="true">
+                          laptop_mac
+                        </span>
+                        Modalidad: <strong>{up.modalidad || 'Presencial'}</strong>
+                      </span>
+                      <span
+                        className="sc-meta-item"
+                        title={
+                          materias.length > 0
+                            ? materias.map((m) => m.asignatura).join(', ')
+                            : 'Sin cursos asignados'
+                        }
+                      >
+                        <span className="material-symbols-outlined sc-meta-icon" aria-hidden="true">
+                          auto_stories
+                        </span>
+                        Cursos: <strong className="aia-tabular">{materias.length}</strong>
+                      </span>
+                    </div>
 
-                      <div className="aia-uni-row-subjects">
-                        {materias.slice(0, 4).map((m) => (
-                          <span key={m.id || m.asignatura} className="aia-uni-subject-chip">
-                            {m.asignatura}
+                    {/* Fila 3: Pills de estado + última edición */}
+                    <div className="sc-row sc-row-status">
+                      <div className="sc-pills">
+                        {pkgCount > 0 ? (
+                          <span className="sc-pill sc-pill-success">
+                            <span className="sc-pill-dot" />
+                            <span className="aia-tabular">
+                              {pkgCount} {pkgCount === 1 ? 'material IA' : 'materiales IA'}
+                            </span>
                           </span>
-                        ))}
-                        {materias.length > 4 && (
-                          <span className="aia-uni-subject-chip is-more aia-tabular">
-                            +{materias.length - 4} más
+                        ) : (
+                          <span className="sc-pill sc-pill-warning">
+                            <span className="sc-pill-dot" />
+                            Sin material
                           </span>
                         )}
-                        {pkgCount > 0 && (
-                          <span className="aia-uni-pkg-count aia-tabular">
-                            · {pkgCount} {pkgCount === 1 ? 'material IA' : 'materiales IA'}
+                        {isSelected ? (
+                          <span className="sc-pill sc-pill-active">
+                            <span className="sc-pill-dot" />
+                            En Estudio
                           </span>
+                        ) : (
+                          <span className="sc-pill sc-pill-inactive">Inactivo</span>
                         )}
                       </div>
+                      {formattedDate && (
+                        <span className="sc-last-edit">U. Edición: {formattedDate}</span>
+                      )}
                     </div>
                   </div>
 
-                  <div className="aia-uni-row-actions">
+                  {/* Área de acciones derecha */}
+                  <div className="sc-actions no-print" onClick={(e) => e.stopPropagation()}>
                     <button
                       type="button"
-                      className="aia-btn-primary aia-btn-sm"
-                      onClick={() => onSelectForStudio(student)}
+                      className="sc-btn-manage"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onSelectForStudio(student);
+                      }}
                       title="Seleccionar este estudiante y abrir su Estudio Docente IA"
                     >
-                      <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>
+                      <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
                         auto_awesome
                       </span>
-                      <span>Abrir en Estudio</span>
+                      <span>Abrir Estudio</span>
                     </button>
-                    <button
-                      type="button"
-                      className="aia-btn-secondary aia-btn-sm"
-                      onClick={() => onOpenEdit(student, 1)}
-                      title="Editar datos, programa académico y asignaturas"
+
+                    <div
+                      className="sc-more-wrapper"
+                      style={{ position: 'relative', display: 'flex', alignItems: 'center' }}
                     >
-                      <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>
-                        edit
-                      </span>
-                      <span>Editar</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="aia-btn-danger-icon aia-btn-danger-icon-sm"
-                      onClick={() => onRequestDelete(student)}
-                      title={`Eliminar a ${student.nombre}`}
-                      aria-label={`Eliminar a ${student.nombre}`}
-                    >
-                      <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>
-                        delete
-                      </span>
-                    </button>
+                      <button
+                        type="button"
+                        className={`sc-btn-more ${activeDropdownId === student.id ? 'active' : ''}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setActiveDropdownId(activeDropdownId === student.id ? null : student.id);
+                        }}
+                        title="Más acciones"
+                        aria-label={`Más acciones para ${student.nombre}`}
+                        aria-expanded={activeDropdownId === student.id}
+                      >
+                        <span className="material-symbols-outlined" style={{ fontSize: '20px' }}>
+                          more_vert
+                        </span>
+                      </button>
+
+                      {activeDropdownId === student.id && (
+                        <div className="sc-dropdown">
+                          <button
+                            type="button"
+                            className="sc-dropdown-item"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setActiveDropdownId(null);
+                              onOpenEdit(student, 1);
+                            }}
+                          >
+                            <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>
+                              edit
+                            </span>
+                            Editar perfil
+                          </button>
+
+                          <button
+                            type="button"
+                            className="sc-dropdown-item"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setActiveDropdownId(null);
+                              onOpenEdit(student, 2);
+                            }}
+                          >
+                            <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>
+                              menu_book
+                            </span>
+                            Editar cursos
+                          </button>
+
+                          <button
+                            type="button"
+                            className="sc-dropdown-item sc-dropdown-item-danger"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setActiveDropdownId(null);
+                              onRequestDelete(student);
+                            }}
+                          >
+                            <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>
+                              delete
+                            </span>
+                            Eliminar
+                          </button>
+                        </div>
+                      )}
+                    </div>
                   </div>
                 </div>
               );
-            })}
-          </div>
-        )}
+            })
+          )}
+        </div>
       </div>
     </div>
   );

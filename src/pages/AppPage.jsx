@@ -51,7 +51,7 @@ function loadSavedIaSubTab() {
 }
 
 export default function AppPage() {
-  const { profile, isSuperAdmin, signOut } = useAuth();
+  const { isSuperAdmin, signOut } = useAuth();
   const { piars, getActiveStudent, unsavedChanges, saveActivePiar, discardActiveStudentChanges } = usePiar();
   const { aulaStudentId } = useAulaIa();
   const [activeTab, setActiveTab] = useState(() => loadSavedTab(isSuperAdmin));
@@ -62,6 +62,7 @@ export default function AppPage() {
   const [toasts, setToasts] = useState([]);
   const [showStudentModal, setShowStudentModal] = useState(false);
   const [confirmModal, setConfirmModal] = useState({ show: false, tabId: null });
+  const [isSavingHeader, setIsSavingHeader] = useState(false);
 
   useEffect(() => {
     document.body.classList.remove('dark-mode');
@@ -230,6 +231,30 @@ export default function AppPage() {
           </div>
 
           <div className="header-actions">
+            {unsavedChanges && activeStudent && (
+              <button
+                type="button"
+                className="header-unsaved-btn"
+                disabled={isSavingHeader}
+                aria-busy={isSavingHeader}
+                onClick={async () => {
+                  if (isSavingHeader) return;
+                  setIsSavingHeader(true);
+                  try {
+                    const result = await saveActivePiar();
+                    if (result && result.success) showToast('Aportación guardada correctamente');
+                    else showToast(result?.message || 'Error al guardar', 'danger');
+                  } finally {
+                    setIsSavingHeader(false);
+                  }
+                }}
+                title="Haz clic para guardar los cambios pendientes"
+              >
+                <span className="header-unsaved-dot" />
+                <span>{isSavingHeader ? 'Guardando...' : 'Guardar cambios'}</span>
+              </button>
+            )}
+
             {/* Conmutador Único de la Suite en el Topbar con pastilla deslizante */}
             <div className="aia-topbar-suite-switcher" role="tablist" aria-label="Cambiar de apartado en la Suite">
               <div
@@ -266,41 +291,6 @@ export default function AppPage() {
                 </span>
                 <span>Aula Adaptativa IA</span>
               </button>
-            </div>
-
-            {unsavedChanges && activeStudent && (
-              <button
-                type="button"
-                className="header-unsaved-btn"
-                onClick={async () => {
-                  const result = await saveActivePiar();
-                  if (result && result.success) showToast('Aportación guardada correctamente');
-                  else showToast(result?.message || 'Error al guardar', 'danger');
-                }}
-                title="Haz clic para guardar los cambios pendientes"
-              >
-                <span className="header-unsaved-dot" />
-                <span>Guardar cambios</span>
-              </button>
-            )}
-            <div
-              className={`header-role-chip ${isSuperAdmin ? 'is-admin' : 'is-teacher'}`}
-              title={
-                profile?.full_name
-                  ? `${isSuperAdmin ? 'Administrador' : 'Profesor'} · ${profile.full_name}`
-                  : isSuperAdmin
-                    ? 'Administrador'
-                    : 'Profesor'
-              }
-            >
-              <span className="header-role-avatar" aria-hidden="true">
-                <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>
-                  {isSuperAdmin ? 'workspace_premium' : 'person'}
-                </span>
-              </span>
-              <span className="header-role-label">
-                {isSuperAdmin ? 'Administrador' : 'Profesor'}
-              </span>
             </div>
           </div>
         </header>
@@ -425,7 +415,12 @@ export default function AppPage() {
 
       <div id="toast-container" className="toast-container">
         {toasts.map((t) => (
-          <Toast key={t.id} message={t.message} type={t.type} />
+          <Toast
+            key={t.id}
+            message={t.message}
+            type={t.type}
+            onDismiss={() => setToasts((prev) => prev.filter((item) => item.id !== t.id))}
+          />
         ))}
       </div>
 

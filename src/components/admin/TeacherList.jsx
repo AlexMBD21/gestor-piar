@@ -265,7 +265,12 @@ export default function TeacherList() {
                 </div>
               </div>
               <div className="modal-footer">
-                <button type="submit" className="btn-md3-success" disabled={actionLoading}>
+                <button
+                  type="submit"
+                  className="btn-md3-success"
+                  disabled={actionLoading}
+                  aria-busy={actionLoading}
+                >
                   {actionLoading ? 'Registrando...' : 'Registrar'}
                 </button>
               </div>

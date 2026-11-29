@@ -1,36 +1,60 @@
-export default function Toast({ message, type = 'success', duration = 3500 }) {
-  const iconSuccess = (
-    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.5">
-      <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>
-    </svg>
-  );
-  
-  const iconWarning = (
-    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.5">
-      <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
-    </svg>
-  );
+const TOAST_META = {
+  success: {
+    label: 'Completado',
+    icon: 'check_circle',
+    role: 'status'
+  },
+  warning: {
+    label: 'Aviso',
+    icon: 'info',
+    role: 'status'
+  },
+  danger: {
+    label: 'Atención',
+    icon: 'cancel',
+    role: 'alert'
+  },
+  info: {
+    label: 'Información',
+    icon: 'notifications',
+    role: 'status'
+  }
+};
 
-  const iconDanger = (
-    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.5">
-      <circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/>
-    </svg>
-  );
-
-  let icon = iconSuccess;
-  if (type === 'warning') icon = iconWarning;
-  else if (type === 'danger') icon = iconDanger;
+export default function Toast({ message, type = 'success', duration = 3500, onDismiss }) {
+  const meta = TOAST_META[type] || TOAST_META.success;
 
   return (
-    <div className={`toast ${type}`}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', zIndex: 2 }}>
-        {icon}
-        <span>{message}</span>
+    <div
+      className={`toast ${type}`}
+      role={meta.role}
+      aria-live={type === 'danger' ? 'assertive' : 'polite'}
+    >
+      <div className="toast-content">
+        <span className="toast-icon-well" aria-hidden="true">
+          <span className="material-symbols-outlined">{meta.icon}</span>
+        </span>
+        <div className="toast-text">
+          <span className="toast-message">{message}</span>
+        </div>
+        {onDismiss && (
+          <button
+            type="button"
+            className="toast-close-btn"
+            onClick={onDismiss}
+            aria-label="Cerrar notificación"
+            title="Cerrar"
+          >
+            <span className="material-symbols-outlined">close</span>
+          </button>
+        )}
       </div>
-      <div 
-        className="toast-progress-bar" 
-        style={{ animationDuration: `${duration}ms` }} 
-      />
+      <div className="toast-progress-track" aria-hidden="true">
+        <div
+          className="toast-progress-bar"
+          style={{ animationDuration: `${duration}ms` }}
+        />
+      </div>
     </div>
   );
 }

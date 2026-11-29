@@ -109,7 +109,7 @@ export default function AulaAdaptativaSuite({
   });
   const [studentAccessMeta, setStudentAccessMeta] = useState(null);
   const [isLoadingAccess, setIsLoadingAccess] = useState(false);
-  const [originFilter, setOriginFilter] = useState('all'); // 'all' | 'piar' | 'university'
+  const [originFilter, setOriginFilter] = useState('piar'); // 'piar' | 'university'
 
   const universityStudents = useMemo(
     () => validPiars.filter((p) => isUniversityStudent(p)),
@@ -120,17 +120,22 @@ export default function AulaAdaptativaSuite({
     [validPiars]
   );
 
-  const studentSelectOptions = useMemo(() => {
-    const includeGroup = originFilter === 'all' && universityStudents.length > 0 && piarStudents.length > 0;
-    let orderedList = [];
-    if (originFilter === 'university') {
-      orderedList = universityStudents;
-    } else if (originFilter === 'piar') {
-      orderedList = piarStudents;
-    } else {
-      orderedList = [...universityStudents, ...piarStudents];
+  useEffect(() => {
+    if (activeStudent) {
+      const targetOrigin = isUniversityStudent(activeStudent) ? 'university' : 'piar';
+      if (originFilter !== targetOrigin) setOriginFilter(targetOrigin);
+      return;
     }
-    const opts = orderedList.map((p) => buildAulaStudentSelectOption(p, { includeGroup }));
+    if (originFilter === 'piar' && piarStudents.length === 0 && universityStudents.length > 0) {
+      setOriginFilter('university');
+    } else if (originFilter === 'university' && universityStudents.length === 0 && piarStudents.length > 0) {
+      setOriginFilter('piar');
+    }
+  }, [activeStudent, originFilter, piarStudents.length, universityStudents.length]);
+
+  const studentSelectOptions = useMemo(() => {
+    const orderedList = originFilter === 'university' ? universityStudents : piarStudents;
+    const opts = orderedList.map((p) => buildAulaStudentSelectOption(p, { includeGroup: false }));
     if (activeStudent && !orderedList.some((p) => p.id === activeStudent.id)) {
       return [buildAulaStudentSelectOption(activeStudent, { includeGroup: false }), ...opts];
     }
@@ -202,6 +207,7 @@ export default function AulaAdaptativaSuite({
 
   const handleOpenUniversityInStudio = (student) => {
     if (!student?.id) return;
+    setOriginFilter('university');
     setAulaStudentId(student.id);
     if (setActiveSubTab) {
       runViewTransition(() => setActiveSubTab('ia-studio'));
@@ -837,7 +843,6 @@ export default function AulaAdaptativaSuite({
             value={originFilter}
             onChange={handleChangeOriginFilter}
             counts={{
-              all: validPiars.length,
               piar: piarStudents.length,
               university: universityStudents.length
             }}
@@ -1054,7 +1059,6 @@ export default function AulaAdaptativaSuite({
           value={originFilter}
           onChange={handleChangeOriginFilter}
           counts={{
-            all: validPiars.length,
             piar: piarStudents.length,
             university: universityStudents.length
           }}
