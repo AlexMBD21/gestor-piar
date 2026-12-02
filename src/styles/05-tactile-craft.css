@@ -4110,6 +4110,55 @@ body.dark-mode .aia-pkg-row-compact .aia-collapsible-pkg-body {
     border-color: rgba(96, 165, 250, 0.44);
   }
 
+  /* ==========================================================================
+     LOGIN · COLOR OFICIAL SÓLIDO (SIN GRADIENTES) Y ACABADO TÁCTIL
+     ========================================================================== */
+  .logo-icon-halo {
+    background: rgba(var(--primary-rgb), 0.1);
+    border-color: rgba(var(--primary-rgb), 0.18);
+  }
+
+  body.dark-mode .logo-icon-halo {
+    background: rgba(var(--primary-rgb), 0.2);
+    border-color: rgba(96, 165, 250, 0.24);
+  }
+
+  .login-logo .logo-icon {
+    background: var(--primary);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: var(--neu-btn-primary);
+  }
+
+  .login-role-slider {
+    background: var(--primary);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: var(--neu-btn-primary);
+  }
+
+  body.dark-mode .login-role-slider {
+    background: var(--primary);
+    box-shadow: var(--neu-btn-primary);
+  }
+
+  .btn-login-submit {
+    background: var(--primary);
+    border: 1px solid var(--primary-hover);
+    box-shadow: var(--neu-btn-primary);
+  }
+
+  .btn-login-submit:hover:not(:disabled) {
+    background: var(--primary-hover);
+    border-color: var(--primary-hover);
+    transform: translateY(-1px);
+    box-shadow: var(--neu-btn-primary-hover);
+  }
+
+  .btn-login-submit:active:not(:disabled) {
+    background: var(--primary-hover);
+    transform: scale(0.97);
+    box-shadow: var(--neu-btn-primary-pressed);
+  }
+
   @media (max-width: 640px) {
     .aia-review-card-preview {
       display: none;
