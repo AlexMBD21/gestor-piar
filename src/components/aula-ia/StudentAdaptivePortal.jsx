@@ -46,6 +46,7 @@ export default function StudentAdaptivePortal({
   useEffect(() => {
     if (!pkg?.id) return;
     setHighlightGuide(true);
+    setShowGuide(false);
   }, [pkg?.id]);
 
   useEffect(() => {
@@ -165,8 +166,13 @@ export default function StudentAdaptivePortal({
             <div>
               <h2>Mi Aula Adaptativa · Gestor PIAR</h2>
               <span>
-                Estudiante: <strong>{pkg.studentName || studentProfile?.nombreCompleto}</strong> · Grado{' '}
-                {pkg.studentGrade || studentProfile?.grado}
+                Estudiante: <strong>{pkg.studentName || studentProfile?.nombreCompleto}</strong> ·{' '}
+                {studentProfile?.isUniversity
+                  ? pkg.studentGrade ||
+                    [studentProfile?.semestre, studentProfile?.programaAcademico]
+                      .filter(Boolean)
+                      .join(' · ')
+                  : `Grado ${pkg.studentGrade || studentProfile?.grado || '—'}`}
               </span>
             </div>
           </div>
@@ -202,12 +208,14 @@ export default function StudentAdaptivePortal({
                   </button>
                 )}
 
-                <span className="aia-subject-tag">
-                  <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>
-                    auto_awesome
+                {!isMirrorPreview && (
+                  <span className="aia-subject-tag">
+                    <span className="material-symbols-outlined aia-icon-15" aria-hidden="true">
+                      auto_awesome
+                    </span>
+                    <span>{pkg.subject}</span>
                   </span>
-                  <span>{pkg.subject}</span>
-                </span>
+                )}
 
                 {isMirrorPreview && (
                   <span className="aia-mirror-indicator">
@@ -311,8 +319,8 @@ export default function StudentAdaptivePortal({
                 </span>
                 <span>Guía y meta</span>
                 <span
-                  className="material-symbols-outlined aia-portal-guide-chevron"
-                  style={{ fontSize: '16px' }}
+                  className={`material-symbols-outlined aia-chevron-rotatable ${showGuide ? 'is-open' : ''}`}
+                  aria-hidden="true"
                 >
                   expand_more
                 </span>
@@ -320,45 +328,50 @@ export default function StudentAdaptivePortal({
             </div>
           </div>
 
-          {showGuide && (
-            <div id="aia-portal-guide-drawer" className="aia-portal-guide-drawer">
-              {(studentDiag.greetingTitle || studentDiag.encouragementMessage) && (
-                <div className="aia-portal-guide-intro">
-                  {studentDiag.greetingTitle && (
-                    <h3 className="aia-friendly-title">{studentDiag.greetingTitle}</h3>
-                  )}
-                  {studentDiag.encouragementMessage && (
-                    <p className="aia-friendly-message">{studentDiag.encouragementMessage}</p>
-                  )}
-                </div>
-              )}
+          <div
+            className={`aia-collapse-shell ${showGuide ? 'is-open' : 'is-collapsed'}`}
+            aria-hidden={!showGuide}
+          >
+            <div className="aia-collapse-inner">
+              <div id="aia-portal-guide-drawer" className="aia-portal-guide-drawer">
+                {(studentDiag.greetingTitle || studentDiag.encouragementMessage) && (
+                  <div className="aia-portal-guide-intro">
+                    {studentDiag.greetingTitle && (
+                      <h3 className="aia-friendly-title">{studentDiag.greetingTitle}</h3>
+                    )}
+                    {studentDiag.encouragementMessage && (
+                      <p className="aia-friendly-message">{studentDiag.encouragementMessage}</p>
+                    )}
+                  </div>
+                )}
 
-              <div className="aia-friendly-highlights">
-                <div className="aia-friendly-pill-box">
-                  <div className="aia-friendly-pill-icon goal">
-                    <span className="material-symbols-outlined">flag</span>
+                <div className="aia-friendly-highlights">
+                  <div className="aia-friendly-pill-box">
+                    <div className="aia-friendly-pill-icon goal">
+                      <span className="material-symbols-outlined">flag</span>
+                    </div>
+                    <div className="aia-friendly-pill-content">
+                      <small>Tu Meta de Hoy</small>
+                      <strong>
+                        {studentDiag.learningGoal || 'Completar tu ruta de refuerzo paso a paso.'}
+                      </strong>
+                    </div>
                   </div>
-                  <div className="aia-friendly-pill-content">
-                    <small>Tu Meta de Hoy</small>
-                    <strong>
-                      {studentDiag.learningGoal || 'Completar tu ruta de refuerzo paso a paso.'}
-                    </strong>
-                  </div>
-                </div>
-                <div className="aia-friendly-pill-box">
-                  <div className="aia-friendly-pill-icon tip">
-                    <span className="material-symbols-outlined">bolt</span>
-                  </div>
-                  <div className="aia-friendly-pill-content">
-                    <small>Consejo Personalizado</small>
-                    <strong>
-                      {studentDiag.superpowerTip || 'Aprende a tu propio ritmo con calma.'}
-                    </strong>
+                  <div className="aia-friendly-pill-box">
+                    <div className="aia-friendly-pill-icon tip">
+                      <span className="material-symbols-outlined">bolt</span>
+                    </div>
+                    <div className="aia-friendly-pill-content">
+                      <small>Consejo Personalizado</small>
+                      <strong>
+                        {studentDiag.superpowerTip || 'Aprende a tu propio ritmo con calma.'}
+                      </strong>
+                    </div>
                   </div>
                 </div>
               </div>
             </div>
-          )}
+          </div>
         </section>
       )}
 

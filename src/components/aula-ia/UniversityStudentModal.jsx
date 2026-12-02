@@ -9,7 +9,7 @@ import {
   createInitialUniversityFormState,
   extractUniversityFormState
 } from '../../lib/universityStudentUtils';
-import { animateModalIn, runViewTransition } from '../../lib/motionCraft';
+import { animateModalIn, prefersReducedMotion, runViewTransition } from '../../lib/motionCraft';
 
 export default function UniversityStudentModal({
   isOpen,
@@ -25,17 +25,21 @@ export default function UniversityStudentModal({
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const modalRef = useRef(null);
+  const subjectCardRefs = useRef({});
+  const pendingFocusSubjectIdRef = useRef(null);
 
   useEffect(() => {
     if (!isOpen || !modalRef.current) return undefined;
     return animateModalIn(modalRef.current);
   }, [isOpen]);
 
+  // Inicializa el formulario solo al abrir o cambiar de estudiante/paso (nunca al cambiar `saving`)
   useEffect(() => {
-    if (!isOpen) return undefined;
+    if (!isOpen) return;
     setStep(initialStep === 2 ? 2 : 1);
     setErrorMsg('');
     setSaving(false);
+    pendingFocusSubjectIdRef.current = null;
     if (editingStudent) {
       const extracted = extractUniversityFormState(editingStudent);
       setForm(extracted);
@@ -51,13 +55,39 @@ export default function UniversityStudentModal({
       setForm(createInitialUniversityFormState());
       setShowDuaDetails(false);
     }
+  }, [isOpen, editingStudent, initialStep]);
 
+  // Atajo Escape separado para no resetear el formulario durante el guardado
+  useEffect(() => {
+    if (!isOpen) return undefined;
     const onKeyDown = (e) => {
       if (e.key === 'Escape' && !saving) onClose();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, editingStudent, initialStep, onClose, saving]);
+  }, [isOpen, saving, onClose]);
+
+  // Scroll suave y foco automático al agregar un curso nuevo en el Paso 2
+  useEffect(() => {
+    const targetId = pendingFocusSubjectIdRef.current;
+    if (!targetId) return undefined;
+    const cardEl = subjectCardRefs.current[targetId];
+    if (!cardEl) return undefined;
+
+    pendingFocusSubjectIdRef.current = null;
+    cardEl.scrollIntoView({
+      behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+      block: 'nearest'
+    });
+    const nameInput = cardEl.querySelector('input[id^="uni-mat-name-"]');
+    const timer = window.setTimeout(() => {
+      if (nameInput && typeof nameInput.focus === 'function') {
+        nameInput.focus({ preventScroll: true });
+      }
+    }, prefersReducedMotion() ? 20 : 220);
+
+    return () => window.clearTimeout(timer);
+  }, [form.materias.length]);
 
   if (!isOpen) return null;
 
@@ -77,10 +107,14 @@ export default function UniversityStudentModal({
   };
 
   const handleAddSubject = () => {
-    setForm((prev) => ({
-      ...prev,
-      materias: [...prev.materias, createEmptyUniversitySubject(prev.materias.length + 1)]
-    }));
+    setForm((prev) => {
+      const nextSubj = createEmptyUniversitySubject(prev.materias.length + 1);
+      pendingFocusSubjectIdRef.current = nextSubj.id;
+      return {
+        ...prev,
+        materias: [...prev.materias, nextSubj]
+      };
+    });
   };
 
   const handleRemoveSubject = (index) => {
@@ -355,7 +389,14 @@ export default function UniversityStudentModal({
 
               <div className="aia-uni-subjects-list">
                 {form.materias.map((mat, idx) => (
-                  <div key={mat.id} className="aia-uni-subject-card">
+                  <div
+                    key={mat.id}
+                    ref={(el) => {
+                      if (el) subjectCardRefs.current[mat.id] = el;
+                      else delete subjectCardRefs.current[mat.id];
+                    }}
+                    className="aia-uni-subject-card"
+                  >
                     <div className="aia-uni-subject-head">
                       <span className="aia-uni-subject-index aia-tabular">
                         Curso #{idx + 1}
@@ -445,13 +486,20 @@ export default function UniversityStudentModal({
                     </span>
                     <span>Perfil de aprendizaje y apoyos DUA (opcional)</span>
                   </span>
-                  <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
-                    {showDuaDetails ? 'expand_less' : 'expand_more'}
+                  <span
+                    className={`material-symbols-outlined aia-chevron-rotatable ${showDuaDetails ? 'is-open' : ''}`}
+                    aria-hidden="true"
+                  >
+                    expand_more
                   </span>
                 </button>
 
-                {showDuaDetails && (
-                  <div className="aia-uni-dua-body">
+                <div
+                  className={`aia-collapse-shell ${showDuaDetails ? 'is-open' : 'is-collapsed'}`}
+                  aria-hidden={!showDuaDetails}
+                >
+                  <div className="aia-collapse-inner">
+                    <div className="aia-uni-dua-body">
                     <div className="aia-uni-grid-2">
                       <div className="aia-uni-field">
                         <label htmlFor="uni-estilo">Estilo de aprendizaje</label>
@@ -502,7 +550,8 @@ export default function UniversityStudentModal({
                       </div>
                     </div>
                   </div>
-                )}
+                  </div>
+                </div>
               </div>
             </div>
           )}

@@ -212,7 +212,7 @@ export default function UniversityDashboard({
                 <button
                   key={tab.id}
                   type="button"
-                  className={`dashboard-filter-pill ${statusFilter === tab.id ? 'active' : ''}`}
+                  className={`dashboard-filter-pill aia-tabular ${statusFilter === tab.id ? 'active' : ''}`}
                   onClick={() => setStatusFilter(tab.id)}
                 >
                   {tab.label}
@@ -332,6 +332,24 @@ export default function UniversityDashboard({
                         Cursos: <strong className="aia-tabular">{materias.length}</strong>
                       </span>
                     </div>
+
+                    {materias.length > 0 && (
+                      <div className="aia-uni-card-courses-row">
+                        {materias.slice(0, 2).map((m) => (
+                          <span key={m.id || m.asignatura} className="aia-uni-course-chip">
+                            {m.asignatura}
+                          </span>
+                        ))}
+                        {materias.length > 2 && (
+                          <span
+                            className="aia-uni-course-chip is-more aia-tabular"
+                            title={materias.slice(2).map((m) => m.asignatura).join(', ')}
+                          >
+                            +{materias.length - 2}
+                          </span>
+                        )}
+                      </div>
+                    )}
 
                     {/* Fila 3: Pills de estado + última edición */}
                     <div className="sc-row sc-row-status">

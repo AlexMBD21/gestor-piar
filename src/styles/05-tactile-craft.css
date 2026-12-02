@@ -3037,4 +3037,580 @@ body.dark-mode .aia-pkg-row-compact .aia-collapsible-pkg-body {
       grid-template-columns: 1fr;
     }
   }
+
+  /* ==========================================================================
+     PANEL UNIVERSITARIO (PARTE 3) · PALETA OFICIAL, CHIPS Y ACABADO TÁCTIL
+     ========================================================================== */
+  .aia-uni-kpi-icon.is-primary,
+  .aia-uni-modal-icon {
+    background: rgba(var(--primary-rgb), 0.11);
+    color: var(--primary);
+  }
+
+  .aia-uni-kpi-icon.is-indigo {
+    background: rgba(249, 115, 22, 0.11);
+    color: #c2410c;
+  }
+
+  body.dark-mode .aia-uni-kpi-icon.is-indigo {
+    background: rgba(249, 115, 22, 0.16);
+    color: #fdba74;
+  }
+
+  .aia-uni-card-courses-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 2px;
+  }
+
+  .aia-uni-course-chip {
+    display: inline-flex;
+    align-items: center;
+    height: 21px;
+    padding: 0 8px;
+    border-radius: 6px;
+    font-size: 0.71rem;
+    font-weight: 600;
+    color: var(--primary);
+    background: rgba(var(--primary-rgb), 0.08);
+    border: 1px solid rgba(var(--primary-rgb), 0.16);
+    max-width: 210px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .aia-uni-course-chip.is-more {
+    color: var(--text-muted);
+    background: var(--bg-app);
+    border-color: var(--border-subtle, var(--border-color));
+  }
+
+  body.dark-mode .aia-uni-course-chip {
+    color: #93c5fd;
+    background: rgba(96, 165, 250, 0.12);
+    border-color: rgba(96, 165, 250, 0.24);
+  }
+
+  body.dark-mode .aia-uni-course-chip.is-more {
+    color: var(--text-muted);
+    background: rgba(255, 255, 255, 0.05);
+    border-color: rgba(255, 255, 255, 0.1);
+  }
+
+  /* Consistencia táctil biselada en filtros, tabs del modal y botón Más acciones */
+  .dashboard-filter-pill.active,
+  .aia-uni-step-tab.active {
+    background: var(--primary);
+    color: #ffffff;
+    border-color: rgba(30, 64, 175, 0.25);
+    box-shadow: var(--neu-btn-primary);
+  }
+
+  .sc-btn-more {
+    border-color: var(--neu-border-edge, var(--border-color));
+    box-shadow: var(--neu-btn-surface);
+    transition:
+      transform 140ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 160ms ease;
+  }
+
+  .sc-btn-more:hover {
+    transform: translateY(-1px);
+    box-shadow: var(--neu-pill-active);
+  }
+
+  .sc-btn-more:active {
+    transform: scale(0.96);
+    box-shadow: var(--neu-btn-pressed);
+  }
+
+  .sc-btn-more:focus-visible,
+  .aia-uni-step-tab:focus-visible,
+  .aia-uni-dua-toggle:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+
+  /* ==========================================================================
+     SUPERVISIÓN DOCENTE / MODO ESPEJO (PARTE 4) · STEPPER PLANO Y TACTILIDAD
+     ========================================================================== */
+  .aia-student-module-grid.aia-stepper-compact {
+    background: transparent;
+    padding: 0;
+    border-radius: 0;
+    box-shadow: none;
+    gap: 10px;
+  }
+
+  body.dark-mode .aia-student-module-grid.aia-stepper-compact {
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .aia-portal-guide-drawer {
+    animation: none;
+  }
+
+  .aia-subject-switcher-trigger,
+  .aia-portal-guide-toggle,
+  .aia-portal-fs-btn,
+  .aia-back-subjects-btn {
+    border-color: var(--neu-border-edge, var(--border-color));
+    box-shadow: var(--neu-btn-surface);
+  }
+
+  .aia-subject-switcher-trigger:hover,
+  .aia-portal-guide-toggle:hover,
+  .aia-portal-fs-btn:hover,
+  .aia-back-subjects-btn:hover {
+    box-shadow: var(--neu-pill-active);
+  }
+
+  .aia-subject-switcher-trigger:active,
+  .aia-portal-guide-toggle:active,
+  .aia-portal-fs-btn:active,
+  .aia-back-subjects-btn:active {
+    transform: scale(0.97);
+    box-shadow: var(--neu-btn-pressed);
+  }
+
+  /* ==========================================================================
+     TELEMETRÍA E INTENTOS (PARTE 5) · FILAS EXPANDIBLES Y CONSISTENCIA TÁCTIL
+     ========================================================================== */
+  .aia-attempt-q-card.aia-attempt-q-expandable {
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .aia-attempt-q-slim-trigger {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 12px;
+    border: none;
+    background: transparent;
+    color: var(--text-main);
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .aia-attempt-q-slim-trigger:hover {
+    background: rgba(var(--primary-rgb), 0.045);
+  }
+
+  .aia-attempt-q-slim-trigger:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: -2px;
+  }
+
+  .aia-attempt-q-slim-trigger .aia-attempt-q-badges {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .aia-attempt-q-detail-body {
+    padding: 10px 12px 12px;
+    border-top: 1px solid var(--border-subtle, var(--border-color));
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  body.dark-mode .aia-attempt-q-detail-body {
+    border-top-color: rgba(255, 255, 255, 0.08);
+  }
+
+  .aia-attempt-q-toggle {
+    border-color: var(--neu-border-edge, var(--border-color));
+    box-shadow: var(--neu-btn-surface);
+    transition:
+      transform 140ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 160ms ease;
+  }
+
+  .aia-attempt-q-toggle:hover {
+    transform: translateY(-1px);
+    box-shadow: var(--neu-pill-active);
+  }
+
+  .aia-attempt-q-toggle:active {
+    transform: scale(0.97);
+    box-shadow: var(--neu-btn-pressed);
+  }
+
+  .aia-attempt-q-toggle:focus-visible,
+  .aia-chart-col:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+
+  /* ==========================================================================
+     CALIFICACIÓN DEL ESTUDIANTE · ANILLO SVG, FILTROS Y ENFOQUE PASO A PASO
+     ========================================================================== */
+
+  /* Tono semántico real en badge "Mejor logro" */
+  .aia-best-score-chip.tone-high {
+    background: rgba(22, 163, 74, 0.11);
+    border-color: rgba(22, 163, 74, 0.28);
+    color: #15803d;
+  }
+
+  .aia-best-score-chip.tone-mid {
+    background: rgba(var(--primary-rgb), 0.1);
+    border-color: rgba(var(--primary-rgb), 0.24);
+    color: var(--primary);
+  }
+
+  .aia-best-score-chip.tone-low,
+  .aia-best-score-chip.tone-empty {
+    background: rgba(217, 119, 6, 0.1);
+    border-color: rgba(217, 119, 6, 0.28);
+    color: #b45309;
+  }
+
+  body.dark-mode .aia-best-score-chip.tone-high {
+    background: rgba(34, 197, 94, 0.16);
+    border-color: rgba(74, 222, 128, 0.34);
+    color: #4ade80;
+  }
+
+  body.dark-mode .aia-best-score-chip.tone-mid {
+    background: rgba(96, 165, 250, 0.16);
+    border-color: rgba(96, 165, 250, 0.32);
+    color: #93c5fd;
+  }
+
+  body.dark-mode .aia-best-score-chip.tone-low,
+  body.dark-mode .aia-best-score-chip.tone-empty {
+    background: rgba(245, 158, 11, 0.16);
+    border-color: rgba(251, 191, 36, 0.34);
+    color: #fbbf24;
+  }
+
+  /* Anillo circular SVG sereno (reemplaza bloque sólido naranja) */
+  .aia-result-hero-calm .aia-result-hero-cta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    flex-shrink: 0;
+  }
+
+  .aia-result-ring-wrap {
+    position: relative;
+    width: 84px;
+    height: 84px;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .aia-result-ring-svg {
+    transform: rotate(-90deg);
+    display: block;
+  }
+
+  .aia-result-ring-track {
+    fill: none;
+    stroke: rgba(148, 163, 184, 0.22);
+    stroke-width: 7;
+  }
+
+  body.dark-mode .aia-result-ring-track {
+    stroke: rgba(255, 255, 255, 0.1);
+  }
+
+  .aia-result-ring-fill {
+    fill: none;
+    stroke: var(--primary);
+    stroke-width: 7;
+    stroke-linecap: round;
+  }
+
+  .aia-result-ring-wrap.tier-mastered .aia-result-ring-fill {
+    stroke: #16a34a;
+  }
+
+  .aia-result-ring-wrap.tier-good .aia-result-ring-fill {
+    stroke: var(--primary);
+  }
+
+  .aia-result-ring-wrap.tier-grow .aia-result-ring-fill {
+    stroke: #d97706;
+  }
+
+  body.dark-mode .aia-result-ring-wrap.tier-mastered .aia-result-ring-fill {
+    stroke: #4ade80;
+  }
+
+  body.dark-mode .aia-result-ring-wrap.tier-good .aia-result-ring-fill {
+    stroke: #60a5fa;
+  }
+
+  body.dark-mode .aia-result-ring-wrap.tier-grow .aia-result-ring-fill {
+    stroke: #fbbf24;
+  }
+
+  .aia-result-ring-center {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    line-height: 1.1;
+  }
+
+  .aia-result-ring-center strong {
+    font-size: 1.12rem;
+    font-weight: 800;
+    color: var(--text-main);
+  }
+
+  .aia-result-ring-center span {
+    font-size: 0.68rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    margin-top: 2px;
+  }
+
+  /* Barra de filtros interactivos */
+  .aia-review-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin: 12px 0 8px;
+  }
+
+  .aia-review-toolbar .aia-attempt-q-toggle {
+    height: 30px;
+    border-radius: 8px;
+    border: 1px solid var(--neu-border-edge, var(--border-color));
+    background: var(--bg-card);
+    color: var(--text-main);
+  }
+
+  .aia-review-filter-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .aia-review-filter-pill {
+    display: inline-flex;
+    align-items: center;
+    height: 30px;
+    padding: 0 11px;
+    border-radius: 8px;
+    border: 1px solid var(--neu-border-edge, var(--border-color));
+    background: var(--bg-card);
+    color: var(--text-muted);
+    font-size: 0.76rem;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    box-shadow: var(--neu-btn-surface);
+    transition:
+      transform 140ms cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 160ms ease,
+      border-color 160ms ease,
+      color 160ms ease,
+      box-shadow 160ms ease;
+  }
+
+  .aia-review-filter-pill:hover:not(:disabled) {
+    color: var(--text-main);
+    box-shadow: var(--neu-pill-active);
+  }
+
+  .aia-review-filter-pill:active:not(:disabled) {
+    transform: scale(0.97);
+    box-shadow: var(--neu-btn-pressed);
+  }
+
+  .aia-review-filter-pill:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    box-shadow: none;
+  }
+
+  .aia-review-filter-pill.active {
+    background: var(--primary);
+    border-color: rgba(30, 64, 175, 0.25);
+    color: #ffffff;
+    box-shadow: var(--neu-btn-primary);
+  }
+
+  .aia-review-filter-pill:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+
+  /* Tarjetas de revisión planas paso a paso (sin caja doble interior) */
+  .aia-questions-stack-calm {
+    gap: 8px;
+  }
+
+  .aia-question-card.aia-review-card-flat {
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .aia-review-card-trigger {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 14px;
+    border: none;
+    background: transparent;
+    color: var(--text-main);
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .aia-review-card-trigger:hover {
+    background: rgba(var(--primary-rgb), 0.04);
+  }
+
+  .aia-review-card-trigger:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: -2px;
+  }
+
+  .aia-review-card-preview {
+    flex: 1;
+    min-width: 0;
+    font-size: 0.81rem;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .aia-review-card-right {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .aia-review-flat-body {
+    padding: 10px 14px 13px;
+    border-top: 1px solid var(--border-subtle, var(--border-color));
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  body.dark-mode .aia-review-flat-body {
+    border-top-color: rgba(255, 255, 255, 0.08);
+  }
+
+  .aia-review-flat-body .aia-question-text {
+    margin: 0;
+  }
+
+  .aia-review-feedback-strip {
+    padding: 10px 12px;
+    border-radius: 9px;
+    border: none;
+    border-left: 2.5px solid var(--border-color);
+  }
+
+  .aia-review-feedback-strip.is-ok {
+    border-left-color: #16a34a;
+    background: rgba(22, 163, 74, 0.055);
+  }
+
+  .aia-review-feedback-strip.is-hint {
+    border-left-color: #d97706;
+    background: rgba(217, 119, 6, 0.055);
+  }
+
+  body.dark-mode .aia-review-feedback-strip.is-ok {
+    background: rgba(34, 197, 94, 0.08);
+  }
+
+  body.dark-mode .aia-review-feedback-strip.is-hint {
+    background: rgba(245, 158, 11, 0.08);
+  }
+
+  .aia-review-ok-text,
+  .aia-review-hint-line {
+    display: flex;
+    align-items: flex-start;
+    gap: 7px;
+    margin: 0;
+  }
+
+  .aia-review-ok-text .material-symbols-outlined {
+    color: #16a34a;
+    margin-top: 2px;
+  }
+
+  .aia-review-hint-line .material-symbols-outlined {
+    color: #d97706;
+    margin-top: 2px;
+  }
+
+  body.dark-mode .aia-review-ok-text .material-symbols-outlined {
+    color: #4ade80;
+  }
+
+  body.dark-mode .aia-review-hint-line .material-symbols-outlined {
+    color: #fbbf24;
+  }
+
+  .aia-link-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    border-color: var(--neu-border-edge, var(--border-color));
+    box-shadow: var(--neu-btn-surface);
+    transition:
+      transform 140ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 160ms ease,
+      border-color 160ms ease,
+      color 160ms ease;
+  }
+
+  .aia-link-pill:hover {
+    transform: translateY(-1px);
+    box-shadow: var(--neu-pill-active);
+  }
+
+  .aia-link-pill:active {
+    transform: scale(0.97);
+    box-shadow: var(--neu-btn-pressed);
+  }
+
+  .aia-link-pill:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+
+  @media (max-width: 640px) {
+    .aia-review-card-preview {
+      display: none;
+    }
+  }
 }

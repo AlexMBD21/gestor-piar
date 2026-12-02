@@ -1,6 +1,12 @@
 import { useState, useRef, useEffect } from 'react';
+import gsap from 'gsap';
 import { useAulaIa } from '../../context/AulaIaContext';
 import { speakTextSequence, stopSpeaking } from '../../lib/speechHelper';
+import { getScoreTone } from '../../lib/aulaProgress';
+import { prefersReducedMotion, runViewTransition } from '../../lib/motionCraft';
+
+const RING_RADIUS = 34;
+const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 
 function parseTargetSlideIndex(remediationRef, fallbackIdx, totalSlides) {
   const safeTotal = Math.max(1, totalSlides || 5);
@@ -29,6 +35,11 @@ export default function AdaptiveQuizMultiAttempt({
   const [selectedAnswers, setSelectedAnswers] = useState({});
   const [currentQIdx, setCurrentQIdx] = useState(0);
   const [isSpeakingQuestion, setIsSpeakingQuestion] = useState(false);
+  const [isSpeakingResult, setIsSpeakingResult] = useState(false);
+  const [reviewFilter, setReviewFilter] = useState('all'); // 'all' | 'reinforce' | 'correct'
+  const [expandAllReview, setExpandAllReview] = useState(false);
+  const [expandedReviewMap, setExpandedReviewMap] = useState({});
+  const [animatedPct, setAnimatedPct] = useState(0);
   const [lastSubmittedAttempt, setLastSubmittedAttempt] = useState(
     () => attempts[attempts.length - 1] || null
   );
@@ -38,6 +49,7 @@ export default function AdaptiveQuizMultiAttempt({
   const stopSpeech = () => {
     stopSpeaking();
     setIsSpeakingQuestion(false);
+    setIsSpeakingResult(false);
   };
 
   useEffect(() => {
@@ -45,6 +57,43 @@ export default function AdaptiveQuizMultiAttempt({
       stopSpeaking();
     };
   }, []);
+
+  const displayedAttempt = lastSubmittedAttempt || attempts[attempts.length - 1];
+  const isInReviewMode = !isTakingNewAttempt && !isMirrorPreview && Boolean(displayedAttempt);
+  const displayedPct = displayedAttempt?.percentage ?? 0;
+
+  // Abre por defecto solo la primera pregunta por reforzar (enfoque paso a paso DUA)
+  useEffect(() => {
+    if (!isInReviewMode || !displayedAttempt) return;
+    setReviewFilter('all');
+    setExpandAllReview(false);
+    const firstFailedIdx = questions.findIndex(
+      (q, idx) => displayedAttempt.answers?.[idx] !== q.correctIndex
+    );
+    setExpandedReviewMap(firstFailedIdx >= 0 ? { [firstFailedIdx]: true } : {});
+  }, [isInReviewMode, displayedAttempt?.attemptNumber, pkg?.id, questions.length]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Animación serena GSAP del porcentaje y trazo SVG sincronizados
+  useEffect(() => {
+    if (!isInReviewMode) return undefined;
+
+    if (prefersReducedMotion()) {
+      setAnimatedPct(displayedPct);
+      return undefined;
+    }
+
+    const proxy = { val: 0 };
+    const counterTween = gsap.to(proxy, {
+      val: displayedPct,
+      duration: 0.7,
+      ease: 'power3.out',
+      onUpdate: () => setAnimatedPct(Math.round(proxy.val))
+    });
+
+    return () => {
+      counterTween.kill();
+    };
+  }, [isInReviewMode, displayedPct, displayedAttempt?.attemptNumber]);
 
   if (questions.length === 0) return null;
 
@@ -112,8 +161,45 @@ export default function AdaptiveQuizMultiAttempt({
 
   const answeredCount = Object.keys(selectedAnswers).length;
   const allAnswered = answeredCount === questions.length;
-  const displayedAttempt = lastSubmittedAttempt || attempts[attempts.length - 1];
   const progressPct = Math.round((answeredCount / questions.length) * 100);
+  const bestScoreTone = getScoreTone(bestScorePct, { allowEmpty: attemptsUsed === 0 });
+
+  const handleToggleSpeakResult = () => {
+    if (!displayedAttempt) return;
+    if (isSpeakingResult) {
+      stopSpeech();
+      return;
+    }
+    const headline =
+      displayedAttempt.percentage === 100
+        ? '¡Dominio completo logrado!'
+        : displayedAttempt.percentage >= 60
+          ? '¡Muy buen avance! Estás cerca del cien por ciento.'
+          : 'Buen comienzo. Revisemos juntos qué fortalecer.';
+    const summary = `En tu intento número ${displayedAttempt.attemptNumber}, obtuviste ${displayedAttempt.percentage} por ciento, con ${displayedAttempt.score} de ${displayedAttempt.totalQuestions} aciertos.`;
+    const nextStep = hasMastered
+      ? 'Completaste todas las preguntas correctamente. Tu profesor ya puede ver tu logro.'
+      : canRetry
+        ? `Te ${remainingAttempts === 1 ? 'queda un intento' : `quedan ${remainingAttempts} intentos`} para mejorar tu nota. Revisa las pistas paso a paso antes de volver a intentarlo.`
+        : `Ya realizaste los ${maxAttempts} intentos disponibles. Tu profesor recibió tu avance completo.`;
+
+    speakTextSequence([headline, summary, nextStep], {
+      rate: 0.96,
+      onStart: () => setIsSpeakingResult(true),
+      onEnd: () => setIsSpeakingResult(false),
+      onError: () => setIsSpeakingResult(false)
+    });
+  };
+
+  const toggleReviewQuestion = (qIdx) => {
+    setExpandedReviewMap((prev) => ({
+      ...prev,
+      [qIdx]: !(expandAllReview ? prev[qIdx] !== false : Boolean(prev[qIdx]))
+    }));
+  };
+
+  const isReviewQuestionOpen = (qIdx) =>
+    expandAllReview ? expandedReviewMap[qIdx] !== false : Boolean(expandedReviewMap[qIdx]);
 
   return (
     <div className="aia-media-surface">
@@ -141,8 +227,8 @@ export default function AdaptiveQuizMultiAttempt({
               <span>Solo vista de recursos</span>
             </div>
           ) : (
-            <div className="aia-telemetry-chip">
-              <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>
+            <div className={`aia-telemetry-chip aia-best-score-chip tone-${bestScoreTone}`}>
+              <span className="material-symbols-outlined aia-icon-15" aria-hidden="true">
                 emoji_events
               </span>
               <span className="aia-tabular">Mejor logro: {bestScorePct}%</span>
@@ -296,184 +382,306 @@ export default function AdaptiveQuizMultiAttempt({
           </div>
         </form>
       ) : (
-        /* Modo 2: Revisión Formativa del Intento Seleccionado (sin duplicar botones ni barras) */
-        displayedAttempt && (
-          <div className="aia-attempt-review aia-stage-scroll-body">
-            <div
-              className={`aia-result-hero-card ${
-                displayedAttempt.percentage === 100
-                  ? 'tier-mastered'
-                  : displayedAttempt.percentage >= 60
-                    ? 'tier-good'
-                    : 'tier-grow'
-              }`}
-            >
-              <div className="aia-result-hero-main">
-                <div className="aia-result-score-box aia-tabular">
-                  <strong>{displayedAttempt.percentage}%</strong>
-                  <span>
-                    {displayedAttempt.score}/{displayedAttempt.totalQuestions} aciertos
-                  </span>
-                </div>
+        /* Modo 2: Revisión Formativa del Intento Seleccionado (Calma cognitiva DUA / Paso a paso) */
+        displayedAttempt && (() => {
+          const correctCount = displayedAttempt.score || 0;
+          const reinforceCount = Math.max(0, (displayedAttempt.totalQuestions || questions.length) - correctCount);
+          const resultTier =
+            displayedAttempt.percentage === 100
+              ? 'tier-mastered'
+              : displayedAttempt.percentage >= 60
+                ? 'tier-good'
+                : 'tier-grow';
 
-                <div className="aia-result-hero-copy">
-                  <div className="aia-result-hero-kicker aia-tabular">
-                    Intento #{displayedAttempt.attemptNumber} de {maxAttempts}
+          const visibleQuestionEntries = questions
+            .map((q, qIdx) => ({
+              q,
+              qIdx,
+              isCorrect: displayedAttempt.answers?.[qIdx] === q.correctIndex
+            }))
+            .filter(({ isCorrect }) => {
+              if (reviewFilter === 'reinforce') return !isCorrect;
+              if (reviewFilter === 'correct') return isCorrect;
+              return true;
+            });
+
+          return (
+            <div className="aia-attempt-review aia-stage-scroll-body">
+              <div className={`aia-result-hero-card aia-result-hero-calm ${resultTier}`}>
+                <div className="aia-result-hero-main">
+                  {/* Anillo SVG sereno animado (reemplaza la caja naranja sólida) */}
+                  <div
+                    className={`aia-result-ring-wrap ${resultTier}`}
+                    aria-label={`Calificación: ${displayedAttempt.percentage}% (${correctCount} de ${displayedAttempt.totalQuestions} aciertos)`}
+                  >
+                    <svg className="aia-result-ring-svg" viewBox="0 0 84 84" width="84" height="84" aria-hidden="true">
+                      <circle className="aia-result-ring-track" cx="42" cy="42" r={RING_RADIUS} />
+                      <circle
+                        className="aia-result-ring-fill"
+                        cx="42"
+                        cy="42"
+                        r={RING_RADIUS}
+                        strokeDasharray={RING_CIRCUMFERENCE}
+                        strokeDashoffset={RING_CIRCUMFERENCE * (1 - animatedPct / 100)}
+                      />
+                    </svg>
+                    <div className="aia-result-ring-center aia-tabular">
+                      <strong>{animatedPct}%</strong>
+                      <span>
+                        {correctCount}/{displayedAttempt.totalQuestions}
+                      </span>
+                    </div>
                   </div>
-                  <h4>
-                    {displayedAttempt.percentage === 100
-                      ? '¡Dominio completo logrado!'
-                      : displayedAttempt.percentage >= 60
-                        ? '¡Muy buen avance! Estás cerca del 100%'
-                        : 'Buen comienzo · Revisemos juntos qué fortalecer'}
-                  </h4>
-                  <p>
-                    {hasMastered
-                      ? 'Completaste todas las preguntas correctamente. Tu profesor ya puede ver tu logro.'
-                      : canRetry
-                        ? `Te ${remainingAttempts === 1 ? 'queda 1 intento' : `quedan ${remainingAttempts} intentos`} para mejorar tu nota. Usa las pistas de abajo antes de volver a intentarlo.`
-                        : `Ya realizaste los ${maxAttempts} intentos disponibles. Tu profesor recibió tu avance completo.`}
-                  </p>
 
-                  <div className="aia-result-stat-chips aia-tabular">
-                    <span className="ok">
-                      ✓ {displayedAttempt.score} acertadas
-                    </span>
-                    <span className="warn">
-                      ⚠ {displayedAttempt.totalQuestions - displayedAttempt.score} por reforzar
-                    </span>
+                  <div className="aia-result-hero-copy">
+                    <div className="aia-result-hero-kicker aia-tabular">
+                      Intento #{displayedAttempt.attemptNumber} de {maxAttempts}
+                    </div>
+                    <h4>
+                      {displayedAttempt.percentage === 100
+                        ? '¡Dominio completo logrado!'
+                        : displayedAttempt.percentage >= 60
+                          ? '¡Muy buen avance! Estás cerca del 100%'
+                          : 'Buen comienzo · Revisemos juntos qué fortalecer'}
+                    </h4>
+                    <p>
+                      {hasMastered
+                        ? 'Completaste todas las preguntas correctamente. Tu profesor ya puede ver tu logro.'
+                        : canRetry
+                          ? `Te ${remainingAttempts === 1 ? 'queda 1 intento' : `quedan ${remainingAttempts} intentos`} para mejorar tu nota. Revisa las pistas paso a paso antes de volver a intentarlo.`
+                          : `Ya realizaste los ${maxAttempts} intentos disponibles. Tu profesor recibió tu avance completo.`}
+                    </p>
                   </div>
-                </div>
 
-                {canRetry && (
                   <div className="aia-result-hero-cta">
                     <button
                       type="button"
-                      className="aia-btn-primary"
-                      onClick={handleStartNewAttempt}
+                      className={`aia-tts-btn ${isSpeakingResult ? 'speaking' : ''}`}
+                      onClick={handleToggleSpeakResult}
+                      title={
+                        isSpeakingResult
+                          ? 'Detener lectura del resultado'
+                          : 'Escuchar tu calificación y consejos en voz alta'
+                      }
                     >
-                      <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
-                        replay
+                      <span className="material-symbols-outlined aia-icon-16" aria-hidden="true">
+                        {isSpeakingResult ? 'stop_circle' : 'volume_up'}
                       </span>
-                      <span>
-                        Intentar de nuevo ({attemptsUsed + 1}/{maxAttempts})
-                      </span>
+                      <span>{isSpeakingResult ? 'Detener voz' : 'Escuchar'}</span>
                     </button>
+
+                    {canRetry && (
+                      <button
+                        type="button"
+                        className="aia-btn-primary"
+                        onClick={handleStartNewAttempt}
+                      >
+                        <span className="material-symbols-outlined aia-icon-18" aria-hidden="true">
+                          replay
+                        </span>
+                        <span>
+                          Intentar de nuevo ({attemptsUsed + 1}/{maxAttempts})
+                        </span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Selector de intentos solo si hay 2 o más intentos para comparar evolución */}
+                {attempts.length > 1 && (
+                  <div className="aia-result-history-row">
+                    <span className="aia-attempts-strip-label">Comparar intentos:</span>
+                    <div className="aia-attempts-pills">
+                      {attempts.map((att, idx) => {
+                        const prevPct = idx > 0 ? attempts[idx - 1].percentage : null;
+                        const improved = prevPct !== null && att.percentage > prevPct;
+                        return (
+                          <button
+                            key={att.attemptNumber}
+                            type="button"
+                            onClick={() => {
+                              stopSpeech();
+                              runViewTransition(() => setLastSubmittedAttempt(att));
+                            }}
+                            className={`aia-attempt-pill aia-tabular ${
+                              displayedAttempt?.attemptNumber === att.attemptNumber ? 'active' : ''
+                            }`}
+                          >
+                            <span>Intento {att.attemptNumber}:</span>
+                            <strong>{att.percentage}%</strong>
+                            {improved && (
+                              <span className="aia-improvement-tag">
+                                +{att.percentage - prevPct}% ↑
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
                 )}
               </div>
 
-              {/* Selector de intentos solo si hay 2 o más intentos para comparar evolución */}
-              {attempts.length > 1 && (
-                <div className="aia-result-history-row">
-                  <span className="aia-attempts-strip-label">Comparar intentos:</span>
-                  <div className="aia-attempts-pills">
-                    {attempts.map((att, idx) => {
-                      const prevPct = idx > 0 ? attempts[idx - 1].percentage : null;
-                      const improved = prevPct !== null && att.percentage > prevPct;
-                      return (
-                        <button
-                          key={att.attemptNumber}
-                          type="button"
-                          onClick={() => setLastSubmittedAttempt(att)}
-                          className={`aia-attempt-pill aia-tabular ${
-                            displayedAttempt?.attemptNumber === att.attemptNumber ? 'active' : ''
-                          }`}
-                        >
-                          <span>Intento {att.attemptNumber}:</span>
-                          <strong>{att.percentage}%</strong>
-                          {improved && (
-                            <span className="aia-improvement-tag">
-                              +{att.percentage - prevPct}% ↑
-                            </span>
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
+              {/* Barra interactiva de filtros + Expandir / Compactar */}
+              <div className="aia-review-toolbar">
+                <div className="aia-review-filter-group" role="group" aria-label="Filtrar preguntas del intento">
+                  {[
+                    { id: 'all', label: `Todas (${questions.length})`, tone: 'neutral' },
+                    { id: 'reinforce', label: `Por reforzar (${reinforceCount})`, tone: 'warn', disabled: reinforceCount === 0 },
+                    { id: 'correct', label: `Acertadas (${correctCount})`, tone: 'ok', disabled: correctCount === 0 }
+                  ].map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      disabled={f.disabled}
+                      aria-pressed={reviewFilter === f.id}
+                      onClick={() => runViewTransition(() => setReviewFilter(f.id))}
+                      className={`aia-review-filter-pill tone-${f.tone} aia-tabular ${
+                        reviewFilter === f.id ? 'active' : ''
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
                 </div>
-              )}
-            </div>
 
-            {/* Desglose pregunta por pregunta con pistas de andamiaje */}
-            <div className="aia-questions-stack">
-              {questions.map((q, qIdx) => {
-                const studentChoice = displayedAttempt.answers?.[qIdx];
-                const isCorrect = studentChoice === q.correctIndex;
-                return (
-                  <div
-                    key={q.id || qIdx}
-                    className={`aia-question-card ${isCorrect ? 'review-correct' : 'review-failed'}`}
+                {visibleQuestionEntries.length > 1 && (
+                  <button
+                    type="button"
+                    className="aia-attempt-q-toggle"
+                    onClick={() => {
+                      setExpandAllReview((v) => !v);
+                      setExpandedReviewMap({});
+                    }}
+                    aria-expanded={expandAllReview}
                   >
-                    <div className="aia-question-card-top">
-                      <div className="aia-question-meta">
-                        <span className="aia-question-num aia-tabular">P{qIdx + 1}</span>
-                        <span className="aia-question-skill">{q.skillTag}</span>
-                      </div>
-                      <span className={`aia-review-status ${isCorrect ? 'ok' : 'fail'}`}>
-                        {isCorrect ? '✓ Acertada' : '✗ Para reforzar'}
-                      </span>
-                    </div>
+                    <span className="material-symbols-outlined aia-icon-15" aria-hidden="true">
+                      {expandAllReview ? 'unfold_less' : 'unfold_more'}
+                    </span>
+                    <span>{expandAllReview ? 'Compactar' : 'Expandir'}</span>
+                  </button>
+                )}
+              </div>
 
-                    <p className="aia-question-text">{q.question}</p>
+              {/* Desglose guiado paso a paso (1ª por reforzar abierta, resto en 1 línea limpia) */}
+              <div className="aia-questions-stack aia-questions-stack-calm">
+                {visibleQuestionEntries.map(({ q, qIdx, isCorrect }) => {
+                  const isOpen = isReviewQuestionOpen(qIdx);
+                  const targetSlideIdx = parseTargetSlideIndex(
+                    q.remediationRef,
+                    qIdx,
+                    pkg?.slides?.length || 5
+                  );
 
-                    <div className="aia-review-feedback-box">
-                      {isCorrect ? (
-                        <p className="aia-review-ok-text">
-                          <strong>¡Excelente!</strong> {q.explanation}
-                        </p>
-                      ) : (
-                        <div className="aia-review-hint-content">
-                          <p>
-                            <strong>💡 Pista para tu siguiente intento:</strong> {q.hint}
-                          </p>
-                          <div className="aia-remediation-row">
-                            <span>Recurso recomendado: {q.remediationRef}</span>
-                            {onNavigateToMedia && (
-                              <div className="aia-remediation-btns">
-                                {(() => {
-                                  const targetSlideIdx = parseTargetSlideIndex(
-                                    q.remediationRef,
-                                    qIdx,
-                                    pkg?.slides?.length || 5
-                                  );
-                                  return (
-                                    <button
-                                      type="button"
-                                      className="aia-link-pill"
-                                      onClick={() =>
-                                        onNavigateToMedia('slides', {
-                                          slideIndex: targetSlideIdx,
-                                          skillTag: q.skillTag,
-                                          hint: q.hint,
-                                          question: q.question,
-                                          remediationRef: q.remediationRef
-                                        })
-                                      }
-                                    >
-                                      📊 Repasar Lámina {targetSlideIdx + 1}
-                                    </button>
-                                  );
-                                })()}
-                                <button
-                                  type="button"
-                                  className="aia-link-pill"
-                                  onClick={() => onNavigateToMedia('video')}
-                                >
-                                  🎬 Ver Video YouTube
-                                </button>
-                              </div>
-                            )}
+                  return (
+                    <div
+                      key={q.id || qIdx}
+                      className={`aia-question-card aia-review-card-flat ${
+                        isCorrect ? 'review-correct' : 'review-failed'
+                      } ${isOpen ? 'is-open' : 'is-collapsed'}`}
+                    >
+                      <button
+                        type="button"
+                        className="aia-review-card-trigger"
+                        onClick={() => toggleReviewQuestion(qIdx)}
+                        aria-expanded={isOpen}
+                      >
+                        <div className="aia-question-meta">
+                          <span className="aia-question-num aia-tabular">P{qIdx + 1}</span>
+                          <span className="aia-question-skill">{q.skillTag}</span>
+                        </div>
+                        {!isOpen && (
+                          <span className="aia-review-card-preview">{q.question}</span>
+                        )}
+                        <div className="aia-review-card-right">
+                          <span className={`aia-review-status ${isCorrect ? 'ok' : 'fail'}`}>
+                            {isCorrect ? '✓ Acertada' : 'Para reforzar'}
+                          </span>
+                          <span
+                            className={`material-symbols-outlined aia-chevron-rotatable ${isOpen ? 'is-open' : ''}`}
+                            aria-hidden="true"
+                          >
+                            expand_more
+                          </span>
+                        </div>
+                      </button>
+
+                      <div
+                        className={`aia-collapse-shell ${isOpen ? 'is-open' : 'is-collapsed'}`}
+                        aria-hidden={!isOpen}
+                      >
+                        <div className="aia-collapse-inner">
+                          <div className="aia-review-flat-body">
+                            <p className="aia-question-text">{q.question}</p>
+
+                            <div className={`aia-review-feedback-strip ${isCorrect ? 'is-ok' : 'is-hint'}`}>
+                              {isCorrect ? (
+                                <p className="aia-review-ok-text">
+                                  <span className="material-symbols-outlined aia-icon-16" aria-hidden="true">
+                                    verified
+                                  </span>
+                                  <span>
+                                    <strong>¡Excelente!</strong> {q.explanation}
+                                  </span>
+                                </p>
+                              ) : (
+                                <div className="aia-review-hint-content">
+                                  <p className="aia-review-hint-line">
+                                    <span className="material-symbols-outlined aia-icon-16" aria-hidden="true">
+                                      lightbulb
+                                    </span>
+                                    <span>
+                                      <strong>Pista para tu siguiente intento:</strong> {q.hint}
+                                    </span>
+                                  </p>
+                                  <div className="aia-remediation-row">
+                                    <span>Recurso recomendado: {q.remediationRef}</span>
+                                    {onNavigateToMedia && (
+                                      <div className="aia-remediation-btns">
+                                        <button
+                                          type="button"
+                                          className="aia-link-pill"
+                                          onClick={() =>
+                                            onNavigateToMedia('slides', {
+                                              slideIndex: targetSlideIdx,
+                                              skillTag: q.skillTag,
+                                              hint: q.hint,
+                                              question: q.question,
+                                              remediationRef: q.remediationRef
+                                            })
+                                          }
+                                        >
+                                          <span className="material-symbols-outlined aia-icon-15" aria-hidden="true">
+                                            slideshow
+                                          </span>
+                                          <span>Repasar Lámina {targetSlideIdx + 1}</span>
+                                        </button>
+                                        <button
+                                          type="button"
+                                          className="aia-link-pill"
+                                          onClick={() => onNavigateToMedia('video')}
+                                        >
+                                          <span className="material-symbols-outlined aia-icon-15" aria-hidden="true">
+                                            smart_display
+                                          </span>
+                                          <span>Ver Video</span>
+                                        </button>
+                                      </div>
+                                    )}
+                                  </div>
+                                </div>
+                              )}
+                            </div>
                           </div>
                         </div>
-                      )}
+                      </div>
                     </div>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
             </div>
-          </div>
-        )
+          );
+        })()
       )}
     </div>
   );

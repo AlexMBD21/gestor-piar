@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { GAME_TYPES } from '../../lib/aulaGames';
 import { getScoreTone, computePackageMetrics } from '../../lib/aulaProgress';
 import { useAulaIa } from '../../context/AulaIaContext';
-import { animateStaggerIn } from '../../lib/motionCraft';
+import { animateStaggerIn, runViewTransition } from '../../lib/motionCraft';
 import ConfirmModal from './ConfirmModal';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -45,6 +45,7 @@ export default function TeacherTelemetryAnalytics({ pkg, activity, studentPiar }
   const latestAttemptNumber = attempts[attempts.length - 1]?.attemptNumber || 1;
   const [selectedAttemptNum, setSelectedAttemptNum] = useState(latestAttemptNumber);
   const [showAllQuestions, setShowAllQuestions] = useState(false);
+  const [expandedQuestions, setExpandedQuestions] = useState({});
   const [confirmReset, setConfirmReset] = useState(false);
   const [isResetting, setIsResetting] = useState(false);
   const [nowMs] = useState(() => Date.now());
@@ -54,7 +55,25 @@ export default function TeacherTelemetryAnalytics({ pkg, activity, studentPiar }
   useEffect(() => {
     setSelectedAttemptNum(latestAttemptNumber);
     setShowAllQuestions(false);
+    setExpandedQuestions({});
   }, [pkg?.id, latestAttemptNumber]);
+
+  const handleSelectAttempt = (attemptNum) => {
+    runViewTransition(() => {
+      setSelectedAttemptNum(attemptNum);
+      setExpandedQuestions({});
+    });
+  };
+
+  const toggleQuestionExpanded = (qIdx) => {
+    setExpandedQuestions((prev) => ({
+      ...prev,
+      [qIdx]: !(showAllQuestions ? prev[qIdx] !== false : Boolean(prev[qIdx]))
+    }));
+  };
+
+  const isQuestionExpanded = (qIdx) =>
+    showAllQuestions ? expandedQuestions[qIdx] !== false : Boolean(expandedQuestions[qIdx]);
 
   useEffect(() => {
     if (!pkg?.id || !kpiGridRef.current) return undefined;
@@ -175,7 +194,7 @@ export default function TeacherTelemetryAnalytics({ pkg, activity, studentPiar }
     setConfirmReset(false);
   };
 
-  const renderQuestionFull = (q, qIdx) => {
+  const renderQuestionRow = (q, qIdx) => {
     const chosenIdx = activeAttempt.answers?.[qIdx];
     const hasChosen = typeof chosenIdx === 'number' && chosenIdx >= 0;
     const isCorrect = hasChosen && chosenIdx === q.correctIndex;
@@ -188,93 +207,92 @@ export default function TeacherTelemetryAnalytics({ pkg, activity, studentPiar }
     const correctLetter = String.fromCharCode(65 + (q.correctIndex ?? 0));
     const correctText = q.options?.[q.correctIndex] || `Opción ${correctLetter}`;
     const refText = q.remediationRef || q.remediationResource || '';
+    const isOpen = isQuestionExpanded(qIdx);
 
     return (
       <div
         key={q.id || qIdx}
-        className={`aia-attempt-q-card ${isCorrect ? 'is-pass' : 'is-fail'}`}
+        className={`aia-attempt-q-card aia-attempt-q-expandable ${isCorrect ? 'is-pass' : 'is-fail'} ${
+          isOpen ? 'is-open' : 'is-slim'
+        }`}
       >
-        <div className="aia-attempt-q-top">
-          <div className="aia-attempt-q-id">
-            <span className="aia-attempt-q-num aia-tabular">P{qIdx + 1}</span>
-            <span className="aia-attempt-q-skill">{q.skillTag}</span>
-          </div>
-
+        <button
+          type="button"
+          className="aia-attempt-q-slim-trigger"
+          onClick={() => toggleQuestionExpanded(qIdx)}
+          aria-expanded={isOpen}
+          title={isOpen ? `Contraer pregunta ${qIdx + 1}` : `Ver detalle de pregunta ${qIdx + 1}`}
+        >
+          <span className="aia-attempt-q-num aia-tabular">P{qIdx + 1}</span>
+          <span className="aia-attempt-q-skill">{q.skillTag}</span>
+          {!isOpen && (
+            <span className="aia-attempt-q-slim-answer">
+              {hasChosen ? `${chosenLetter}. ${chosenText}` : chosenText}
+            </span>
+          )}
           <div className="aia-attempt-q-badges">
             {recoveredNow && (
               <span className="aia-attempt-recovered-pill">
-                ↑ Superada vs Intento #{previousAttempt.attemptNumber}
+                {isOpen
+                  ? `↑ Superada vs Intento #${previousAttempt.attemptNumber}`
+                  : '↑ Superada'}
               </span>
             )}
             <span className={`aia-matrix-cell-badge ${isCorrect ? 'pass' : 'fail'}`}>
               {isCorrect ? '✓ Acertó' : '✕ Falló'}
             </span>
+            <span
+              className={`material-symbols-outlined aia-chevron-rotatable ${isOpen ? 'is-open' : ''}`}
+              aria-hidden="true"
+            >
+              expand_more
+            </span>
           </div>
-        </div>
+        </button>
 
-        <p className="aia-attempt-q-prompt">{q.question}</p>
+        <div
+          className={`aia-collapse-shell ${isOpen ? 'is-open' : 'is-collapsed'}`}
+          aria-hidden={!isOpen}
+        >
+          <div className="aia-collapse-inner">
+            <div className="aia-attempt-q-detail-body">
+              <p className="aia-attempt-q-prompt">{q.question}</p>
 
-        <div className="aia-attempt-answer-grid">
-          <div
-            className={`aia-attempt-answer-box ${isCorrect ? 'chosen-pass' : 'chosen-fail'}`}
-          >
-            <span className="aia-attempt-answer-label">Respondió el estudiante</span>
-            <div className="aia-attempt-answer-value">
-              <span className="aia-attempt-opt-letter">{chosenLetter}</span>
-              <span>{chosenText}</span>
-            </div>
-          </div>
+              <div className="aia-attempt-answer-grid">
+                <div
+                  className={`aia-attempt-answer-box ${isCorrect ? 'chosen-pass' : 'chosen-fail'}`}
+                >
+                  <span className="aia-attempt-answer-label">Respondió el estudiante</span>
+                  <div className="aia-attempt-answer-value">
+                    <span className="aia-attempt-opt-letter">{chosenLetter}</span>
+                    <span>{chosenText}</span>
+                  </div>
+                </div>
 
-          {!isCorrect && (
-            <div className="aia-attempt-answer-box expected-pass">
-              <span className="aia-attempt-answer-label">Respuesta correcta</span>
-              <div className="aia-attempt-answer-value">
-                <span className="aia-attempt-opt-letter">{correctLetter}</span>
-                <span>{correctText}</span>
+                {!isCorrect && (
+                  <div className="aia-attempt-answer-box expected-pass">
+                    <span className="aia-attempt-answer-label">Respuesta correcta</span>
+                    <div className="aia-attempt-answer-value">
+                      <span className="aia-attempt-opt-letter">{correctLetter}</span>
+                      <span>{correctText}</span>
+                    </div>
+                  </div>
+                )}
               </div>
+
+              {!isCorrect && refText && (
+                <div className="aia-attempt-q-remediation">
+                  <span className="material-symbols-outlined aia-icon-15" aria-hidden="true">
+                    menu_book
+                  </span>
+                  <span>
+                    Refuerzo sugerido: <strong>{refText}</strong>
+                  </span>
+                </div>
+              )}
             </div>
-          )}
-        </div>
-
-        {!isCorrect && refText && (
-          <div className="aia-attempt-q-remediation">
-            <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>
-              menu_book
-            </span>
-            <span>
-              Refuerzo sugerido: <strong>{refText}</strong>
-            </span>
           </div>
-        )}
-      </div>
-    );
-  };
-
-  const renderQuestionSlim = (q, qIdx) => {
-    const chosenIdx = activeAttempt.answers?.[qIdx];
-    const hasChosen = typeof chosenIdx === 'number' && chosenIdx >= 0;
-    const isCorrect = hasChosen && chosenIdx === q.correctIndex;
-    const chosenLetter = hasChosen ? String.fromCharCode(65 + chosenIdx) : '—';
-    const chosenText = hasChosen
-      ? q.options?.[chosenIdx] || `Opción ${chosenLetter}`
-      : 'Sin respuesta registrada';
-    const prevFailed = previousAttempt && previousAttempt.answers?.[qIdx] !== q.correctIndex;
-    const recoveredNow = isCorrect && prevFailed;
-
-    return (
-      <div
-        key={q.id || qIdx}
-        className={`aia-attempt-q-slim ${isCorrect ? 'is-pass' : 'is-fail'}`}
-      >
-        <span className="aia-attempt-q-num aia-tabular">P{qIdx + 1}</span>
-        <span className="aia-attempt-q-skill">{q.skillTag}</span>
-        <span className="aia-attempt-q-slim-answer">
-          {hasChosen ? `${chosenLetter}. ${chosenText}` : chosenText}
-        </span>
-        {recoveredNow && <span className="aia-attempt-recovered-pill">↑ Superada</span>}
-        <span className={`aia-matrix-cell-badge ${isCorrect ? 'pass' : 'fail'}`}>
-          {isCorrect ? '✓ Acertó' : '✕ Falló'}
-        </span>
+        </div>
       </div>
     );
   };
@@ -451,10 +469,10 @@ export default function TeacherTelemetryAnalytics({ pkg, activity, studentPiar }
                 onClick={() => setConfirmReset(true)}
                 title="Archivar los intentos actuales y devolver todos los intentos al estudiante"
               >
-                <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>
+                <span className="material-symbols-outlined aia-icon-15" aria-hidden="true">
                   restart_alt
                 </span>
-                <span>Reiniciar Intentos</span>
+                <span>Reiniciar</span>
               </button>
             )}
           </div>
@@ -524,7 +542,7 @@ export default function TeacherTelemetryAnalytics({ pkg, activity, studentPiar }
                         type="button"
                         role="tab"
                         aria-selected={isActive}
-                        onClick={() => setSelectedAttemptNum(att.attemptNumber)}
+                        onClick={() => handleSelectAttempt(att.attemptNumber)}
                         className={`aia-attempt-segment aia-tabular ${isActive ? 'is-active' : ''}`}
                       >
                         <span className={`aia-attempt-dot ${tone}`} aria-hidden="true" />
@@ -625,7 +643,7 @@ export default function TeacherTelemetryAnalytics({ pkg, activity, studentPiar }
                               key={num}
                               type="button"
                               disabled={!att}
-                              onClick={() => att && setSelectedAttemptNum(num)}
+                              onClick={() => att && handleSelectAttempt(num)}
                               className={`aia-chart-col ${isCurrent ? 'is-active' : ''} ${
                                 !att ? 'is-empty' : ''
                               }`}
@@ -667,26 +685,28 @@ export default function TeacherTelemetryAnalytics({ pkg, activity, studentPiar }
                         <button
                           type="button"
                           className="aia-attempt-q-toggle"
-                          onClick={() => setShowAllQuestions((v) => !v)}
+                          onClick={() => {
+                            setShowAllQuestions((v) => !v);
+                            setExpandedQuestions({});
+                          }}
                           aria-expanded={showAllQuestions}
+                          title={
+                            showAllQuestions
+                              ? 'Compactar todas las respuestas'
+                              : 'Ver detalle completo de todas las respuestas'
+                          }
                         >
-                          <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>
+                          <span className="material-symbols-outlined aia-icon-15" aria-hidden="true">
                             {showAllQuestions ? 'unfold_less' : 'unfold_more'}
                           </span>
-                          <span>
-                            {showAllQuestions ? 'Compactar respuestas' : 'Ver detalle completo'}
-                          </span>
+                          <span>{showAllQuestions ? 'Compactar' : 'Expandir'}</span>
                         </button>
                       )}
                     </div>
                   </div>
 
                   <div className="aia-attempt-q-list">
-                    {questions.map((q, qIdx) =>
-                      showAllQuestions
-                        ? renderQuestionFull(q, qIdx)
-                        : renderQuestionSlim(q, qIdx)
-                    )}
+                    {questions.map((q, qIdx) => renderQuestionRow(q, qIdx))}
                   </div>
                 </div>
               </div>

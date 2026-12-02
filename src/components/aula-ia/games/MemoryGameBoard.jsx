@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { shuffleArray } from '../../../lib/aulaGames';
 import { loadGameState, saveGameState } from './gameStorage';
 

@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useLayoutEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
+import { runViewTransition } from '../../lib/motionCraft';
 
 /**
  * Barra superior reutilizable con selector desplegable compacto de asignaturas
@@ -117,7 +118,7 @@ export default function SubjectDock({
   const isPublished = currentPkg.status === 'published';
 
   const handleSelect = (pkgId) => {
-    onSelectPackage(pkgId);
+    runViewTransition(() => onSelectPackage(pkgId));
     setIsOpen(false);
     setSearchTerm('');
     triggerRef.current?.focus();
@@ -220,7 +221,9 @@ export default function SubjectDock({
             onKeyDown={handleListKeyDown}
           >
             <div className="aia-subject-switcher-header">
-              <span>Asignaturas ({packages.length})</span>
+              <span>
+                Asignaturas <span className="aia-tabular">({packages.length})</span>
+              </span>
               <span className="aia-subject-switcher-legend">
                 <span className="aia-mirror-tab-dot pub" /> Publicada
                 <span className="aia-mirror-tab-dot draft" style={{ marginLeft: '8px' }} /> En

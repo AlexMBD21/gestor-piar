@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { loadGameState, saveGameState } from './gameStorage';
 
 export default function FillSentenceBoard({ storageKey, game, isRecorded, onWin }) {
