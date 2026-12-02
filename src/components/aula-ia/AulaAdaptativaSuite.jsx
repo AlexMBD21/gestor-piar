@@ -143,16 +143,18 @@ export default function AulaAdaptativaSuite({
   }, [originFilter, universityStudents, piarStudents, activeStudent]);
 
   const handleChangeOriginFilter = (nextFilter) => {
-    setOriginFilter(nextFilter);
-    if (nextFilter === 'university' && universityStudents.length > 0) {
-      if (!activeStudent || !isUniversityStudent(activeStudent)) {
-        setAulaStudentId(universityStudents[0].id);
+    runViewTransition(() => {
+      setOriginFilter(nextFilter);
+      if (nextFilter === 'university' && universityStudents.length > 0) {
+        if (!activeStudent || !isUniversityStudent(activeStudent)) {
+          setAulaStudentId(universityStudents[0].id);
+        }
+      } else if (nextFilter === 'piar' && piarStudents.length > 0) {
+        if (!activeStudent || isUniversityStudent(activeStudent)) {
+          setAulaStudentId(piarStudents[0].id);
+        }
       }
-    } else if (nextFilter === 'piar' && piarStudents.length > 0) {
-      if (!activeStudent || isUniversityStudent(activeStudent)) {
-        setAulaStudentId(piarStudents[0].id);
-      }
-    }
+    });
   };
 
   const openCreateUniversityModal = () => {
@@ -262,6 +264,7 @@ export default function AulaAdaptativaSuite({
   const [generationStep, setGenerationStep] = useState('');
   const [isAnalyzingPiar, setIsAnalyzingPiar] = useState(false);
   const [isAnalyzingCourseDoc, setIsAnalyzingCourseDoc] = useState(false);
+  const studioFlowRef = useRef(null);
   const resultsSectionRef = useRef(null);
 
   const currentPiarFingerprint = useMemo(
@@ -301,12 +304,16 @@ export default function AulaAdaptativaSuite({
   }, [activeStudent, hydrateFromPiarRecord]);
 
   useEffect(() => {
-    if (activeSubTab !== 'ia-studio' || !resultsSectionRef.current) return undefined;
-    return animateStaggerIn(resultsSectionRef.current, '.aia-collapsible-pkg-card', {
-      y: 8,
-      duration: 0.3,
-      stagger: 0.04
-    });
+    if (activeSubTab !== 'ia-studio' || !studioFlowRef.current) return undefined;
+    return animateStaggerIn(
+      studioFlowRef.current,
+      '.aia-studio-main-card, .aia-collapsible-pkg-card',
+      {
+        y: 8,
+        duration: 0.32,
+        stagger: 0.045
+      }
+    );
   }, [activeSubTab, activeStudent?.id]);
 
   // Sincronización automática de Telemetría e Intentos cuando el docente observa "Intentos y Telemetría"
@@ -608,15 +615,21 @@ export default function AulaAdaptativaSuite({
 
     return (
       <div className="aia-suite-container aia-skel-suite" role="status" aria-live="polite" aria-label="Cargando Aula Adaptativa IA">
-        {/* Contenedor 1: Barra superior de selector de estudiante y acceso */}
+        {/* Contenedor 1: Barra superior de selector de estudiante, acceso y filtro de origen */}
         <div className="aia-top-control-bar aia-skel-topbar">
-          <span className="aia-skel aia-skel-avatar" />
-          <div className="aia-skel-topbar-fields">
-            <span className="aia-skel" style={{ width: '175px', height: '10px' }} />
-            <div className="aia-skel-topbar-row">
-              <span className="aia-skel" style={{ width: '280px', maxWidth: '100%', height: '38px', borderRadius: '10px' }} />
-              <span className="aia-skel aia-skel-access-pill" />
+          <div className="aia-skel-topbar-left">
+            <span className="aia-skel aia-skel-avatar" />
+            <div className="aia-skel-topbar-fields">
+              <span className="aia-skel" style={{ width: '175px', height: '10px' }} />
+              <div className="aia-skel-topbar-row">
+                <span className="aia-skel" style={{ width: '280px', maxWidth: '100%', height: '38px', borderRadius: '10px' }} />
+                <span className="aia-skel aia-skel-access-pill" />
+              </div>
             </div>
+          </div>
+          <div className="aia-skel-topbar-right">
+            <span className="aia-skel" style={{ width: '92px', height: '10px' }} />
+            <span className="aia-skel aia-skel-pill" style={{ width: '154px', height: '34px' }} />
           </div>
         </div>
 
@@ -1000,6 +1013,11 @@ export default function AulaAdaptativaSuite({
   const hasPackageForArea = (areaLabel) =>
     studentPackages.some((p) => p.subject === areaLabel);
 
+  const activeAreaLabel = activeArea?.displayArea || activeArea?.area || '';
+  const activeAreaPackage = activeAreaLabel
+    ? studentPackages.find((p) => p.subject === activeAreaLabel) || null
+    : null;
+
   const visiblePackages = studentPackages;
 
   return (
@@ -1024,7 +1042,7 @@ export default function AulaAdaptativaSuite({
                 id="aia-student-select"
                 className="aia-student-custom-select"
                 value={activeStudent.id}
-                onChange={(val) => setAulaStudentId(val || null)}
+                onChange={(val) => runViewTransition(() => setAulaStudentId(val || null))}
                 options={studentSelectOptions}
                 placeholder="Seleccionar estudiante..."
               />
@@ -1091,7 +1109,7 @@ export default function AulaAdaptativaSuite({
 
       {/* SUB-VISTA 1: ESTUDIO DOCENTE — 100% AUTOMATIZADO Y CONTRAÍBLE POR ÁREA */}
       {activeSubTab === 'ia-studio' && (
-        <div className="aia-studio-vertical-flow">
+        <div ref={studioFlowRef} className="aia-studio-vertical-flow">
           {/* BLOQUE 1 (ARRIBA): Resumen Controlado del PIAR (Agente IA) y Selector de Área */}
           <StudioPiarCard
             profile={profile}
@@ -1100,6 +1118,7 @@ export default function AulaAdaptativaSuite({
             onSelectAreaIndex={setSelectedAreaIndex}
             hasPackageForArea={hasPackageForArea}
             activeArea={activeArea}
+            activeAreaPackage={activeAreaPackage}
             isGenerating={isGenerating}
             shortGenerationLabel={shortGenerationLabel}
             onGenerate={handleAutoGenerateFromPiar}

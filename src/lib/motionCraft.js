@@ -64,7 +64,7 @@ export function animateStaggerIn(containerEl, selector, options = {}) {
 /**
  * Encuentra el contenedor scrolleable más cercano a un elemento (o el documento).
  */
-function findScrollContainer(el) {
+export function findScrollContainer(el) {
   let node = el?.parentElement || null;
   while (node && node !== document.body && node !== document.documentElement) {
     const style = window.getComputedStyle(node);

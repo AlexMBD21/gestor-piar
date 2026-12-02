@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import gsap from 'gsap';
-import { prefersReducedMotion, smoothScrollToElement } from '../../lib/motionCraft';
+import {
+  prefersReducedMotion,
+  findScrollContainer,
+  smoothScrollToElement
+} from '../../lib/motionCraft';
 import ListPagination from '../ListPagination';
 
 const PACKAGES_PER_PAGE = 8;
@@ -19,6 +23,9 @@ export default function PackageAccordionList({
   onRequestDelete
 }) {
   const cardRefs = useRef({});
+  const bodyWrapRefs = useRef({});
+  const mountedRef = useRef(false);
+  const scrollBeforeExpandRef = useRef(null);
   const [currentPage, setCurrentPage] = useState(1);
 
   const safePackages = useMemo(() => (Array.isArray(packages) ? packages : []), [packages]);
@@ -44,41 +51,209 @@ export default function PackageAccordionList({
     }
   }, [isGenerating, generatingSubject, safePackages]);
 
+  // Sincroniza apertura y cierre con GSAP (100% inmune a React StrictMode) + scroll fluido
   useEffect(() => {
-    if (!expandedPkgId) return undefined;
-    const cardEl = cardRefs.current[expandedPkgId];
-    if (!cardEl) return undefined;
-
-    const bodyEl = cardEl.querySelector('.aia-collapsible-pkg-body');
     let scrollCleanup = () => {};
-    let ctx = null;
+    const tweens = [];
+    const reduced = prefersReducedMotion();
+    const isInitialMount = !mountedRef.current;
 
-    if (bodyEl && !prefersReducedMotion()) {
-      ctx = gsap.context(() => {
-        gsap.fromTo(
-          bodyEl,
-          { height: 0, opacity: 0, overflow: 'hidden' },
-          {
-            height: 'auto',
-            opacity: 1,
-            duration: 0.36,
-            ease: 'power3.out',
-            clearProps: 'height,opacity,overflow'
+    const getScrollerState = (el) => {
+      if (!el || typeof window === 'undefined') return null;
+      const scroller = findScrollContainer(el);
+      const isDoc =
+        scroller === document.scrollingElement ||
+        scroller === document.documentElement ||
+        scroller === document.body;
+      const current = isDoc ? window.scrollY : scroller.scrollTop;
+      const setPos = (val) => {
+        if (isDoc) window.scrollTo(0, val);
+        else scroller.scrollTop = val;
+      };
+      return { scroller, isDoc, current, setPos };
+    };
+
+    const animateScrollTo = (el, targetY, duration, ease = 'power3.out') => {
+      const st = getScrollerState(el);
+      if (!st) return;
+      if (Math.abs(targetY - st.current) < 3) return;
+      const proxy = { y: st.current };
+      const tw = gsap.to(proxy, {
+        y: Math.max(0, targetY),
+        duration,
+        ease,
+        onUpdate: () => st.setPos(proxy.y)
+      });
+      tweens.push(tw);
+    };
+
+    const computeExpandScrollGoal = (cardEl, addedHeight) => {
+      const st = getScrollerState(cardEl);
+      if (!st) return null;
+      const rect = cardEl.getBoundingClientRect();
+      const viewportH = st.isDoc
+        ? window.innerHeight || document.documentElement.clientHeight
+        : st.scroller.clientHeight;
+      const scrollerTop = st.isDoc ? 0 : st.scroller.getBoundingClientRect().top;
+      const projectedBottom = rect.bottom - scrollerTop + addedHeight;
+      if (projectedBottom <= viewportH - 16) return null;
+      // Encuadra la tarjeta desplegada con un margen superior cómodo de 20px
+      const alignCardTop = st.current + (rect.top - scrollerTop) - 20;
+      const justFitBottom = st.current + (projectedBottom - viewportH) + 24;
+      return Math.min(alignCardTop, justFitBottom);
+    };
+
+    paginatedPackages.forEach((pkg) => {
+      const wrapEl = bodyWrapRefs.current[pkg.id];
+      const cardEl = cardRefs.current[pkg.id];
+      if (!wrapEl) return;
+
+      const isTargetOpen = pkg.id === expandedPkgId;
+      const innerEl = wrapEl.querySelector('.aia-collapsible-pkg-body');
+
+      // En el primer render inicial, fijar sin animar para no saltar al cargar
+      if (isInitialMount || reduced) {
+        gsap.killTweensOf(wrapEl);
+        if (innerEl) gsap.killTweensOf(innerEl);
+        gsap.set(wrapEl, {
+          height: isTargetOpen ? 'auto' : 0,
+          opacity: isTargetOpen ? 1 : 0,
+          overflow: isTargetOpen ? 'visible' : 'hidden'
+        });
+        if (isTargetOpen && !isInitialMount) {
+          scrollCleanup = smoothScrollToElement(cardEl, { offset: 18, duration: 0.4 });
+        }
+        return;
+      }
+
+      const currentH = wrapEl.offsetHeight;
+
+      if (isTargetOpen) {
+        gsap.killTweensOf(wrapEl);
+        if (innerEl) gsap.killTweensOf(innerEl);
+
+        // Guardar posición de scroll previa si venimos de estado cerrado
+        const scrollerState = getScrollerState(cardEl);
+        if (scrollerState && scrollBeforeExpandRef.current === null) {
+          scrollBeforeExpandRef.current = scrollerState.current;
+        }
+
+        // Medir altura real objetivo sin parpadeo
+        gsap.set(wrapEl, { height: 'auto', overflow: 'hidden' });
+        const targetH = wrapEl.scrollHeight;
+        const startH = currentH >= targetH - 2 ? 0 : currentH;
+        const scrollGoal = computeExpandScrollGoal(cardEl, Math.max(0, targetH - startH));
+
+        gsap.set(wrapEl, { height: startH, opacity: startH > 0 ? 1 : 0, overflow: 'hidden' });
+
+        // Un solo movimiento fluido de scroll sincronizado con la apertura
+        if (scrollGoal !== null) {
+          animateScrollTo(cardEl, scrollGoal, 0.52, 'power3.out');
+        }
+
+        const openTween = gsap.to(wrapEl, {
+          height: targetH,
+          opacity: 1,
+          duration: 0.52,
+          ease: 'back.out(1.22)',
+          onComplete: () => {
+            gsap.set(wrapEl, { height: 'auto', overflow: 'visible' });
           }
-        );
-      }, cardEl);
-    }
+        });
+        tweens.push(openTween);
 
-    const timerId = setTimeout(() => {
-      scrollCleanup = smoothScrollToElement(cardEl, { offset: 18, duration: 0.65 });
-    }, 90);
+        if (innerEl) {
+          tweens.push(
+            gsap.fromTo(
+              innerEl,
+              { y: -12, scaleY: 0.92, transformOrigin: 'center top' },
+              {
+                y: 0,
+                scaleY: 1,
+                duration: 0.58,
+                ease: 'elastic.out(1, 0.52)',
+                clearProps: 'transform'
+              }
+            )
+          );
+        }
+
+        if (cardEl) {
+          tweens.push(
+            gsap.fromTo(
+              cardEl,
+              { scaleX: 1.01, scaleY: 0.982, transformOrigin: 'center top' },
+              {
+                scaleX: 1,
+                scaleY: 1,
+                duration: 0.62,
+                ease: 'elastic.out(1.08, 0.45)',
+                clearProps: 'transform'
+              }
+            )
+          );
+        }
+      } else if (currentH > 1) {
+        // Solo contraer si realmente estaba abierto (altura > 1px)
+        gsap.killTweensOf(wrapEl);
+        if (innerEl) gsap.killTweensOf(innerEl);
+        gsap.set(wrapEl, { height: currentH, overflow: 'hidden' });
+
+        // Si se están cerrando todas las tarjetas, regresar suavemente el scroll a su posición previa
+        if (!expandedPkgId && scrollBeforeExpandRef.current !== null && cardEl) {
+          const returnY = scrollBeforeExpandRef.current;
+          scrollBeforeExpandRef.current = null;
+          animateScrollTo(cardEl, returnY, 0.38, 'power3.inOut');
+        }
+
+        const closeTween = gsap.to(wrapEl, {
+          height: 0,
+          opacity: 0,
+          duration: 0.36,
+          ease: 'power3.inOut',
+          onComplete: () => {
+            if (cardEl) {
+              const bounce = gsap.fromTo(
+                cardEl,
+                { scaleX: 1.01, scaleY: 0.978, transformOrigin: 'center top' },
+                {
+                  scaleX: 1,
+                  scaleY: 1,
+                  duration: 0.52,
+                  ease: 'elastic.out(1.12, 0.44)',
+                  clearProps: 'transform'
+                }
+              );
+              tweens.push(bounce);
+            }
+          }
+        });
+        tweens.push(closeTween);
+
+        if (innerEl) {
+          tweens.push(
+            gsap.to(innerEl, {
+              y: -10,
+              scaleY: 0.94,
+              duration: 0.28,
+              ease: 'power2.in',
+              clearProps: 'transform'
+            })
+          );
+        }
+      } else {
+        gsap.set(wrapEl, { height: 0, opacity: 0, overflow: 'hidden' });
+      }
+    });
+
+    mountedRef.current = true;
 
     return () => {
-      clearTimeout(timerId);
       scrollCleanup();
-      if (ctx) ctx.revert();
+      tweens.forEach((tw) => tw.kill());
     };
-  }, [expandedPkgId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [expandedPkgId, safePage, safePackages.length]);
 
   const hasPackages = Array.isArray(packages) && packages.length > 0;
   const isUpdatingExisting = Boolean(
@@ -191,8 +366,11 @@ export default function PackageAccordionList({
                   }
                 >
                   <span className="aia-collapsible-pkg-icon">
-                    <span className="material-symbols-outlined">
-                      {isExpanded ? 'expand_less' : 'expand_more'}
+                    <span
+                      className={`material-symbols-outlined aia-chevron-rotatable ${isExpanded ? 'is-open' : ''}`}
+                      aria-hidden="true"
+                    >
+                      expand_more
                     </span>
                   </span>
 
@@ -274,55 +452,81 @@ export default function PackageAccordionList({
                 </div>
               </div>
 
-              {/* Cuerpo Desplegable del Área */}
-              {isExpanded && (
-                <div className="aia-collapsible-pkg-body">
-                  <div className="aia-teacher-report-stack">
-                    <div className="aia-report-block">
-                      <span className="aia-report-block-label">
-                        1. Carencias Detectadas y Causa Raíz (Evaluación Automática del PIAR)
-                      </span>
-                      <p className="aia-report-block-text">{pkgDiag.rootCauseAnalysis}</p>
-                    </div>
+              {/* Cuerpo Desplegable del Área (transición fluida GSAP + gelatina + scroll) */}
+              {(() => {
+                const isUniversity = Boolean(profile?.isUniversity);
+                const calibrationContext = isUniversity
+                  ? [profile?.semestre, profile?.programaAcademico].filter(Boolean).join(' · ') ||
+                    'Educación Superior'
+                  : `${profile?.edad || '—'} años · Grado ${profile?.grado || '—'}`;
+                return (
+                  <div
+                    ref={(el) => {
+                      if (el) bodyWrapRefs.current[pkg.id] = el;
+                      else delete bodyWrapRefs.current[pkg.id];
+                    }}
+                    className={`aia-pkg-collapse-wrap ${isExpanded ? 'is-open' : 'is-collapsed'}`}
+                    aria-hidden={!isExpanded}
+                  >
+                    <div className="aia-collapsible-pkg-body">
+                        <div className="aia-teacher-report-stack">
+                          <div className="aia-report-block">
+                            <span className="aia-report-block-label">
+                              {isUniversity
+                                ? '1. Dificultades Detectadas y Causa Raíz (Evaluación del Curso)'
+                                : '1. Carencias Detectadas y Causa Raíz (Evaluación Automática del PIAR)'}
+                            </span>
+                            <p className="aia-report-block-text">{pkgDiag.rootCauseAnalysis}</p>
+                          </div>
 
-                    <div className="aia-form-row-2">
-                      <div className="aia-report-block">
-                        <span className="aia-report-block-label">
-                          2. Calibración Cognitiva ({profile.edad} años · Grado {profile.grado})
-                        </span>
-                        <p className="aia-report-block-text">{pkgDiag.cognitiveCalibration}</p>
-                      </div>
+                          <div className="aia-form-row-2">
+                            <div className="aia-report-block">
+                              <span className="aia-report-block-label">
+                                2. Calibración Cognitiva ({calibrationContext})
+                              </span>
+                              <p className="aia-report-block-text">{pkgDiag.cognitiveCalibration}</p>
+                            </div>
 
-                      <div className="aia-report-block">
-                        <span className="aia-report-block-label">
-                          3. Estrategia DUA Aplicada en los Materiales Didácticos
-                        </span>
-                        <p className="aia-report-block-text">{pkgDiag.pedagogicalStrategy}</p>
-                      </div>
-                    </div>
+                            <div className="aia-report-block">
+                              <span className="aia-report-block-label">
+                                3. Estrategia DUA Aplicada en los Materiales Didácticos
+                              </span>
+                              <p className="aia-report-block-text">{pkgDiag.pedagogicalStrategy}</p>
+                            </div>
+                          </div>
 
-                    <div className="aia-report-two-cols">
-                      <div className="aia-report-list-box strengths">
-                        <strong>✓ Fortalezas del PIAR Apalancadas por la IA</strong>
-                        <ul>
-                          {(pkgDiag.detectedStrengths || []).map((st, i) => (
-                            <li key={i}>{st}</li>
-                          ))}
-                        </ul>
-                      </div>
+                          <div className="aia-report-two-cols">
+                            <div className="aia-report-list-box strengths">
+                              <strong>
+                                {isUniversity
+                                  ? '✓ Fortalezas y Recursos del Estudiante Apalancados'
+                                  : '✓ Fortalezas del PIAR Apalancadas por la IA'}
+                              </strong>
+                              <ul>
+                                {(pkgDiag.detectedStrengths || []).map((st, i) => (
+                                  <li key={`st-${i}`}>{st}</li>
+                                ))}
+                              </ul>
+                            </div>
 
-                      <div className="aia-report-list-box barriers">
-                        <strong>⚡ Carencias y Barreras Atendidas por la IA</strong>
-                        <ul>
-                          {(pkgDiag.detectedBarriers || []).map((b, i) => (
-                            <li key={i}>{b}</li>
-                          ))}
-                        </ul>
+                            <div className="aia-report-list-box barriers">
+                              <strong>
+                                {isUniversity
+                                  ? '⚡ Dificultades y Barreras del Curso Atendidas'
+                                  : '⚡ Carencias y Barreras Atendidas por la IA'}
+                              </strong>
+                              <ul>
+                                {(pkgDiag.detectedBarriers || []).map((b, i) => (
+                                  <li key={`br-${i}`}>{b}</li>
+                                ))}
+                              </ul>
+                            </div>
+                          </div>
+                        </div>
                       </div>
-                    </div>
                   </div>
-                </div>
-              )}
+                );
+              })()}
             </div>
           );
         })}

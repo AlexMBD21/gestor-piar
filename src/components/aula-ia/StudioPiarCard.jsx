@@ -36,6 +36,7 @@ export default function StudioPiarCard({
   onSelectAreaIndex,
   hasPackageForArea,
   activeArea,
+  activeAreaPackage = null,
   isGenerating,
   shortGenerationLabel,
   onGenerate,
@@ -135,19 +136,17 @@ export default function StudioPiarCard({
   const analyzedDateLabel = formatAnalysisDate(studentAnalysis?.analyzedAt);
 
   return (
-    <div className="aia-bento-card">
-      {/* Cabecera compacta con datos reales del expediente o perfil universitario */}
+    <div className="aia-bento-card aia-studio-main-card">
+      {/* Cabecera compacta con metadatos complementarios (sin repetir el nombre ya visible en el selector) */}
       <div className="aia-dna-header-row">
-        <div>
+        <div className="aia-dna-header-info">
           <div className="aia-dna-title-line">
             <h3 className="aia-bento-title">
-              {isUniversity
-                ? `Perfil Universitario · ${profile.nombreCompleto}`
-                : `Expediente PIAR · ${profile.nombreCompleto}`}
+              {isUniversity ? 'Perfil Universitario' : 'Expediente PIAR'}
             </h3>
             {isUniversity && (
               <span className="aia-origin-pill is-university">
-                <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>
+                <span className="material-symbols-outlined aia-icon-13" aria-hidden="true">
                   school
                 </span>
                 <span>Educación Superior</span>
@@ -311,72 +310,80 @@ export default function StudioPiarCard({
                     onClick={handleToggleAnalysisCollapsed}
                     aria-expanded={!analysisCollapsed}
                   >
-                    <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>
-                      {analysisCollapsed ? 'expand_more' : 'expand_less'}
+                    <span
+                      className={`material-symbols-outlined aia-chevron-rotatable ${!analysisCollapsed ? 'is-open' : ''}`}
+                      aria-hidden="true"
+                    >
+                      expand_more
                     </span>
                     <span>{analysisCollapsed ? 'Ver resumen' : 'Ocultar'}</span>
                   </button>
                 </div>
               </div>
 
-              {!analysisCollapsed && (
-                <div className="aia-analysis-body">
-                  <p className="aia-analysis-summary-text">{studentAnalysis.resumenEjecutivo}</p>
+              <div
+                className={`aia-collapse-shell ${analysisCollapsed ? 'is-collapsed' : 'is-open'}`}
+                aria-hidden={analysisCollapsed}
+              >
+                <div className="aia-collapse-inner">
+                  <div className="aia-analysis-body">
+                    <p className="aia-analysis-summary-text">{studentAnalysis.resumenEjecutivo}</p>
 
-                  <div className="aia-analysis-grid">
-                    {studentAnalysis.fortalezas?.length > 0 && (
-                      <div className="aia-analysis-box is-strength">
-                        <span className="aia-dna-label">Fortalezas y apoyos</span>
-                        <ul className="aia-analysis-list">
-                          {studentAnalysis.fortalezas.map((item, idx) => (
-                            <li key={idx}>{item}</li>
-                          ))}
-                        </ul>
-                      </div>
+                    <div className="aia-analysis-grid">
+                      {studentAnalysis.fortalezas?.length > 0 && (
+                        <div className="aia-analysis-box is-strength">
+                          <span className="aia-dna-label">Fortalezas y apoyos</span>
+                          <ul className="aia-analysis-list">
+                            {studentAnalysis.fortalezas.map((item, idx) => (
+                              <li key={`str-${idx}`}>{item}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+
+                      {studentAnalysis.barrerasClave?.length > 0 && (
+                        <div className="aia-analysis-box is-barrier">
+                          <span className="aia-dna-label">Barreras detectadas</span>
+                          <ul className="aia-analysis-list">
+                            {studentAnalysis.barrerasClave.map((item, idx) => (
+                              <li key={`bar-${idx}`}>{item}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+
+                      {studentAnalysis.estrategiasAula?.length > 0 && (
+                        <div className="aia-analysis-box full">
+                          <span className="aia-dna-label">Estrategias recomendadas en aula</span>
+                          <ul className="aia-analysis-list">
+                            {studentAnalysis.estrategiasAula.map((item, idx) => (
+                              <li key={`est-${idx}`}>{item}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                    </div>
+
+                    {studentAnalysis.acuerdoHogar && (
+                      <p className="aia-analysis-home-line">
+                        <strong>Hogar / Anexo 3:</strong> {studentAnalysis.acuerdoHogar}
+                      </p>
                     )}
 
-                    {studentAnalysis.barrerasClave?.length > 0 && (
-                      <div className="aia-analysis-box is-barrier">
-                        <span className="aia-dna-label">Barreras detectadas</span>
-                        <ul className="aia-analysis-list">
-                          {studentAnalysis.barrerasClave.map((item, idx) => (
-                            <li key={idx}>{item}</li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-
-                    {studentAnalysis.estrategiasAula?.length > 0 && (
-                      <div className="aia-analysis-box full">
-                        <span className="aia-dna-label">Estrategias recomendadas en aula</span>
-                        <ul className="aia-analysis-list">
-                          {studentAnalysis.estrategiasAula.map((item, idx) => (
-                            <li key={idx}>{item}</li>
-                          ))}
-                        </ul>
+                    {studentAnalysis.alertasPrioritarias?.length > 0 && (
+                      <div className="aia-analysis-alert-box">
+                        <span className="material-symbols-outlined aia-icon-16" aria-hidden="true">
+                          info
+                        </span>
+                        <div>
+                          <strong>Pendiente por completar en el PIAR:</strong>{' '}
+                          {studentAnalysis.alertasPrioritarias.join(' · ')}
+                        </div>
                       </div>
                     )}
                   </div>
-
-                  {studentAnalysis.acuerdoHogar && (
-                    <p className="aia-analysis-home-line">
-                      <strong>Hogar / Anexo 3:</strong> {studentAnalysis.acuerdoHogar}
-                    </p>
-                  )}
-
-                  {studentAnalysis.alertasPrioritarias?.length > 0 && (
-                    <div className="aia-analysis-alert-box">
-                      <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>
-                        info
-                      </span>
-                      <div>
-                        <strong>Pendiente por completar en el PIAR:</strong>{' '}
-                        {studentAnalysis.alertasPrioritarias.join(' · ')}
-                      </div>
-                    </div>
-                  )}
                 </div>
-              )}
+              </div>
             </>
           )}
         </div>
@@ -386,26 +393,35 @@ export default function StudioPiarCard({
       <div className="aia-area-selector-section">
         <div className="aia-area-selector-head">
           <span className="aia-dna-label">
-            {isUniversity
-              ? `Cursos del programa (${detectedAreas.length})`
-              : `Área del PIAR (${detectedAreas.length})`}
+            {isUniversity ? 'Cursos del programa' : 'Área del PIAR'}{' '}
+            <span className="aia-tabular">({detectedAreas.length})</span>
           </span>
         </div>
-        <div className="aia-package-pills" style={{ marginTop: '8px', marginBottom: '12px' }}>
+        <div
+          className="aia-package-pills aia-area-pills-row"
+          role="group"
+          aria-label={isUniversity ? 'Seleccionar curso del programa' : 'Seleccionar área del PIAR'}
+        >
           {detectedAreas.map((ar, idx) => {
+            const areaKey = ar.displayArea || ar.area || `area-${idx}`;
             const alreadyGenerated = hasPackageForArea(ar.displayArea);
+            const isSelected = selectedAreaIndex === idx;
             return (
               <button
-                key={idx}
+                key={areaKey}
                 type="button"
+                aria-pressed={isSelected}
                 onClick={() => {
                   onSelectAreaIndex(idx);
                   setDocError('');
                   setIsPasteOpen(false);
                 }}
-                className={`aia-pkg-pill ${selectedAreaIndex === idx ? 'active' : ''}`}
+                className={`aia-pkg-pill ${isSelected ? 'active' : ''} ${alreadyGenerated ? 'is-generated' : ''}`}
               >
-                <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>
+                <span
+                  className={`material-symbols-outlined aia-icon-15 ${alreadyGenerated ? 'aia-pill-check-icon' : ''}`}
+                  aria-hidden="true"
+                >
                   {alreadyGenerated ? 'check_circle' : 'auto_awesome'}
                 </span>
                 <span>{ar.displayArea}</span>
@@ -585,51 +601,59 @@ export default function StudioPiarCard({
                         onClick={() => setDocPlanCollapsed((prev) => !prev)}
                         aria-expanded={!docPlanCollapsed}
                       >
-                        <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>
-                          {docPlanCollapsed ? 'expand_more' : 'expand_less'}
+                        <span
+                          className={`material-symbols-outlined aia-chevron-rotatable ${!docPlanCollapsed ? 'is-open' : ''}`}
+                          aria-hidden="true"
+                        >
+                          expand_more
                         </span>
                         <span>{docPlanCollapsed ? 'Ver plan' : 'Ocultar'}</span>
                       </button>
                     </div>
 
-                    {!docPlanCollapsed && (
-                      <div className="aia-doc-plan-body">
-                        <p className="aia-doc-plan-summary">{docAnalysis.planTratamientoDua}</p>
+                    <div
+                      className={`aia-collapse-shell ${docPlanCollapsed ? 'is-collapsed' : 'is-open'}`}
+                      aria-hidden={docPlanCollapsed}
+                    >
+                      <div className="aia-collapse-inner">
+                        <div className="aia-doc-plan-body">
+                          <p className="aia-doc-plan-summary">{docAnalysis.planTratamientoDua}</p>
 
-                        {docAnalysis.temasClaveExtraidos?.length > 0 && (
-                          <div className="aia-doc-topics-row">
-                            {docAnalysis.temasClaveExtraidos.map((topicItem, idx) => (
-                              <span key={idx} className="aia-doc-topic-chip">
-                                {topicItem}
-                              </span>
-                            ))}
-                          </div>
-                        )}
+                          {docAnalysis.temasClaveExtraidos?.length > 0 && (
+                            <div className="aia-doc-topics-row">
+                              {docAnalysis.temasClaveExtraidos.map((topicItem, idx) => (
+                                <span key={`${topicItem}-${idx}`} className="aia-doc-topic-chip">
+                                  {topicItem}
+                                </span>
+                              ))}
+                            </div>
+                          )}
 
-                        {docAnalysis.adaptacionesPorRecurso && (
-                          <div className="aia-doc-resource-grid">
-                            {docAnalysis.adaptacionesPorRecurso.diapositivas && (
-                              <div className="aia-doc-resource-item">
-                                <strong>Diapositivas</strong>
-                                <span>{docAnalysis.adaptacionesPorRecurso.diapositivas}</span>
-                              </div>
-                            )}
-                            {docAnalysis.adaptacionesPorRecurso.audioYVideo && (
-                              <div className="aia-doc-resource-item">
-                                <strong>Audio y Video</strong>
-                                <span>{docAnalysis.adaptacionesPorRecurso.audioYVideo}</span>
-                              </div>
-                            )}
-                            {docAnalysis.adaptacionesPorRecurso.juegosYEvaluacion && (
-                              <div className="aia-doc-resource-item">
-                                <strong>Juegos y Examen</strong>
-                                <span>{docAnalysis.adaptacionesPorRecurso.juegosYEvaluacion}</span>
-                              </div>
-                            )}
-                          </div>
-                        )}
+                          {docAnalysis.adaptacionesPorRecurso && (
+                            <div className="aia-doc-resource-grid">
+                              {docAnalysis.adaptacionesPorRecurso.diapositivas && (
+                                <div className="aia-doc-resource-item">
+                                  <strong>Diapositivas</strong>
+                                  <span>{docAnalysis.adaptacionesPorRecurso.diapositivas}</span>
+                                </div>
+                              )}
+                              {docAnalysis.adaptacionesPorRecurso.audioYVideo && (
+                                <div className="aia-doc-resource-item">
+                                  <strong>Audio y Video</strong>
+                                  <span>{docAnalysis.adaptacionesPorRecurso.audioYVideo}</span>
+                                </div>
+                              )}
+                              {docAnalysis.adaptacionesPorRecurso.juegosYEvaluacion && (
+                                <div className="aia-doc-resource-item">
+                                  <strong>Juegos y Examen</strong>
+                                  <span>{docAnalysis.adaptacionesPorRecurso.juegosYEvaluacion}</span>
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </div>
                       </div>
-                    )}
+                    </div>
                   </div>
                 )}
               </>
@@ -722,13 +746,41 @@ export default function StudioPiarCard({
         );
       })()}
 
-      {/* Botón Único de Generación de Materiales con Gemini IA */}
+      {/* Barra de Acción Balanceada: Contexto del área + Botón Único de Generación */}
       {(() => {
         const isDocMismatch = Boolean(
           isUniversity && activeCourseDoc?.analysis && activeCourseDoc.analysis.perteneceAlCurso === false
         );
+        const isPkgPublished = activeAreaPackage?.status === 'published';
         return (
           <div className="aia-studio-generate-row">
+            <div className="aia-studio-generate-context">
+              {isDocMismatch ? (
+                <>
+                  <span className="aia-pkg-status-dot is-danger" aria-hidden="true" />
+                  <span>Cambia o retira el documento incompatible para habilitar la generación.</span>
+                </>
+              ) : hasExistingForActiveArea ? (
+                <>
+                  <span
+                    className={`aia-pkg-status-dot ${isPkgPublished ? 'is-published' : 'is-draft'}`}
+                    aria-hidden="true"
+                  />
+                  <span>
+                    <strong>{isPkgPublished ? 'Publicado' : 'En revisión'}</strong> · Incluye
+                    Diapositivas, Video, Juegos y Examen
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span className="aia-pkg-status-dot is-idle" aria-hidden="true" />
+                  <span>
+                    Sin generar aún · Creará Diapositivas, Video, Juegos didácticos y Examen
+                  </span>
+                </>
+              )}
+            </div>
+
             <button
               type="button"
               className={`${justCompletedAction ? 'aia-btn-success' : 'aia-btn-primary'} aia-studio-generate-btn ${isGenerating ? 'aia-btn-generating' : ''}`}
@@ -747,7 +799,7 @@ export default function StudioPiarCard({
                 </>
               ) : justCompletedAction ? (
                 <>
-                  <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
+                  <span className="material-symbols-outlined aia-icon-18" aria-hidden="true">
                     check_circle
                   </span>
                   <span>
@@ -758,14 +810,14 @@ export default function StudioPiarCard({
                 </>
               ) : isDocMismatch ? (
                 <>
-                  <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
+                  <span className="material-symbols-outlined aia-icon-18" aria-hidden="true">
                     block
                   </span>
                   <span>Documento incompatible · Cambia o retira el archivo</span>
                 </>
               ) : (
                 <>
-                  <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
+                  <span className="material-symbols-outlined aia-icon-18" aria-hidden="true">
                     {hasExistingForActiveArea ? 'autorenew' : 'auto_awesome'}
                   </span>
                   <span>
