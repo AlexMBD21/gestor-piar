@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import gsap from 'gsap';
 import CollaborativeSection from './CollaborativeSection';
 import CustomSelect from './CustomSelect';
 import ConfirmModal from './aula-ia/ConfirmModal';
-import { findScrollContainer, prefersReducedMotion } from '../lib/motionCraft';
+import { prefersReducedMotion, scrollBelowQuickNav } from '../lib/motionCraft';
 
 export default function ActividadesTable({ list, studentData, onUpdate }) {
   const actividades = list || studentData?.anexo3?.actividadesHogar || [];
@@ -20,67 +19,27 @@ export default function ActividadesTable({ list, studentData, onUpdate }) {
     if (!rowEl) return undefined;
 
     pendingFocusIdRef.current = null;
-    let scrollTween = null;
-    let focusTimer = null;
-    let highlightTimer = null;
-
-    const rafId = window.requestAnimationFrame(() => {
-      const scroller = findScrollContainer(rowEl);
-      const isDocScroller =
-        scroller === document.scrollingElement ||
-        scroller === document.documentElement ||
-        scroller === document.body;
-
-      const quickNav = document.querySelector('.anexo-quick-nav');
-      const quickNavBottom = quickNav ? quickNav.getBoundingClientRect().bottom : 120;
-      const scrollerTop = isDocScroller ? 0 : scroller.getBoundingClientRect().top;
-      const visibleHeight = isDocScroller
-        ? window.innerHeight || document.documentElement.clientHeight
-        : scroller.clientHeight;
-
-      // Posicionar la nueva fila cómodamente debajo de AnexoQuickNav (en el tercio medio visible)
-      const safeTopClearance = Math.max(150, quickNavBottom - scrollerTop + 44);
-      const desiredTop = Math.min(safeTopClearance + 48, Math.round(visibleHeight * 0.38));
-
-      const currentScroll = isDocScroller ? window.scrollY : scroller.scrollTop;
-      const rowRect = rowEl.getBoundingClientRect();
-      const rawGoal = currentScroll + (rowRect.top - scrollerTop) - desiredTop;
-      const maxScroll = Math.max(0, scroller.scrollHeight - visibleHeight);
-      const goalScroll = Math.max(0, Math.min(rawGoal, maxScroll));
-
-      if (prefersReducedMotion()) {
-        if (isDocScroller) window.scrollTo(0, goalScroll);
-        else scroller.scrollTop = goalScroll;
-      } else if (Math.abs(goalScroll - currentScroll) >= 4) {
-        const proxy = { y: currentScroll };
-        scrollTween = gsap.to(proxy, {
-          y: goalScroll,
-          duration: 0.72,
-          ease: 'power3.out',
-          onUpdate: () => {
-            if (isDocScroller) window.scrollTo(0, proxy.y);
-            else scroller.scrollTop = proxy.y;
-          }
-        });
-      }
-
-      const firstInput = rowEl.querySelector('input.table-input');
-      focusTimer = window.setTimeout(() => {
-        if (firstInput && typeof firstInput.focus === 'function') {
-          firstInput.focus({ preventScroll: true });
-        }
-      }, prefersReducedMotion() ? 40 : 420);
-
-      highlightTimer = window.setTimeout(() => {
-        setJustAddedId((curr) => (curr === targetId ? null : curr));
-      }, 1900);
+    const stopScroll = scrollBelowQuickNav(rowEl, {
+      minClearance: 150,
+      extraTop: 44,
+      viewportRatio: 0.38
     });
 
+    const firstInput = rowEl.querySelector('input.table-input');
+    const focusTimer = window.setTimeout(() => {
+      if (firstInput && typeof firstInput.focus === 'function') {
+        firstInput.focus({ preventScroll: true });
+      }
+    }, prefersReducedMotion() ? 40 : 420);
+
+    const highlightTimer = window.setTimeout(() => {
+      setJustAddedId((curr) => (curr === targetId ? null : curr));
+    }, 1900);
+
     return () => {
-      window.cancelAnimationFrame(rafId);
-      if (scrollTween) scrollTween.kill();
-      if (focusTimer) window.clearTimeout(focusTimer);
-      if (highlightTimer) window.clearTimeout(highlightTimer);
+      stopScroll();
+      window.clearTimeout(focusTimer);
+      window.clearTimeout(highlightTimer);
     };
   }, [actividades.length]);
 

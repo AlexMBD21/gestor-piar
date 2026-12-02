@@ -121,6 +121,70 @@ export function smoothScrollToElement(targetEl, options = {}) {
 }
 
 /**
+ * Desplaza suavemente un elemento recién agregado (ej. en Anexo 2 o Anexo 3)
+ * para dejarlo cómodamente visible debajo de .anexo-quick-nav.
+ * @returns {() => void} Función de limpieza para useEffect.
+ */
+export function scrollBelowQuickNav(targetEl, options = {}) {
+  if (!targetEl || typeof window === 'undefined') return () => {};
+  const {
+    minClearance = 140,
+    extraTop = 28,
+    viewportRatio = 0.32,
+    duration = 0.72
+  } = options;
+
+  let scrollTween = null;
+  const rafId = window.requestAnimationFrame(() => {
+    const scroller = findScrollContainer(targetEl);
+    const isDocScroller =
+      scroller === document.scrollingElement ||
+      scroller === document.documentElement ||
+      scroller === document.body;
+
+    const quickNav = document.querySelector('.anexo-quick-nav');
+    const quickNavBottom = quickNav ? quickNav.getBoundingClientRect().bottom : 120;
+    const scrollerTop = isDocScroller ? 0 : scroller.getBoundingClientRect().top;
+    const visibleHeight = isDocScroller
+      ? window.innerHeight || document.documentElement.clientHeight
+      : scroller.clientHeight;
+
+    const safeTopClearance = Math.max(minClearance, quickNavBottom - scrollerTop + extraTop);
+    const desiredTop = Math.min(safeTopClearance + 36, Math.round(visibleHeight * viewportRatio));
+
+    const currentScroll = isDocScroller ? window.scrollY : scroller.scrollTop;
+    const rect = targetEl.getBoundingClientRect();
+    const rawGoal = currentScroll + (rect.top - scrollerTop) - desiredTop;
+    const maxScroll = Math.max(0, scroller.scrollHeight - visibleHeight);
+    const goalScroll = Math.max(0, Math.min(rawGoal, maxScroll));
+
+    if (prefersReducedMotion()) {
+      if (isDocScroller) window.scrollTo(0, goalScroll);
+      else scroller.scrollTop = goalScroll;
+      return;
+    }
+
+    if (Math.abs(goalScroll - currentScroll) >= 4) {
+      const proxy = { y: currentScroll };
+      scrollTween = gsap.to(proxy, {
+        y: goalScroll,
+        duration,
+        ease: 'power3.out',
+        onUpdate: () => {
+          if (isDocScroller) window.scrollTo(0, proxy.y);
+          else scroller.scrollTop = proxy.y;
+        }
+      });
+    }
+  });
+
+  return () => {
+    window.cancelAnimationFrame(rafId);
+    if (scrollTween) scrollTween.kill();
+  };
+}
+
+/**
  * Entrada táctil y serena para modales.
  * @returns {() => void} Función de limpieza para useEffect.
  */

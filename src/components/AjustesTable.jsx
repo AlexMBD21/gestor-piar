@@ -1,10 +1,10 @@
 import { useEffect, useState, useMemo, useRef } from 'react';
-import { createPortal } from 'react-dom';
 import gsap from 'gsap';
 import CollaborativeSection from './CollaborativeSection';
 import CustomSelect from './CustomSelect';
 import ConfirmModal from './aula-ia/ConfirmModal';
-import { findScrollContainer, prefersReducedMotion } from '../lib/motionCraft';
+import AreaCatalogModal from './AreaCatalogModal';
+import { prefersReducedMotion, scrollBelowQuickNav } from '../lib/motionCraft';
 
 const TRIMESTRE_OPTIONS = [
   { value: 'Primer Cuatrimestre', label: '1er Trimestre' },
@@ -275,67 +275,29 @@ export default function AjustesTable({ list, studentData, onUpdate, docentesElab
     if (!cardEl) return undefined;
 
     pendingFocusAreaIdRef.current = null;
-    let scrollTween = null;
-    let focusTimer = null;
-    let highlightTimer = null;
-
-    const rafId = window.requestAnimationFrame(() => {
-      const scroller = findScrollContainer(cardEl);
-      const isDocScroller =
-        scroller === document.scrollingElement ||
-        scroller === document.documentElement ||
-        scroller === document.body;
-
-      const quickNav = document.querySelector('.anexo-quick-nav');
-      const quickNavBottom = quickNav ? quickNav.getBoundingClientRect().bottom : 120;
-      const scrollerTop = isDocScroller ? 0 : scroller.getBoundingClientRect().top;
-      const visibleHeight = isDocScroller
-        ? window.innerHeight || document.documentElement.clientHeight
-        : scroller.clientHeight;
-
-      // Posicionar la nueva área cómodamente debajo de AnexoQuickNav
-      const safeTopClearance = Math.max(140, quickNavBottom - scrollerTop + 28);
-      const desiredTop = Math.min(safeTopClearance + 24, Math.round(visibleHeight * 0.28));
-
-      const currentScroll = isDocScroller ? window.scrollY : scroller.scrollTop;
-      const cardRect = cardEl.getBoundingClientRect();
-      const rawGoal = currentScroll + (cardRect.top - scrollerTop) - desiredTop;
-      const maxScroll = Math.max(0, scroller.scrollHeight - visibleHeight);
-      const goalScroll = Math.max(0, Math.min(rawGoal, maxScroll));
-
-      if (prefersReducedMotion()) {
-        if (isDocScroller) window.scrollTo(0, goalScroll);
-        else scroller.scrollTop = goalScroll;
-      } else if (Math.abs(goalScroll - currentScroll) >= 4) {
-        const proxy = { y: currentScroll };
-        scrollTween = gsap.to(proxy, {
-          y: goalScroll,
-          duration: 0.72,
-          ease: 'power3.out',
-          onUpdate: () => {
-            if (isDocScroller) window.scrollTo(0, proxy.y);
-            else scroller.scrollTop = proxy.y;
-          }
-        });
-      }
-
-      const firstControl = cardEl.querySelector('.ajuste-toolbar-field--area .custom-select-trigger, .ajuste-toolbar-field--area input');
-      focusTimer = window.setTimeout(() => {
-        if (firstControl && typeof firstControl.focus === 'function') {
-          firstControl.focus({ preventScroll: true });
-        }
-      }, prefersReducedMotion() ? 40 : 420);
-
-      highlightTimer = window.setTimeout(() => {
-        setJustAddedAreaId((curr) => (curr === targetId ? null : curr));
-      }, 1900);
+    const stopScroll = scrollBelowQuickNav(cardEl, {
+      minClearance: 140,
+      extraTop: 28,
+      viewportRatio: 0.28
     });
 
+    const firstControl = cardEl.querySelector(
+      '.ajuste-toolbar-field--area .custom-select-trigger, .ajuste-toolbar-field--area input'
+    );
+    const focusTimer = window.setTimeout(() => {
+      if (firstControl && typeof firstControl.focus === 'function') {
+        firstControl.focus({ preventScroll: true });
+      }
+    }, prefersReducedMotion() ? 40 : 420);
+
+    const highlightTimer = window.setTimeout(() => {
+      setJustAddedAreaId((curr) => (curr === targetId ? null : curr));
+    }, 1900);
+
     return () => {
-      window.cancelAnimationFrame(rafId);
-      if (scrollTween) scrollTween.kill();
-      if (focusTimer) window.clearTimeout(focusTimer);
-      if (highlightTimer) window.clearTimeout(highlightTimer);
+      stopScroll();
+      window.clearTimeout(focusTimer);
+      window.clearTimeout(highlightTimer);
     };
   }, [ajustes.length]);
 
@@ -1083,208 +1045,32 @@ export default function AjustesTable({ list, studentData, onUpdate, docentesElab
       </div>
 
       {/* Modal Compacto para Crear Área y Asociar Asignaturas */}
-      {isAreaModalOpen && createPortal(
-        <div
-          id="modal-manage-areas"
-          className={`modal-overlay active ${isClosingAreaModal ? 'closing' : ''}`}
-          onClick={(e) => e.target.id === 'modal-manage-areas' && handleCloseAreaModal()}
-        >
-          <div className="modal-container area-modal-shell">
-            <div className="modal-header area-modal-header">
-              <div className="area-modal-title-wrap">
-                <span className="area-modal-icon-well" aria-hidden="true">
-                  <span className="material-symbols-outlined">category</span>
-                </span>
-                <div className="area-modal-title-copy">
-                  <h3 className="modal-title area-modal-title">
-                    {editingAreaOriginalName
-                      ? `Editar Área: ${editingAreaOriginalName}`
-                      : 'Áreas y Asignaturas'}
-                  </h3>
-                  <span className="area-modal-subtitle">
-                    {editingAreaOriginalName
-                      ? 'Actualiza el nombre o las asignaturas asociadas'
-                      : 'Crea áreas y asocia ramas para el desplegable del PIAR'}
-                  </span>
-                </div>
-              </div>
-              <button
-                type="button"
-                className="modal-close"
-                onClick={handleCloseAreaModal}
-                aria-label="Cerrar modal"
-              >
-                <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>close</span>
-              </button>
-            </div>
-
-            <div ref={areaModalBodyRef} className="modal-body area-modal-body">
-              {/* Formulario compacto superior */}
-              <div className={`area-modal-form-card ${editingAreaOriginalName ? 'is-editing' : ''}`}>
-                <div className="area-modal-form-grid">
-                  <div className="area-modal-field">
-                    <label htmlFor="area-modal-name-input" className="area-modal-label">
-                      Nombre del área
-                    </label>
-                    <input
-                      ref={areaNameInputRef}
-                      id="area-modal-name-input"
-                      type="text"
-                      className="form-control area-modal-input"
-                      placeholder="Ej. Matemáticas, Ciencias Naturales..."
-                      value={newAreaName}
-                      onChange={e => setNewAreaName(e.target.value)}
-                    />
-                  </div>
-
-                  <div className="area-modal-field">
-                    <label htmlFor="area-modal-asig-input" className="area-modal-label">
-                      Asignaturas asociadas <span className="area-modal-optional">(opcional)</span>
-                    </label>
-                    <div className="area-modal-asig-row">
-                      <input
-                        id="area-modal-asig-input"
-                        type="text"
-                        className="form-control area-modal-input"
-                        placeholder="Ej. Estadística, Geometría... (Enter)"
-                        value={newAsignaturaInput}
-                        onChange={e => setNewAsignaturaInput(e.target.value)}
-                        onKeyDown={e => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault();
-                            handleAddTempAsignatura();
-                          }
-                        }}
-                      />
-                      <button
-                        type="button"
-                        className="btn btn-primary btn-sm area-modal-assoc-btn"
-                        onClick={handleAddTempAsignatura}
-                        disabled={!newAsignaturaInput.trim()}
-                      >
-                        <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>add</span>
-                        <span>Asociar</span>
-                      </button>
-                    </div>
-                  </div>
-                </div>
-
-                {tempAsignaturas.length > 0 && (
-                  <div className="area-modal-chips-row">
-                    {tempAsignaturas.map(asig => (
-                      <span key={asig} className="asignatura-chip area-modal-chip">
-                        <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>menu_book</span>
-                        <span>{asig}</span>
-                        <button
-                          type="button"
-                          className="asignatura-chip-remove"
-                          onClick={() => handleRemoveTempAsignatura(asig)}
-                          title="Quitar asignatura"
-                          aria-label={`Quitar asignatura ${asig}`}
-                        >
-                          <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>close</span>
-                        </button>
-                      </span>
-                    ))}
-                  </div>
-                )}
-
-                <div className="area-modal-form-actions">
-                  {editingAreaOriginalName && (
-                    <button
-                      type="button"
-                      className="btn btn-secondary btn-sm area-modal-action-btn"
-                      onClick={() => {
-                        setEditingAreaOriginalName(null);
-                        setNewAreaName('');
-                        setTempAsignaturas([]);
-                        setNewAsignaturaInput('');
-                      }}
-                    >
-                      Cancelar
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    className="aia-btn-success area-modal-action-btn"
-                    onClick={handleSaveAreaModal}
-                    disabled={!newAreaName.trim()}
-                  >
-                    <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>
-                      {editingAreaOriginalName ? 'check_circle' : 'save'}
-                    </span>
-                    <span>{editingAreaOriginalName ? 'Actualizar Área' : 'Guardar Área'}</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* Catálogo compacto inferior */}
-              <div className="area-modal-catalog">
-                <div className="area-modal-catalog-header">
-                  <span>Áreas disponibles</span>
-                  <span className="area-catalog-count-pill aia-tabular">
-                    {effectiveAreasCatalog.length}
-                  </span>
-                </div>
-                <div className="area-modal-catalog-list">
-                  {effectiveAreasCatalog.map(cat => {
-                    const isEditingThis = Boolean(
-                      editingAreaOriginalName && editingAreaOriginalName.toLowerCase() === cat.area.toLowerCase()
-                    );
-                    return (
-                      <div
-                        key={cat.area}
-                        className={`area-catalog-card area-modal-cat-row ${isEditingThis ? 'is-editing' : ''}`}
-                      >
-                        <div className="area-modal-cat-info">
-                          <div className="area-modal-cat-title">
-                            <span>{cat.area}</span>
-                            {isEditingThis && (
-                              <span className="area-modal-editing-badge">Editando</span>
-                            )}
-                          </div>
-                          {cat.asignaturas.length > 0 ? (
-                            <div className="area-modal-cat-chips">
-                              {cat.asignaturas.map(asig => (
-                                <span key={asig} className="area-catalog-mini-chip">
-                                  {asig}
-                                </span>
-                              ))}
-                            </div>
-                          ) : (
-                            <span className="area-modal-cat-empty">Solo área</span>
-                          )}
-                        </div>
-                        <div className="area-modal-cat-actions">
-                          <button
-                            type="button"
-                            className="sc-btn-manage area-modal-edit-btn"
-                            onClick={() => handleOpenAreaModal(cat, targetRowIdForNewArea)}
-                            title="Editar área o sus asignaturas"
-                          >
-                            <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>edit</span>
-                            <span>Editar</span>
-                          </button>
-                          <button
-                            type="button"
-                            className="btn-icon-danger area-modal-del-btn"
-                            onClick={() => handleDeleteAreaFromCatalog(cat.area)}
-                            title="Eliminar área del listado"
-                            aria-label={`Eliminar área ${cat.area}`}
-                          >
-                            <span className="material-symbols-outlined" style={{ fontSize: '17px' }}>delete</span>
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>,
-        document.body
-      )}
+      <AreaCatalogModal
+        isOpen={isAreaModalOpen}
+        isClosing={isClosingAreaModal}
+        editingAreaOriginalName={editingAreaOriginalName}
+        newAreaName={newAreaName}
+        onChangeNewAreaName={setNewAreaName}
+        newAsignaturaInput={newAsignaturaInput}
+        onChangeNewAsignaturaInput={setNewAsignaturaInput}
+        tempAsignaturas={tempAsignaturas}
+        effectiveAreasCatalog={effectiveAreasCatalog}
+        targetRowIdForNewArea={targetRowIdForNewArea}
+        areaModalBodyRef={areaModalBodyRef}
+        areaNameInputRef={areaNameInputRef}
+        onClose={handleCloseAreaModal}
+        onAddTempAsignatura={handleAddTempAsignatura}
+        onRemoveTempAsignatura={handleRemoveTempAsignatura}
+        onCancelEdit={() => {
+          setEditingAreaOriginalName(null);
+          setNewAreaName('');
+          setTempAsignaturas([]);
+          setNewAsignaturaInput('');
+        }}
+        onSave={handleSaveAreaModal}
+        onEditCatalogItem={handleOpenAreaModal}
+        onDeleteCatalogItem={handleDeleteAreaFromCatalog}
+      />
 
       {/* Modal de Confirmación para Eliminar Ajuste */}
       <ConfirmModal
