@@ -1,6 +1,17 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 
+const REMEMBERED_EMAIL_KEY = 'piar_remembered_teacher_email';
+const REMEMBERED_STUDENT_DOC_KEY = 'piar_remembered_student_doc';
+
+function readStoredString(key) {
+  try {
+    return window.localStorage.getItem(key) || '';
+  } catch {
+    return '';
+  }
+}
+
 export default function LoginPage() {
   const { signIn, signInAsStudent } = useAuth();
   const [loginMode, setLoginMode] = useState(() => {
@@ -10,9 +21,13 @@ export default function LoginPage() {
       return 'teacher';
     }
   }); // 'teacher' | 'student'
-  const [email, setEmail] = useState('');
+  const [rememberEmail, setRememberEmail] = useState(() => Boolean(readStoredString(REMEMBERED_EMAIL_KEY)));
+  const [rememberStudentDoc, setRememberStudentDoc] = useState(() =>
+    Boolean(readStoredString(REMEMBERED_STUDENT_DOC_KEY))
+  );
+  const [email, setEmail] = useState(() => readStoredString(REMEMBERED_EMAIL_KEY));
   const [password, setPassword] = useState('');
-  const [studentDoc, setStudentDoc] = useState('');
+  const [studentDoc, setStudentDoc] = useState(() => readStoredString(REMEMBERED_STUDENT_DOC_KEY));
   const [studentPin, setStudentPin] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState(() => {
@@ -34,6 +49,28 @@ export default function LoginPage() {
     }
   }, []);
 
+  const handleToggleRememberEmail = (checked) => {
+    setRememberEmail(checked);
+    if (!checked) {
+      try {
+        window.localStorage.removeItem(REMEMBERED_EMAIL_KEY);
+      } catch {
+        // Ignorar restricciones de almacenamiento
+      }
+    }
+  };
+
+  const handleToggleRememberStudentDoc = (checked) => {
+    setRememberStudentDoc(checked);
+    if (!checked) {
+      try {
+        window.localStorage.removeItem(REMEMBERED_STUDENT_DOC_KEY);
+      } catch {
+        // Ignorar restricciones de almacenamiento
+      }
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
@@ -43,11 +80,31 @@ export default function LoginPage() {
       const { error: signInError } = await signIn(email, password);
       if (signInError) {
         setError('Correo o contraseña incorrectos. Por favor, verifica tus datos.');
+      } else {
+        try {
+          if (rememberEmail && email.trim()) {
+            window.localStorage.setItem(REMEMBERED_EMAIL_KEY, email.trim());
+          } else {
+            window.localStorage.removeItem(REMEMBERED_EMAIL_KEY);
+          }
+        } catch {
+          // Ignorar restricciones de almacenamiento
+        }
       }
     } else {
       const { error: studentError } = await signInAsStudent(studentDoc, studentPin);
       if (studentError) {
         setError(studentError.message || 'No se encontró un estudiante con ese documento.');
+      } else {
+        try {
+          if (rememberStudentDoc && studentDoc.trim()) {
+            window.localStorage.setItem(REMEMBERED_STUDENT_DOC_KEY, studentDoc.trim());
+          } else {
+            window.localStorage.removeItem(REMEMBERED_STUDENT_DOC_KEY);
+          }
+        } catch {
+          // Ignorar restricciones de almacenamiento
+        }
       }
     }
     setLoading(false);
@@ -270,7 +327,7 @@ export default function LoginPage() {
           </div>
 
           {/* Login Form */}
-          <form onSubmit={handleSubmit} className="login-form">
+          <form onSubmit={handleSubmit} className="login-form" autoComplete="off">
             {loginMode === 'teacher' ? (
               <>
                 <div className="login-field">
@@ -287,7 +344,7 @@ export default function LoginPage() {
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="nombre@institucion.edu.co"
                       required
-                      autoComplete="email"
+                      autoComplete={rememberEmail ? 'email' : 'off'}
                     />
                   </div>
                 </div>
@@ -306,7 +363,7 @@ export default function LoginPage() {
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="Ingresa tu contraseña"
                       required
-                      autoComplete="current-password"
+                      autoComplete="new-password"
                     />
                     <button
                       type="button"
@@ -322,6 +379,16 @@ export default function LoginPage() {
                     </button>
                   </div>
                 </div>
+
+                <label className="login-remember-row">
+                  <input
+                    type="checkbox"
+                    className="login-remember-checkbox"
+                    checked={rememberEmail}
+                    onChange={(e) => handleToggleRememberEmail(e.target.checked)}
+                  />
+                  <span>Recordar mi correo en este equipo</span>
+                </label>
               </>
             ) : (
               <>
@@ -339,6 +406,7 @@ export default function LoginPage() {
                       onChange={(e) => setStudentDoc(e.target.value)}
                       placeholder="Ej. 1065987234"
                       required
+                      autoComplete="off"
                     />
                   </div>
                 </div>
@@ -365,6 +433,7 @@ export default function LoginPage() {
                       minLength={4}
                       maxLength={6}
                       required
+                      autoComplete="off"
                     />
                     <button
                       type="button"
@@ -380,6 +449,16 @@ export default function LoginPage() {
                     </button>
                   </div>
                 </div>
+
+                <label className="login-remember-row">
+                  <input
+                    type="checkbox"
+                    className="login-remember-checkbox"
+                    checked={rememberStudentDoc}
+                    onChange={(e) => handleToggleRememberStudentDoc(e.target.checked)}
+                  />
+                  <span>Recordar mi documento en este equipo</span>
+                </label>
               </>
             )}
 

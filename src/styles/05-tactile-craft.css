@@ -4159,6 +4159,219 @@ body.dark-mode .aia-pkg-row-compact .aia-collapsible-pkg-body {
     box-shadow: var(--neu-btn-primary-pressed);
   }
 
+  /* Checkbox limpio "Recordar mi correo / documento" */
+  .login-remember-row {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin: -2px 0 4px;
+    font-size: 0.8rem;
+    font-weight: 500;
+    color: var(--text-muted);
+    cursor: pointer;
+    user-select: none;
+    transition: color 150ms ease;
+  }
+
+  .login-remember-row:hover {
+    color: var(--text-main);
+  }
+
+  .login-remember-checkbox {
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    accent-color: var(--primary);
+    cursor: pointer;
+    border-radius: 4px;
+  }
+
+  .login-remember-checkbox:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+
+  /* Panel editorial izquierdo del Login */
+  .login-visual-pane.login-visual-editorial {
+    background: #1b3661;
+    padding: clamp(32px, 5vw, 60px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+
+  .login-visual-editorial .login-visual-grid {
+    background-image:
+      linear-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+    background-size: 36px 36px;
+    mask-image: radial-gradient(circle at 45% 45%, rgba(0, 0, 0, 0.85) 0%, transparent 78%);
+  }
+
+  .login-showcase-inner {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 520px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    color: #ffffff;
+  }
+
+  .login-showcase-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    align-self: flex-start;
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    font-size: 0.74rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    color: rgba(255, 255, 255, 0.92);
+  }
+
+  .login-showcase-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    background: #34d399;
+    box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.22);
+  }
+
+  .login-showcase-title {
+    margin: 0;
+    font-size: clamp(1.65rem, 2.5vw, 2.15rem);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    line-height: 1.14;
+    color: #ffffff;
+  }
+
+  .login-showcase-subtitle {
+    margin: -4px 0 4px;
+    font-size: 0.92rem;
+    line-height: 1.55;
+    color: rgba(226, 232, 240, 0.84);
+    max-width: 470px;
+  }
+
+  .login-showcase-card {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 16px;
+    padding: 18px;
+    backdrop-filter: blur(10px);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.14),
+      0 18px 36px -14px rgba(9, 18, 36, 0.45);
+  }
+
+  .login-showcase-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding-bottom: 12px;
+    margin-bottom: 12px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  }
+
+  .login-showcase-card-title {
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    color: #ffffff;
+  }
+
+  .login-showcase-card-tag {
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: #dbeafe;
+  }
+
+  .login-showcase-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .login-showcase-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: rgba(15, 29, 54, 0.32);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  .login-showcase-item-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    background: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    color: #dbeafe;
+  }
+
+  .login-showcase-item-icon .material-symbols-outlined {
+    font-size: 18px;
+  }
+
+  .login-showcase-item-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .login-showcase-item-copy strong {
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: #ffffff;
+    line-height: 1.25;
+  }
+
+  .login-showcase-item-copy span {
+    font-size: 0.77rem;
+    line-height: 1.42;
+    color: rgba(226, 232, 240, 0.8);
+  }
+
+  .login-showcase-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 16px;
+    padding-top: 2px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: rgba(219, 234, 254, 0.82);
+  }
+
+  .login-showcase-footer > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .login-showcase-footer .material-symbols-outlined {
+    font-size: 15px;
+    color: #93c5fd;
+  }
+
   @media (max-width: 640px) {
     .aia-review-card-preview {
       display: none;
