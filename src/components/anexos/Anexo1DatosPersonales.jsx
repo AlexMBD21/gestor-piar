@@ -12,21 +12,11 @@ export default function Anexo1DatosPersonales({ general, estudiante, handleChang
       </div>
       
       {isBlankTemplate && (
-        <div className="no-print" style={{ 
-          backgroundColor: 'rgba(236, 106, 6, 0.1)', 
-          border: '1px dashed var(--warning)', 
-          borderRadius: '8px', 
-          padding: '16px', 
-          marginBottom: '20px', 
-          display: 'flex', 
-          alignItems: 'center', 
-          gap: '12px',
-          color: 'var(--text-main)'
-        }}>
-          <span className="material-symbols-outlined" style={{ color: 'var(--warning)', fontSize: '24px' }}>info</span>
+        <div className="anexo-blank-notice no-print">
+          <span className="material-symbols-outlined" aria-hidden="true">info</span>
           <div>
-            <strong style={{ display: 'block', marginBottom: '2px' }}>Vista de Formulario en Blanco (Solo Lectura)</strong>
-            <span style={{ fontSize: '0.9rem', color: 'var(--text-muted)' }}>
+            <strong>Vista de Formulario en Blanco (Solo Lectura)</strong>
+            <span>
               No has seleccionado ningún estudiante. Estás viendo la estructura vacía del Anexo 1. Selecciona un estudiante en el Panel de Control para poder editarlo.
             </span>
           </div>
@@ -41,7 +31,7 @@ export default function Anexo1DatosPersonales({ general, estudiante, handleChang
       </div>
 
       <h4 className="section-subtitle">Diligenciamiento</h4>
-      <div className="form-grid-2">
+      <div className="form-grid-4">
         <div className="form-group">
           <label htmlFor="anexo1-general-fechaDiligenciamiento">Fecha de Diligenciamiento</label>
           <input
@@ -90,7 +80,7 @@ export default function Anexo1DatosPersonales({ general, estudiante, handleChang
       <hr className="section-divider" />
 
       <h4 className="section-subtitle">1. Datos Personales del Estudiante</h4>
-      <div className="form-grid-3">
+      <div className="form-grid-4">
         <div className="form-group">
           <label htmlFor="anexo1-estudiante-nombres">Nombres <span className="required">*</span></label>
           <input
@@ -266,7 +256,7 @@ export default function Anexo1DatosPersonales({ general, estudiante, handleChang
         </div>
       </div>
 
-      <div className="form-grid-3" style={{ marginTop: 10 }}>
+      <div className="form-grid-3">
         <div className="form-group">
           <label>¿Está en centro de protección?</label>
           <div className="options-group-horizontal">

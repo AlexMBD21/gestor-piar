@@ -1,9 +1,10 @@
-import { useState, useMemo, useRef } from 'react';
+import { useEffect, useState, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import gsap from 'gsap';
 import CollaborativeSection from './CollaborativeSection';
 import CustomSelect from './CustomSelect';
 import ConfirmModal from './aula-ia/ConfirmModal';
-import { prefersReducedMotion } from '../lib/motionCraft';
+import { findScrollContainer, prefersReducedMotion } from '../lib/motionCraft';
 
 const TRIMESTRE_OPTIONS = [
   { value: 'Primer Cuatrimestre', label: '1er Trimestre' },
@@ -142,6 +143,201 @@ export default function AjustesTable({ list, studentData, onUpdate, docentesElab
   const [deleteModalTrimestre, setDeleteModalTrimestre] = useState(null); // { areaId, trimestreId, label }
   const [activeTabs, setActiveTabs] = useState({}); // { [areaId]: tabIndex }
   const [customDocenteIds, setCustomDocenteIds] = useState({}); // { [areaId]: true/false }
+  const [expandedAreaIds, setExpandedAreaIds] = useState({}); // Todas contraídas por defecto
+  const [justAddedAreaId, setJustAddedAreaId] = useState(null);
+  const pendingFocusAreaIdRef = useRef(null);
+  const areaCardRefs = useRef({});
+  const areaBodyWrapRefs = useRef({});
+  const collapseMountedRef = useRef(false);
+
+  const toggleAreaExpanded = (areaId) => {
+    setExpandedAreaIds(prev => ({ ...prev, [areaId]: !prev[areaId] }));
+  };
+
+  const allAreasExpanded =
+    ajustes.length > 0 && ajustes.every(item => Boolean(expandedAreaIds[item.id]));
+
+  const handleToggleAllAreas = () => {
+    if (allAreasExpanded) {
+      setExpandedAreaIds({});
+    } else {
+      const next = {};
+      ajustes.forEach(item => {
+        next[item.id] = true;
+      });
+      setExpandedAreaIds(next);
+    }
+  };
+
+  // Animación fluida GSAP (desplegar y contraer) 100% inmune a StrictMode + overflow visible al abrir
+  useEffect(() => {
+    const tweens = [];
+    const reduced = prefersReducedMotion();
+    const isInitial = !collapseMountedRef.current;
+
+    ajustes.forEach(item => {
+      const wrapEl = areaBodyWrapRefs.current[item.id];
+      const cardEl = areaCardRefs.current[item.id];
+      if (!wrapEl) return;
+
+      const isOpen = Boolean(expandedAreaIds[item.id]);
+
+      if (isInitial || reduced) {
+        gsap.killTweensOf(wrapEl);
+        gsap.set(wrapEl, {
+          height: isOpen ? 'auto' : 0,
+          opacity: isOpen ? 1 : 0,
+          overflow: isOpen ? 'visible' : 'hidden'
+        });
+        return;
+      }
+
+      const currentH = wrapEl.offsetHeight;
+
+      if (isOpen && currentH <= 1) {
+        gsap.killTweensOf(wrapEl);
+        gsap.set(wrapEl, { height: 'auto', overflow: 'hidden' });
+        const targetH = wrapEl.scrollHeight;
+        gsap.set(wrapEl, { height: 0, opacity: 0, overflow: 'hidden' });
+
+        tweens.push(
+          gsap.to(wrapEl, {
+            height: targetH,
+            opacity: 1,
+            duration: 0.44,
+            ease: 'back.out(1.16)',
+            onComplete: () => {
+              gsap.set(wrapEl, { height: 'auto', overflow: 'visible' });
+            }
+          })
+        );
+
+        if (cardEl) {
+          tweens.push(
+            gsap.fromTo(
+              cardEl,
+              { scaleX: 1.006, scaleY: 0.986, transformOrigin: 'center top' },
+              {
+                scaleX: 1,
+                scaleY: 1,
+                duration: 0.52,
+                ease: 'elastic.out(1.05, 0.5)',
+                clearProps: 'transform'
+              }
+            )
+          );
+        }
+      } else if (!isOpen && currentH > 1) {
+        gsap.killTweensOf(wrapEl);
+        gsap.set(wrapEl, { height: currentH, overflow: 'hidden' });
+
+        tweens.push(
+          gsap.to(wrapEl, {
+            height: 0,
+            opacity: 0,
+            duration: 0.32,
+            ease: 'power3.inOut',
+            onComplete: () => {
+              if (cardEl) {
+                const bounce = gsap.fromTo(
+                  cardEl,
+                  { scaleX: 1.006, scaleY: 0.985, transformOrigin: 'center top' },
+                  {
+                    scaleX: 1,
+                    scaleY: 1,
+                    duration: 0.44,
+                    ease: 'elastic.out(1.05, 0.48)',
+                    clearProps: 'transform'
+                  }
+                );
+                tweens.push(bounce);
+              }
+            }
+          })
+        );
+      } else if (!isOpen) {
+        gsap.set(wrapEl, { height: 0, opacity: 0, overflow: 'hidden' });
+      }
+    });
+
+    collapseMountedRef.current = true;
+
+    return () => {
+      tweens.forEach(tw => tw.kill());
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [expandedAreaIds, ajustes.length]);
+
+  useEffect(() => {
+    const targetId = pendingFocusAreaIdRef.current;
+    if (!targetId) return undefined;
+    const cardEl = areaCardRefs.current[targetId];
+    if (!cardEl) return undefined;
+
+    pendingFocusAreaIdRef.current = null;
+    let scrollTween = null;
+    let focusTimer = null;
+    let highlightTimer = null;
+
+    const rafId = window.requestAnimationFrame(() => {
+      const scroller = findScrollContainer(cardEl);
+      const isDocScroller =
+        scroller === document.scrollingElement ||
+        scroller === document.documentElement ||
+        scroller === document.body;
+
+      const quickNav = document.querySelector('.anexo-quick-nav');
+      const quickNavBottom = quickNav ? quickNav.getBoundingClientRect().bottom : 120;
+      const scrollerTop = isDocScroller ? 0 : scroller.getBoundingClientRect().top;
+      const visibleHeight = isDocScroller
+        ? window.innerHeight || document.documentElement.clientHeight
+        : scroller.clientHeight;
+
+      // Posicionar la nueva área cómodamente debajo de AnexoQuickNav
+      const safeTopClearance = Math.max(140, quickNavBottom - scrollerTop + 28);
+      const desiredTop = Math.min(safeTopClearance + 24, Math.round(visibleHeight * 0.28));
+
+      const currentScroll = isDocScroller ? window.scrollY : scroller.scrollTop;
+      const cardRect = cardEl.getBoundingClientRect();
+      const rawGoal = currentScroll + (cardRect.top - scrollerTop) - desiredTop;
+      const maxScroll = Math.max(0, scroller.scrollHeight - visibleHeight);
+      const goalScroll = Math.max(0, Math.min(rawGoal, maxScroll));
+
+      if (prefersReducedMotion()) {
+        if (isDocScroller) window.scrollTo(0, goalScroll);
+        else scroller.scrollTop = goalScroll;
+      } else if (Math.abs(goalScroll - currentScroll) >= 4) {
+        const proxy = { y: currentScroll };
+        scrollTween = gsap.to(proxy, {
+          y: goalScroll,
+          duration: 0.72,
+          ease: 'power3.out',
+          onUpdate: () => {
+            if (isDocScroller) window.scrollTo(0, proxy.y);
+            else scroller.scrollTop = proxy.y;
+          }
+        });
+      }
+
+      const firstControl = cardEl.querySelector('.ajuste-toolbar-field--area .custom-select-trigger, .ajuste-toolbar-field--area input');
+      focusTimer = window.setTimeout(() => {
+        if (firstControl && typeof firstControl.focus === 'function') {
+          firstControl.focus({ preventScroll: true });
+        }
+      }, prefersReducedMotion() ? 40 : 420);
+
+      highlightTimer = window.setTimeout(() => {
+        setJustAddedAreaId((curr) => (curr === targetId ? null : curr));
+      }, 1900);
+    });
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      if (scrollTween) scrollTween.kill();
+      if (focusTimer) window.clearTimeout(focusTimer);
+      if (highlightTimer) window.clearTimeout(highlightTimer);
+    };
+  }, [ajustes.length]);
 
   // Combinar el catálogo guardado con cualquier área/asignatura que ya venga en el PIAR actual
   const effectiveAreasCatalog = useMemo(() => {
@@ -283,8 +479,9 @@ export default function AjustesTable({ list, studentData, onUpdate, docentesElab
       handleUpdate(updatedAjustes);
     } else if (!editingAreaOriginalName && !targetRowIdForNewArea) {
       // Si se crea una nueva área desde el botón principal, agregarla directamente al inicio (arriba) de la tabla
+      const newAreaId = 'ar-' + Date.now();
       const newAjuste = {
-        id: 'ar-' + Date.now(),
+        id: newAreaId,
         area: trimmedArea,
         asignatura: finalAsignaturas[0] || '',
         docente: suggestedDocentes.length === 1 ? suggestedDocentes[0] : '',
@@ -299,6 +496,9 @@ export default function AjustesTable({ list, studentData, onUpdate, docentesElab
           }
         ]
       };
+      pendingFocusAreaIdRef.current = newAreaId;
+      setExpandedAreaIds(prev => ({ ...prev, [newAreaId]: true }));
+      setJustAddedAreaId(newAreaId);
       handleUpdate([newAjuste, ...ajustes]);
       handleCloseAreaModal();
     }
@@ -330,8 +530,9 @@ export default function AjustesTable({ list, studentData, onUpdate, docentesElab
   };
 
   const handleAddField = () => {
+    const newAreaId = 'ar-' + Date.now();
     const newAjuste = {
-      id: 'ar-' + Date.now(),
+      id: newAreaId,
       area: '',
       asignatura: '',
       docente: suggestedDocentes.length === 1 ? suggestedDocentes[0] : '',
@@ -347,7 +548,10 @@ export default function AjustesTable({ list, studentData, onUpdate, docentesElab
       ]
     };
 
-    // Insertar arriba (al inicio) para que el docente lo visualice y diligencie de inmediato
+    // Insertar arriba (al inicio), expandirla automáticamente y señalarla con scroll suave
+    pendingFocusAreaIdRef.current = newAreaId;
+    setExpandedAreaIds(prev => ({ ...prev, [newAreaId]: true }));
+    setJustAddedAreaId(newAreaId);
     const updated = [newAjuste, ...ajustes];
     handleUpdate(updated);
   };
@@ -448,7 +652,14 @@ export default function AjustesTable({ list, studentData, onUpdate, docentesElab
 
   const handleConfirmDelete = () => {
     if (deleteModalAjuste) {
-      const updated = ajustes.filter(item => item.id !== deleteModalAjuste);
+      const removedId = deleteModalAjuste;
+      const updated = ajustes.filter(item => item.id !== removedId);
+      setExpandedAreaIds(prev => {
+        if (!prev[removedId]) return prev;
+        const next = { ...prev };
+        delete next[removedId];
+        return next;
+      });
       handleUpdate(updated);
       setDeleteModalAjuste(null);
     }
@@ -457,20 +668,44 @@ export default function AjustesTable({ list, studentData, onUpdate, docentesElab
   return (
     <CollaborativeSection sectionKey="anexo2-ajustes" className="print-page">
       <div className="card-title-container" style={{ flexWrap: 'wrap', gap: '10px' }}>
-        <h3 className="card-title">6. Ajustes Razonables</h3>
+        <h3 className="card-title">
+          6. Ajustes Razonables
+          {ajustes.length > 0 && (
+            <span className="aia-materials-count-pill aia-tabular">{ajustes.length}</span>
+          )}
+        </h3>
         <div className="no-print" style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+          {ajustes.length >= 2 && (
+            <button
+              type="button"
+              className="btn-md3-outlined btn-sm"
+              onClick={handleToggleAllAreas}
+              title={allAreasExpanded ? 'Contraer todas las áreas' : 'Expandir todas las áreas'}
+            >
+              <span className="material-symbols-outlined" style={{ fontSize: '17px' }}>
+                {allAreasExpanded ? 'unfold_less' : 'unfold_more'}
+              </span>
+              <span>{allAreasExpanded ? 'Contraer' : 'Expandir'}</span>
+            </button>
+          )}
           <button
             type="button"
             className="btn-md3-outlined btn-sm"
             onClick={() => handleOpenAreaModal(null, null)}
-            title="Crear nueva área o asociar asignaturas a un área"
+            title="Crear nueva área o asociar asignaturas"
           >
-            <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>category</span>
-            <span>Crear / Área y Asignaturas</span>
+            <span className="material-symbols-outlined" style={{ fontSize: '17px' }}>category</span>
+            <span>Catálogo</span>
           </button>
-          <button type="button" id="btn-add-ajuste" className="btn-md3-filled btn-sm" onClick={handleAddField}>
-            <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>add</span>
-            <span>Agregar Área al PIAR</span>
+          <button
+            type="button"
+            id="btn-add-ajuste"
+            className="btn-md3-filled btn-sm"
+            onClick={handleAddField}
+            title="Agregar nueva área al PIAR"
+          >
+            <span className="material-symbols-outlined" style={{ fontSize: '17px' }}>add</span>
+            <span>Nueva área</span>
           </button>
         </div>
       </div>
@@ -523,10 +758,90 @@ export default function AjustesTable({ list, studentData, onUpdate, docentesElab
               evaluacion: ''
             };
 
+            const isExpanded = Boolean(expandedAreaIds[item.id]);
+            const filledFieldsCount = [
+              currentTrimestre.objetivos,
+              currentTrimestre.barreras,
+              currentTrimestre.ajustes,
+              currentTrimestre.evaluacion
+            ].filter(v => String(v || '').trim().length > 0).length;
+            const summaryTitle = item.area
+              ? item.asignatura
+                ? `${item.area} · ${item.asignatura}`
+                : item.area
+              : 'Nueva área (sin seleccionar)';
+
             return (
-              <div key={item.id} className="ajuste-area-card">
-                {/* Barra horizontal superior de datos del Área, Docente y Trimestres */}
-                <div className="ajuste-area-toolbar no-print">
+              <div
+                key={item.id}
+                ref={(el) => {
+                  if (el) areaCardRefs.current[item.id] = el;
+                  else delete areaCardRefs.current[item.id];
+                }}
+                className={`ajuste-area-card ${isExpanded ? 'is-expanded' : 'is-collapsed'} ${justAddedAreaId === item.id ? 'anexo-card-just-added' : ''}`}
+              >
+                {/* Cabecera compacta contraíble (1 línea escaneable en 2 segundos) */}
+                <div className="ajuste-area-summary-bar no-print">
+                  <button
+                    type="button"
+                    className="ajuste-area-summary-trigger"
+                    onClick={() => toggleAreaExpanded(item.id)}
+                    aria-expanded={isExpanded}
+                    title={isExpanded ? `Contraer ${summaryTitle}` : `Expandir y editar ${summaryTitle}`}
+                  >
+                    <span className="ajuste-summary-chevron-box" aria-hidden="true">
+                      <span className={`material-symbols-outlined aia-chevron-rotatable ${isExpanded ? 'is-open' : ''}`}>
+                        expand_more
+                      </span>
+                    </span>
+                    <div className="ajuste-summary-main">
+                      <strong className={`ajuste-summary-title ${!item.area ? 'is-empty' : ''}`}>
+                        {summaryTitle}
+                      </strong>
+                      {item.docente && (
+                        <span className="ajuste-summary-docente">
+                          <span className="material-symbols-outlined" aria-hidden="true">person</span>
+                          <span>{item.docente}</span>
+                        </span>
+                      )}
+                    </div>
+                    <div className="ajuste-summary-badges">
+                      <span className="ajuste-summary-pill aia-tabular">
+                        {item.trimestres.length} {item.trimestres.length === 1 ? 'trim.' : 'trims.'}
+                      </span>
+                      <span
+                        className={`ajuste-summary-pill aia-tabular ${
+                          filledFieldsCount === 4 ? 'is-complete' : filledFieldsCount > 0 ? 'is-partial' : 'is-empty'
+                        }`}
+                        title={`${filledFieldsCount} de 4 campos diligenciados en el periodo activo`}
+                      >
+                        {filledFieldsCount === 4 ? '✓ 4/4' : `${filledFieldsCount}/4`}
+                      </span>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    className="btn-delete-area-card"
+                    onClick={() => handleDeleteRequest(item.id)}
+                    title="Eliminar esta área del PIAR"
+                    aria-label={`Eliminar ${summaryTitle}`}
+                  >
+                    <span className="material-symbols-outlined">delete</span>
+                  </button>
+                </div>
+
+                {/* Cuerpo desplegable con selectores, periodos y 4 campos */}
+                <div
+                  ref={(el) => {
+                    if (el) areaBodyWrapRefs.current[item.id] = el;
+                    else delete areaBodyWrapRefs.current[item.id];
+                  }}
+                  className={`ajuste-area-collapse-wrap ${isExpanded ? 'is-open' : 'is-collapsed'}`}
+                  aria-hidden={!isExpanded}
+                >
+                  {/* Barra horizontal superior de datos del Área, Docente y Trimestres */}
+                  <div className="ajuste-area-toolbar no-print">
                   <div className="ajuste-toolbar-left">
                     {/* Área */}
                     <div className="ajuste-toolbar-field ajuste-toolbar-field--area">
@@ -637,16 +952,6 @@ export default function AjustesTable({ list, studentData, onUpdate, docentesElab
                       )}
                     </div>
                   </div>
-
-                  {/* Botón Eliminar Área a la derecha de la fila superior */}
-                  <button
-                    type="button"
-                    className="btn-delete-area-card"
-                    onClick={() => handleDeleteRequest(item.id)}
-                    title="Eliminar esta área del PIAR"
-                  >
-                    <span className="material-symbols-outlined">delete</span>
-                  </button>
                 </div>
 
                 {/* Fila 2: Trimestres Debajo (Barra horizontal dedicada con libertad de elección) */}
@@ -746,6 +1051,7 @@ export default function AjustesTable({ list, studentData, onUpdate, docentesElab
                       rows={4}
                     />
                   </div>
+                </div>
                 </div>
 
                 {/* Vista de Impresión Oficial: Preservada */}

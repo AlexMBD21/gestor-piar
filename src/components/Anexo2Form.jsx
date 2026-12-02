@@ -67,21 +67,11 @@ export default function Anexo2Form({ switchTab }) {
         </div>
 
         {isBlankTemplate && (
-          <div className="no-print" style={{ 
-            backgroundColor: 'rgba(236, 106, 6, 0.1)', 
-            border: '1px dashed var(--warning)', 
-            borderRadius: '8px', 
-            padding: '16px', 
-            marginBottom: '20px', 
-            display: 'flex', 
-            alignItems: 'center', 
-            gap: '12px',
-            color: 'var(--text-main)'
-          }}>
-            <span className="material-symbols-outlined" style={{ color: 'var(--warning)', fontSize: '24px' }}>info</span>
+          <div className="anexo-blank-notice no-print">
+            <span className="material-symbols-outlined" aria-hidden="true">info</span>
             <div>
-              <strong style={{ display: 'block', marginBottom: '2px' }}>Vista de Formulario en Blanco (Solo Lectura)</strong>
-              <span style={{ fontSize: '0.9rem', color: 'var(--text-muted)' }}>
+              <strong>Vista de Formulario en Blanco (Solo Lectura)</strong>
+              <span>
                 No has seleccionado ningún estudiante. Estás viendo la estructura vacía del Anexo 2. Selecciona un estudiante en el Panel de Control para poder editarlo.
               </span>
             </div>
@@ -149,7 +139,7 @@ export default function Anexo2Form({ switchTab }) {
           {/* 1. Datos de Elaboración */}
           <div id="anexo2-sec-general" className="anexo-section-anchor">
             <h5 className="section-subtitle">Datos de Elaboración</h5>
-            <div className="form-grid-3">
+            <div className="form-grid-4">
               <div className="form-group">
                 <label htmlFor="anexo2-general-fechaElaboracion">Fecha de Elaboración</label>
                 <input
@@ -193,7 +183,7 @@ export default function Anexo2Form({ switchTab }) {
                   onChange={e => handleGeneralChange('jornada', e.target.value)}
                 />
               </div>
-              <div className="form-group col-span-2">
+              <div className="form-group col-span-4">
                 <label htmlFor="anexo2-general-docentesElaboran">Docentes que elaboran</label>
                 <input
                   type="text"
