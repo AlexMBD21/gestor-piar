@@ -1150,6 +1150,11 @@ export default function AulaAdaptativaSuite({
                   }
                 : null
             }
+            onEditUniversity={
+              profile.isUniversity
+                ? () => openEditUniversityModal(activeStudent, 2)
+                : null
+            }
           />
 
           {/* BLOQUE 2 (DEBAJO DEL BOTÓN): Lista Acordeón de Paquetes por Materia / Área */}
@@ -1313,6 +1318,15 @@ export default function AulaAdaptativaSuite({
             );
           }
         }}
+      />
+
+      {/* Modal de edición rápida de cursos / perfil universitario desde Estudio Docente */}
+      <UniversityStudentModal
+        isOpen={universityModalState.isOpen}
+        onClose={closeUniversityModal}
+        editingStudent={universityModalState.editingStudent}
+        initialStep={universityModalState.initialStep}
+        onSave={handleSaveUniversityStudent}
       />
 
       {/* Modal de confirmación antes de eliminar un material */}

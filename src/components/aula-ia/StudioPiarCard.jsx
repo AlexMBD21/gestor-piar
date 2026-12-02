@@ -47,12 +47,14 @@ export default function StudioPiarCard({
   activeCourseDoc = null,
   isAnalyzingCourseDoc = false,
   onSaveCourseDoc = null,
-  onRemoveCourseDoc = null
+  onRemoveCourseDoc = null,
+  onEditUniversity = null
 }) {
   const isUniversity = Boolean(profile?.isUniversity);
   const fileInputRef = useRef(null);
   const [docError, setDocError] = useState('');
   const [isPasteOpen, setIsPasteOpen] = useState(false);
+  const [isDraggingFile, setIsDraggingFile] = useState(false);
   const [pasteTitle, setPasteTitle] = useState('');
   const [pasteText, setPasteText] = useState('');
   const [docPlanCollapsed, setDocPlanCollapsed] = useState(false);
@@ -99,9 +101,7 @@ export default function StudioPiarCard({
     });
   };
 
-  const handleFileChange = async (event) => {
-    const file = event.target.files?.[0];
-    event.target.value = '';
+  const processStudyFile = async (file) => {
     if (!file) return;
     setDocError('');
     const result = await readStudyDocumentFile(file);
@@ -111,6 +111,34 @@ export default function StudioPiarCard({
     }
     setIsPasteOpen(false);
     if (onSaveCourseDoc) onSaveCourseDoc(result.doc);
+  };
+
+  const handleFileChange = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    await processStudyFile(file);
+  };
+
+  const handleDragOverDoc = (event) => {
+    if (activeCourseDoc || isGenerating) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (!isDraggingFile) setIsDraggingFile(true);
+  };
+
+  const handleDragLeaveDoc = (event) => {
+    if (!isDraggingFile) return;
+    if (event.currentTarget.contains(event.relatedTarget)) return;
+    setIsDraggingFile(false);
+  };
+
+  const handleDropDoc = async (event) => {
+    if (activeCourseDoc || isGenerating) return;
+    event.preventDefault();
+    event.stopPropagation();
+    setIsDraggingFile(false);
+    const file = event.dataTransfer?.files?.[0];
+    await processStudyFile(file);
   };
 
   const handleSavePastedDoc = () => {
@@ -163,6 +191,20 @@ export default function StudioPiarCard({
         </div>
 
         <div className="aia-dna-header-actions">
+          {isUniversity && onEditUniversity && (
+            <button
+              type="button"
+              className="aia-analysis-mini-btn"
+              onClick={onEditUniversity}
+              disabled={isGenerating}
+              title="Editar cursos, metas y criterios DUA de este estudiante universitario"
+            >
+              <span className="material-symbols-outlined aia-icon-15" aria-hidden="true">
+                edit
+              </span>
+              <span>Editar cursos</span>
+            </button>
+          )}
           <span
             className="aia-status-badge readonly aia-tabular"
             title={
@@ -479,7 +521,10 @@ export default function StudioPiarCard({
           <div
             className={`aia-study-doc-panel ${
               isDocMismatch ? 'is-mismatch' : isDocVerified ? 'is-verified' : ''
-            }`}
+            } ${isDraggingFile ? 'is-dragover' : ''}`}
+            onDragOver={handleDragOverDoc}
+            onDragLeave={handleDragLeaveDoc}
+            onDrop={handleDropDoc}
           >
             <input
               ref={fileInputRef}
@@ -666,9 +711,9 @@ export default function StudioPiarCard({
                   <div className="aia-study-doc-copy">
                     <strong>Material de estudio · {activeArea.displayArea}</strong>
                     <p>
-                      Sube el documento guía (PDF, imagen o TXT) o pega apuntes del curso. El Agente
-                      IA verificará que pertenezca al área y definirá cómo adaptarlo según los
-                      criterios DUA antes de generar.
+                      {isDraggingFile
+                        ? 'Suelta aquí el archivo (PDF, imagen o TXT) para verificarlo con IA.'
+                        : 'Arrastra o adjunta un PDF, imagen o TXT, o pega apuntes. La IA verificará su coherencia con el curso antes de generar.'}
                     </p>
                   </div>
                 </div>
@@ -703,40 +748,51 @@ export default function StudioPiarCard({
               </div>
             )}
 
-            {isPasteOpen && !activeCourseDoc && (
-              <div className="aia-study-doc-paste-box">
-                <input
-                  type="text"
-                  className="aia-uni-input"
-                  placeholder={`Título del material (ej. Guía Unidad 2 - ${activeArea.displayArea})`}
-                  value={pasteTitle}
-                  onChange={(e) => setPasteTitle(e.target.value)}
-                />
-                <textarea
-                  rows={4}
-                  className="aia-uni-textarea"
-                  placeholder="Pega aquí el contenido, lectura o apuntes del curso que la IA debe verificar y adaptar..."
-                  value={pasteText}
-                  onChange={(e) => setPasteText(e.target.value)}
-                />
-                <div className="aia-study-doc-paste-footer">
-                  <button
-                    type="button"
-                    className="aia-btn-secondary aia-btn-sm"
-                    onClick={() => setIsPasteOpen(false)}
-                  >
-                    Cancelar
-                  </button>
-                  <button
-                    type="button"
-                    className="aia-btn-primary aia-btn-sm"
-                    onClick={handleSavePastedDoc}
-                  >
-                    <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>
-                      manage_search
-                    </span>
-                    <span>Adjuntar y verificar</span>
-                  </button>
+            {!activeCourseDoc && (
+              <div
+                className={`aia-collapse-shell ${isPasteOpen ? 'is-open' : 'is-collapsed'}`}
+                aria-hidden={!isPasteOpen}
+              >
+                <div className="aia-collapse-inner">
+                  <div className="aia-study-doc-paste-box">
+                    <input
+                      type="text"
+                      className="aia-uni-input"
+                      placeholder={`Título del material (ej. Guía Unidad 2 - ${activeArea.displayArea})`}
+                      value={pasteTitle}
+                      onChange={(e) => setPasteTitle(e.target.value)}
+                      tabIndex={isPasteOpen ? 0 : -1}
+                    />
+                    <textarea
+                      rows={4}
+                      className="aia-uni-textarea"
+                      placeholder="Pega aquí el contenido, lectura o apuntes del curso que la IA debe verificar y adaptar..."
+                      value={pasteText}
+                      onChange={(e) => setPasteText(e.target.value)}
+                      tabIndex={isPasteOpen ? 0 : -1}
+                    />
+                    <div className="aia-study-doc-paste-footer">
+                      <button
+                        type="button"
+                        className="aia-btn-secondary aia-btn-sm"
+                        onClick={() => setIsPasteOpen(false)}
+                        tabIndex={isPasteOpen ? 0 : -1}
+                      >
+                        Cancelar
+                      </button>
+                      <button
+                        type="button"
+                        className="aia-btn-primary aia-btn-sm"
+                        onClick={handleSavePastedDoc}
+                        tabIndex={isPasteOpen ? 0 : -1}
+                      >
+                        <span className="material-symbols-outlined aia-icon-16" aria-hidden="true">
+                          manage_search
+                        </span>
+                        <span>Adjuntar y verificar</span>
+                      </button>
+                    </div>
+                  </div>
                 </div>
               </div>
             )}
