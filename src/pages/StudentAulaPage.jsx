@@ -39,10 +39,12 @@ export default function StudentAulaPage() {
       return null;
     }
   });
+  const [initialSlideRequest, setInitialSlideRequest] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
   const didAutoRefreshRef = useRef(false);
   const didAnimateKpisRef = useRef(false);
   const pageShellRef = useRef(null);
+  const scrollViewportRef = useRef(null);
   const homeMainRef = useRef(null);
   const { isFullscreen, toggleFullscreen: handleToggleFullscreen } = useFullscreenToggle(
     pageShellRef,
@@ -56,6 +58,15 @@ export default function StudentAulaPage() {
     } catch {
       // Ignorar
     }
+    const resetScrollTop = () => {
+      if (scrollViewportRef.current) {
+        scrollViewportRef.current.scrollTop = 0;
+      }
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    };
+    resetScrollTop();
+    const rafId = window.requestAnimationFrame(resetScrollTop);
+    return () => window.cancelAnimationFrame(rafId);
   }, [selectedPkgId]);
 
   // Hidratar inmediatamente desde la sesión del estudiante
@@ -173,8 +184,7 @@ export default function StudentAulaPage() {
       cards.length > 0
         ? Math.round(cards.reduce((acc, c) => acc + c.metrics.overallPct, 0) / cards.length)
         : 0;
-    const totalReviews = cards.reduce((acc, c) => acc + c.metrics.reviewSlidesCount, 0);
-    return { cards, completedCount, avgProgress, totalReviews };
+    return { cards, completedCount, avgProgress };
   }, [publishedPackages, activityByPackage]);
 
   const handleManualRefresh = async () => {
@@ -184,8 +194,20 @@ export default function StudentAulaPage() {
     setRefreshing(false);
   };
 
-  const handleSelectPackage = (pkgId) => {
-    runViewTransition(() => setSelectedPkgId(pkgId));
+  const handleSelectPackage = (pkgId, reviewSlideIndex = null) => {
+    try {
+      window.sessionStorage.removeItem('piar_student_active_module');
+    } catch {
+      // Ignorar restricciones de almacenamiento
+    }
+    runViewTransition(() => {
+      if (pkgId && typeof reviewSlideIndex === 'number') {
+        setInitialSlideRequest({ slideIndex: reviewSlideIndex, nonce: Date.now() });
+      } else {
+        setInitialSlideRequest(null);
+      }
+      setSelectedPkgId(pkgId);
+    });
   };
 
   const isHomeView = !activePkg;
@@ -255,22 +277,6 @@ export default function StudentAulaPage() {
           </button>
 
           <div className="aia-student-bar-actions">
-            <div
-              className="header-role-chip is-student"
-              title={
-                studentProfile.grado
-                  ? `Estudiante · ${studentProfile.nombreCompleto} (Grado ${studentProfile.grado})`
-                  : `Estudiante · ${studentProfile.nombreCompleto}`
-              }
-            >
-              <span className="header-role-avatar" aria-hidden="true">
-                <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>
-                  school
-                </span>
-              </span>
-              <span className="header-role-label">Estudiante</span>
-            </div>
-
             <button
               type="button"
               className="aia-student-logout-btn"
@@ -290,7 +296,7 @@ export default function StudentAulaPage() {
       </header>
       )}
 
-      <div className="aia-student-scroll-viewport">
+      <div ref={scrollViewportRef} className="aia-student-scroll-viewport">
         <div className="aia-student-page-inner">
 
         {/* VISTA A: Portada "Mi Aula" (Tablero de todas las materias asociadas a su documento) */}
@@ -332,19 +338,6 @@ export default function StudentAulaPage() {
                 </div>
               </div>
             </section>
-
-            {dashboardStats.totalReviews > 0 && (
-              <div className="aia-student-review-notice">
-                <span className="material-symbols-outlined">bookmark</span>
-                <span>
-                  Tienes <strong>{dashboardStats.totalReviews}</strong>{' '}
-                  {dashboardStats.totalReviews === 1
-                    ? 'lámina marcada'
-                    : 'láminas marcadas'}{' '}
-                  para repasar. Entra a tu materia para fortalecerlas.
-                </span>
-              </div>
-            )}
 
             {publishedPackages.length === 0 && (!aulaReady || refreshing) ? (
               <div className="aia-student-subjects-section" role="status" aria-live="polite" aria-label="Cargando materias asignadas">
@@ -473,15 +466,40 @@ export default function StudentAulaPage() {
                           <span className={metrics.quizDone ? 'done' : ''}>
                             {metrics.quizDone ? '✓ Examen' : 'Examen'}
                           </span>
-                          {metrics.reviewSlidesCount > 0 && (
-                            <span className="aia-chip-review">
-                              <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>
-                                bookmark
-                              </span>
-                              {metrics.reviewSlidesCount} por repasar
-                            </span>
-                          )}
                         </div>
+
+                        {metrics.reviewSlidesCount > 0 && (
+                          <button
+                            type="button"
+                            className="aia-card-review-bar aia-tabular"
+                            onClick={() =>
+                              handleSelectPackage(pkg.id, metrics.reviewSlideIndices?.[0] ?? 0)
+                            }
+                            title={`Ir directo a repasar en ${pkg.subject}`}
+                          >
+                            <span className="aia-card-review-bar-left">
+                              <span className="aia-card-review-icon" aria-hidden="true">
+                                <span className="material-symbols-outlined aia-icon-14">
+                                  bookmark
+                                </span>
+                              </span>
+                              <span className="aia-card-review-label">
+                                {metrics.reviewSlidesCount === 1
+                                  ? '1 lámina por repasar'
+                                  : `${metrics.reviewSlidesCount} láminas por repasar`}
+                              </span>
+                            </span>
+                            <span className="aia-card-review-bar-cta">
+                              <span>Repasar</span>
+                              <span
+                                className="material-symbols-outlined aia-icon-14 aia-review-subject-arrow"
+                                aria-hidden="true"
+                              >
+                                arrow_forward
+                              </span>
+                            </span>
+                          </button>
+                        )}
 
                         <button
                           type="button"
@@ -517,6 +535,7 @@ export default function StudentAulaPage() {
               onSelectPackage={handleSelectPackage}
               onBackToSubjects={() => handleSelectPackage(null)}
               onSignOutStudent={signOut}
+              initialSlideRequest={initialSlideRequest}
             />
           </main>
         )}

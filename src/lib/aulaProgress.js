@@ -58,18 +58,33 @@ export function computePackageMetrics(pkg, activity, { includeReviewCount = fals
     status = 'progress';
   }
 
-  let reviewSlidesCount = 0;
+  let reviewSlideIndices = [];
   if (includeReviewCount && pkg?.id && typeof window !== 'undefined') {
     try {
       const raw = window.localStorage.getItem(`piar_slide_mastery_${pkg.id}`);
       if (raw) {
         const map = JSON.parse(raw);
-        reviewSlidesCount = Object.values(map).filter((v) => v === 'review').length;
+        if (Array.isArray(pkg?.slides) && pkg.slides.length > 0) {
+          reviewSlideIndices = pkg.slides
+            .map((slide, idx) => ({
+              idx,
+              key: String(slide?.step || idx + 1)
+            }))
+            .filter(({ key }) => map[key] === 'review')
+            .map(({ idx }) => idx);
+        } else {
+          reviewSlideIndices = Object.entries(map)
+            .filter(([, value]) => value === 'review')
+            .map(([key]) => Math.max(0, Number(key) - 1))
+            .filter((n) => !Number.isNaN(n))
+            .sort((a, b) => a - b);
+        }
       }
     } catch {
       // Ignorar restricciones de almacenamiento
     }
   }
+  const reviewSlidesCount = reviewSlideIndices.length;
 
   return {
     totalSlides,
@@ -90,6 +105,7 @@ export function computePackageMetrics(pkg, activity, { includeReviewCount = fals
     bestQuizPct,
     overallPct,
     status,
-    reviewSlidesCount
+    reviewSlidesCount,
+    reviewSlideIndices
   };
 }

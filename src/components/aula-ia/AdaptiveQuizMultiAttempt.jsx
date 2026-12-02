@@ -44,6 +44,7 @@ export default function AdaptiveQuizMultiAttempt({
     () => attempts[attempts.length - 1] || null
   );
   const [isTakingNewAttempt, setIsTakingNewAttempt] = useState(() => attempts.length === 0);
+  const userStartedAttemptRef = useRef(false);
   const startTimeRef = useRef(Date.now());
 
   const stopSpeech = () => {
@@ -57,6 +58,34 @@ export default function AdaptiveQuizMultiAttempt({
       stopSpeaking();
     };
   }, []);
+
+  // Si los intentos llegan de forma asíncrona (hidratación local/nube) o cambia el paquete,
+  // mostrar automáticamente los resultados salvo que el estudiante haya pulsado "Intentar de nuevo"
+  useEffect(() => {
+    userStartedAttemptRef.current = false;
+    if (attempts.length > 0) {
+      setLastSubmittedAttempt(attempts[attempts.length - 1]);
+      setIsTakingNewAttempt(false);
+    } else {
+      setLastSubmittedAttempt(null);
+      setIsTakingNewAttempt(true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pkg?.id]);
+
+  const latestActivityAttempt = attempts.length > 0 ? attempts[attempts.length - 1] : null;
+  const latestActivityAttemptNumber = latestActivityAttempt?.attemptNumber ?? 0;
+
+  useEffect(() => {
+    if (isMirrorPreview) return;
+    if (latestActivityAttempt && !userStartedAttemptRef.current) {
+      setLastSubmittedAttempt((prev) =>
+        prev?.attemptNumber === latestActivityAttemptNumber ? prev : latestActivityAttempt
+      );
+      setIsTakingNewAttempt(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [latestActivityAttemptNumber, isMirrorPreview]);
 
   const displayedAttempt = lastSubmittedAttempt || attempts[attempts.length - 1];
   const isInReviewMode = !isTakingNewAttempt && !isMirrorPreview && Boolean(displayedAttempt);
@@ -120,10 +149,19 @@ export default function AdaptiveQuizMultiAttempt({
   const handleStartNewAttempt = () => {
     if (!canRetry) return;
     stopSpeech();
+    userStartedAttemptRef.current = true;
     setSelectedAnswers({});
     setCurrentQIdx(0);
     startTimeRef.current = Date.now();
     setIsTakingNewAttempt(true);
+  };
+
+  const handleBackToResults = () => {
+    if (attempts.length === 0) return;
+    stopSpeech();
+    userStartedAttemptRef.current = false;
+    setLastSubmittedAttempt(attempts[attempts.length - 1]);
+    setIsTakingNewAttempt(false);
   };
 
   const handleToggleSpeakQuestion = () => {
@@ -154,6 +192,7 @@ export default function AdaptiveQuizMultiAttempt({
     );
     const createdAttempt = submitQuizAttempt(pkg, selectedAnswers, durationSec);
     if (createdAttempt) {
+      userStartedAttemptRef.current = false;
       setLastSubmittedAttempt(createdAttempt);
       setIsTakingNewAttempt(false);
     }
@@ -212,9 +251,26 @@ export default function AdaptiveQuizMultiAttempt({
               Vista previa · {questions.length} preguntas ({maxAttempts} intentos)
             </span>
           ) : (
-            <span className="aia-badge-soft aia-tabular">
-              Intentos: {attemptsUsed} de {maxAttempts}
-            </span>
+            <>
+              <span className="aia-badge-soft aia-tabular">
+                {isTakingNewAttempt
+                  ? `Intento ${Math.min(attemptsUsed + 1, maxAttempts)} de ${maxAttempts}`
+                  : `Realizados: ${attemptsUsed} de ${maxAttempts}`}
+              </span>
+              {isTakingNewAttempt && attemptsUsed > 0 && (
+                <button
+                  type="button"
+                  className="aia-attempt-q-toggle"
+                  onClick={handleBackToResults}
+                  title="Ver el historial de tus intentos realizados, respuestas y pistas"
+                >
+                  <span className="material-symbols-outlined aia-icon-15" aria-hidden="true">
+                    history
+                  </span>
+                  <span className="aia-tabular">Historial ({attemptsUsed})</span>
+                </button>
+              )}
+            </>
           )}
         </div>
 
@@ -487,36 +543,90 @@ export default function AdaptiveQuizMultiAttempt({
                   </div>
                 </div>
 
-                {/* Selector de intentos solo si hay 2 o más intentos para comparar evolución */}
-                {attempts.length > 1 && (
+                {/* Historial de intentos siempre visible (realizados + cupos disponibles) */}
+                {attempts.length > 0 && (
                   <div className="aia-result-history-row">
-                    <span className="aia-attempts-strip-label">Comparar intentos:</span>
-                    <div className="aia-attempts-pills">
-                      {attempts.map((att, idx) => {
-                        const prevPct = idx > 0 ? attempts[idx - 1].percentage : null;
-                        const improved = prevPct !== null && att.percentage > prevPct;
-                        return (
-                          <button
-                            key={att.attemptNumber}
-                            type="button"
-                            onClick={() => {
-                              stopSpeech();
-                              runViewTransition(() => setLastSubmittedAttempt(att));
-                            }}
-                            className={`aia-attempt-pill aia-tabular ${
-                              displayedAttempt?.attemptNumber === att.attemptNumber ? 'active' : ''
-                            }`}
-                          >
-                            <span>Intento {att.attemptNumber}:</span>
-                            <strong>{att.percentage}%</strong>
-                            {improved && (
-                              <span className="aia-improvement-tag">
-                                +{att.percentage - prevPct}% ↑
+                    <span className="aia-attempts-strip-label">
+                      <span className="material-symbols-outlined aia-icon-15" aria-hidden="true">
+                        history
+                      </span>
+                      <span>Historial de intentos:</span>
+                    </span>
+                    <div
+                      className="aia-attempts-pills"
+                      role="tablist"
+                      aria-label="Historial de intentos del examen"
+                    >
+                      {Array.from(
+                        { length: Math.max(maxAttempts, attempts.length) },
+                        (_, slotIdx) => {
+                          const slotNumber = slotIdx + 1;
+                          const att = attempts[slotIdx] || null;
+                          if (att) {
+                            const prevPct = slotIdx > 0 ? attempts[slotIdx - 1].percentage : null;
+                            const improved = prevPct !== null && att.percentage > prevPct;
+                            const isSelected =
+                              displayedAttempt?.attemptNumber === att.attemptNumber;
+                            return (
+                              <button
+                                key={`att-${att.attemptNumber}`}
+                                type="button"
+                                role="tab"
+                                aria-selected={isSelected}
+                                onClick={() => {
+                                  stopSpeech();
+                                  runViewTransition(() => setLastSubmittedAttempt(att));
+                                }}
+                                className={`aia-attempt-pill aia-tabular ${
+                                  isSelected ? 'active' : ''
+                                }`}
+                                title={`Revisar respuestas y pistas del Intento #${att.attemptNumber} (${att.score}/${att.totalQuestions})`}
+                              >
+                                <span>Intento {att.attemptNumber}:</span>
+                                <strong>{att.percentage}%</strong>
+                                {improved && (
+                                  <span className="aia-improvement-tag">
+                                    +{att.percentage - prevPct}% ↑
+                                  </span>
+                                )}
+                              </button>
+                            );
+                          }
+
+                          const isNextAvailable = canRetry && slotNumber === attemptsUsed + 1;
+                          if (isNextAvailable) {
+                            return (
+                              <button
+                                key={`slot-${slotNumber}`}
+                                type="button"
+                                onClick={handleStartNewAttempt}
+                                className="aia-attempt-pill is-next-slot aia-tabular"
+                                title={`Iniciar Intento #${slotNumber} de ${maxAttempts}`}
+                              >
+                                <span
+                                  className="material-symbols-outlined aia-icon-14"
+                                  aria-hidden="true"
+                                >
+                                  play_arrow
+                                </span>
+                                <span>Intento {slotNumber} · Disponible</span>
+                              </button>
+                            );
+                          }
+
+                          return (
+                            <span
+                              key={`slot-${slotNumber}`}
+                              className="aia-attempt-pill is-pending-slot aia-tabular"
+                              aria-disabled="true"
+                            >
+                              <span>
+                                Intento {slotNumber} · {hasMastered ? 'No requerido' : 'Pendiente'}
                               </span>
-                            )}
-                          </button>
-                        );
-                      })}
+                            </span>
+                          );
+                        }
+                      )}
                     </div>
                   </div>
                 )}
@@ -613,6 +723,38 @@ export default function AdaptiveQuizMultiAttempt({
                         <div className="aia-collapse-inner">
                           <div className="aia-review-flat-body">
                             <p className="aia-question-text">{q.question}</p>
+
+                            {(() => {
+                              const chosenIdx = displayedAttempt.answers?.[qIdx];
+                              const hasChoice =
+                                typeof chosenIdx === 'number' &&
+                                chosenIdx >= 0 &&
+                                chosenIdx < (q.options?.length || 0);
+                              const chosenLetter = hasChoice
+                                ? String.fromCharCode(65 + chosenIdx)
+                                : null;
+                              const chosenText = hasChoice
+                                ? q.options[chosenIdx]
+                                : 'Sin respuesta registrada';
+                              return (
+                                <div
+                                  className={`aia-review-chosen-answer ${
+                                    isCorrect ? 'is-ok' : 'is-fail'
+                                  }`}
+                                >
+                                  <span
+                                    className="material-symbols-outlined aia-icon-15"
+                                    aria-hidden="true"
+                                  >
+                                    {isCorrect ? 'check_circle' : 'edit_note'}
+                                  </span>
+                                  <span>
+                                    <strong>Tu respuesta:</strong>{' '}
+                                    {chosenLetter ? `${chosenLetter} · ${chosenText}` : chosenText}
+                                  </span>
+                                </div>
+                              );
+                            })()}
 
                             <div className={`aia-review-feedback-strip ${isCorrect ? 'is-ok' : 'is-hint'}`}>
                               {isCorrect ? (

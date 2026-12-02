@@ -10,12 +10,17 @@ import AdaptiveQuizMultiAttempt from './AdaptiveQuizMultiAttempt';
 
 const VALID_STUDENT_MODULES = new Set(['slides', 'video', 'games', 'quiz']);
 
-function loadSavedStudentModule() {
+function loadSavedStudentModule(pkgId) {
+  if (!pkgId) return 'slides';
   try {
-    const saved = window.sessionStorage.getItem('piar_student_active_module');
-    if (saved && VALID_STUDENT_MODULES.has(saved)) return saved;
+    const raw = window.sessionStorage.getItem('piar_student_active_module');
+    if (!raw) return 'slides';
+    const parsed = JSON.parse(raw);
+    if (parsed?.pkgId === pkgId && VALID_STUDENT_MODULES.has(parsed?.module)) {
+      return parsed.module;
+    }
   } catch {
-    // Ignorar restricciones de almacenamiento
+    // Ignorar valores antiguos o restricciones de almacenamiento
   }
   return 'slides';
 }
@@ -31,31 +36,60 @@ export default function StudentAdaptivePortal({
   publishedPackages = [],
   onSelectPackage,
   onBackToSubjects,
-  onSignOutStudent
+  onSignOutStudent,
+  initialSlideRequest = null
 }) {
   const pkg = useMemo(() => hydrateCoherentPackage(rawPkg), [rawPkg]);
-  const [activeModule, setActiveModule] = useState(loadSavedStudentModule); // 'slides' | 'video' | 'games' | 'quiz'
-  const [remediationFocus, setRemediationFocus] = useState(null);
+  const [activeModule, setActiveModule] = useState(() =>
+    initialSlideRequest ? 'slides' : loadSavedStudentModule(rawPkg?.id)
+  ); // 'slides' | 'video' | 'games' | 'quiz'
+  const [remediationFocus, setRemediationFocus] = useState(() =>
+    initialSlideRequest
+      ? { slideIndex: initialSlideRequest.slideIndex, isSelfReview: true }
+      : null
+  );
   const [showGuide, setShowGuide] = useState(false);
   const [highlightGuide, setHighlightGuide] = useState(true);
   const portalContainerRef = useRef(null);
+  const prevPkgIdRef = useRef(pkg?.id || null);
   const { isFullscreen, toggleFullscreen: handleToggleFullscreen } = useFullscreenToggle(
     portalContainerRef
   );
 
   useEffect(() => {
+    if (!initialSlideRequest) return;
+    setActiveModule('slides');
+    setRemediationFocus({
+      slideIndex: initialSlideRequest.slideIndex,
+      isSelfReview: true,
+      nonce: initialSlideRequest.nonce
+    });
+  }, [initialSlideRequest]);
+
+  useEffect(() => {
     if (!pkg?.id) return;
     setHighlightGuide(true);
     setShowGuide(false);
-  }, [pkg?.id]);
+    if (prevPkgIdRef.current && prevPkgIdRef.current !== pkg.id) {
+      setActiveModule('slides');
+      if (!initialSlideRequest) {
+        setRemediationFocus(null);
+      }
+    }
+    prevPkgIdRef.current = pkg.id;
+  }, [pkg?.id, initialSlideRequest]);
 
   useEffect(() => {
+    if (!pkg?.id) return;
     try {
-      window.sessionStorage.setItem('piar_student_active_module', activeModule);
+      window.sessionStorage.setItem(
+        'piar_student_active_module',
+        JSON.stringify({ pkgId: pkg.id, module: activeModule })
+      );
     } catch {
       // Ignorar restricciones de almacenamiento
     }
-  }, [activeModule]);
+  }, [pkg?.id, activeModule]);
 
   if (!pkg) {
     return (

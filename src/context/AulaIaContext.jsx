@@ -313,9 +313,15 @@ export function AulaIaProvider({ children }) {
             const localAct = prev[pkgId];
             const remoteAttempts = remoteAct.attempts?.length || 0;
             const localAttempts = localAct?.attempts?.length || 0;
+            const remoteArchived = remoteAct.archivedAttempts?.length || 0;
+            const localArchived = localAct?.archivedAttempts?.length || 0;
             const remoteTs = Date.parse(remoteAct.lastInteractionAt || '') || 0;
             const localTs = Date.parse(localAct?.lastInteractionAt || '') || 0;
-            if (!localAct || remoteAttempts > localAttempts || remoteTs > localTs) {
+            const remoteWasReset = remoteArchived > localArchived;
+            const remoteIsRicherOrNewer =
+              remoteAttempts > localAttempts ||
+              (remoteAttempts === localAttempts && remoteTs > localTs);
+            if (!localAct || remoteWasReset || remoteIsRicherOrNewer) {
               next[pkgId] = remoteAct;
               changed = true;
             }
@@ -411,9 +417,15 @@ export function AulaIaProvider({ children }) {
             const localAct = prev[pkgId];
             const remoteAttempts = remoteAct.attempts?.length || 0;
             const localAttempts = localAct?.attempts?.length || 0;
+            const remoteArchived = remoteAct.archivedAttempts?.length || 0;
+            const localArchived = localAct?.archivedAttempts?.length || 0;
             const remoteTs = Date.parse(remoteAct.lastInteractionAt || '') || 0;
             const localTs = Date.parse(localAct?.lastInteractionAt || '') || 0;
-            if (!localAct || remoteAttempts >= localAttempts || remoteTs >= localTs) {
+            const remoteWasReset = remoteArchived > localArchived;
+            const remoteIsRicherOrNewer =
+              remoteAttempts > localAttempts ||
+              (remoteAttempts === localAttempts && remoteTs > localTs);
+            if (!localAct || remoteWasReset || remoteIsRicherOrNewer) {
               next[pkgId] = remoteAct;
               changed = true;
             }

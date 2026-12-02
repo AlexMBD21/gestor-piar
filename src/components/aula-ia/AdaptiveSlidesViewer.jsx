@@ -421,7 +421,7 @@ export default function AdaptiveSlidesViewer({
       className="aia-media-surface aia-ppt-shell"
     >
       {/* Banner de Foco de Refuerzo cuando llega desde un error en el examen */}
-      {remediationFocus && (
+      {remediationFocus && !remediationFocus.isSelfReview && (
         <div className="aia-remediation-focus-bar" role="status">
           <div className="aia-remediation-focus-info">
             <span className="material-symbols-outlined aia-remediation-focus-icon">
