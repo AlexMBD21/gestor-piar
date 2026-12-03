@@ -1,4 +1,5 @@
 import { normalizeGames, deriveGamesFromPackage } from '../aulaGames';
+import { enrichQuizQuestionsWithImages } from '../quizImageResolver';
 import {
   sanitizeQuizQuestions,
   resolveSubjectDomain,
@@ -205,6 +206,7 @@ Responde ÚNICAMENTE con un objeto JSON válido con la siguiente estructura exac
     {
       "id": "q1",
       "skillTag": "Nombre corto de la micro-habilidad evaluada",
+      "imageQuery": "2 a 4 palabras clave en español para ilustrar esta pregunta con un diagrama o foto educativa real (ej. corazón sistema circulatorio)",
       "question": "Enunciado claro de la pregunta adaptada",
       "options": ["Opción A", "Opción B", "Opción C", "Opción D"],
       "correctIndex": 0,
@@ -330,8 +332,8 @@ export async function generateAdaptivePackageWithGemini({
       (await invokeSecureGeminiFunction(promptText, effectiveAttachment)) ||
       (await invokeDirectGeminiFallback(promptText, effectiveAttachment, onProgress));
     if (remote?.data) {
-      onProgress?.('Validando coherencia entre diapositivas, juegos y examen...');
-      return buildCompletePackageObject({
+      onProgress?.('Validando coherencia e imágenes educativas del examen...');
+      const pkg = buildCompletePackageObject({
         profile,
         subject: finalSubject,
         topic: finalTopic,
@@ -344,6 +346,11 @@ export async function generateAdaptivePackageWithGemini({
         engineSource: `Gemini API (${remote.model})`,
         engineMode: 'gemini'
       });
+      const enrichedQuiz = await enrichQuizQuestionsWithImages(pkg.quizQuestions, {
+        subject: finalSubject,
+        topic: finalTopic
+      });
+      return { ...pkg, quizQuestions: enrichedQuiz };
     }
   }
 
@@ -358,7 +365,7 @@ export async function generateAdaptivePackageWithGemini({
     areaMatch
   });
 
-  return buildCompletePackageObject({
+  const fallbackPkg = buildCompletePackageObject({
     profile,
     subject: finalSubject,
     topic: finalTopic,
@@ -371,6 +378,11 @@ export async function generateAdaptivePackageWithGemini({
     engineSource: 'Plantilla local de respaldo (Gemini no respondió)',
     engineMode: 'local'
   });
+  const enrichedFallbackQuiz = await enrichQuizQuestionsWithImages(fallbackPkg.quizQuestions, {
+    subject: finalSubject,
+    topic: finalTopic
+  });
+  return { ...fallbackPkg, quizQuestions: enrichedFallbackQuiz };
 }
 
 function buildCompletePackageObject({

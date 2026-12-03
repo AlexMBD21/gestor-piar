@@ -6,6 +6,7 @@ import { speakTextSequence, stopSpeaking } from '../../lib/speechHelper';
 import { getScoreTone } from '../../lib/aulaProgress';
 import { prefersReducedMotion, runViewTransition } from '../../lib/motionCraft';
 import { buildStudentQuizFeedback } from '../../lib/quizFeedbackMessages';
+import { enrichQuizQuestionsWithImages } from '../../lib/quizImageResolver';
 
 const RING_RADIUS = 34;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
@@ -159,6 +160,39 @@ function QuizRevealEmblem({ phase, tier }) {
     <div className={`aia-reveal-medallion ${tier}`} aria-hidden="true">
       <span className="aia-reveal-medallion-pulse" />
       <span className="material-symbols-outlined aia-reveal-medallion-icon">{iconName}</span>
+      {/* Visor ampliado de la imagen de apoyo de la pregunta (accesibilidad DUA / baja visión) */}
+      {zoomedImage &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="aia-question-zoom-backdrop"
+            role="dialog"
+            aria-modal="true"
+            aria-label={zoomedImage.alt}
+            onClick={(event) => {
+              if (event.target === event.currentTarget) setZoomedImage(null);
+            }}
+          >
+            <div className="aia-question-zoom-card">
+              <button
+                type="button"
+                className="aia-question-zoom-close"
+                onClick={() => setZoomedImage(null)}
+                aria-label="Cerrar imagen ampliada"
+              >
+                <span className="material-symbols-outlined aia-icon-18" aria-hidden="true">
+                  close
+                </span>
+              </button>
+              <img src={zoomedImage.url} alt={zoomedImage.alt} />
+              <div className="aia-question-zoom-meta">
+                <strong>{zoomedImage.alt}</strong>
+                <span>Fuente: {zoomedImage.source}</span>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 }
@@ -202,6 +236,9 @@ export default function AdaptiveQuizMultiAttempt({
   const [isTakingNewAttempt, setIsTakingNewAttempt] = useState(() => attempts.length === 0);
   const [revealPhase, setRevealPhase] = useState('closed'); // 'closed' | 'grading' | 'reveal'
   const [isRevealAutoPressing, setIsRevealAutoPressing] = useState(false);
+  const [resolvedImagesByIdx, setResolvedImagesByIdx] = useState({});
+  const [brokenImageUrls, setBrokenImageUrls] = useState({});
+  const [zoomedImage, setZoomedImage] = useState(null);
   const revealModalRef = useRef(null);
   const confettiCanvasRef = useRef(null);
   const revealCloseRingRef = useRef(null);
@@ -416,6 +453,52 @@ export default function AdaptiveQuizMultiAttempt({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [revealPhase, displayedPct]);
+
+  // Hidrata automáticamente 1 imagen educativa por pregunta desde Wikimedia/Wikipedia
+  // si el paquete guardado aún no tiene URLs de imagen por pregunta
+  useEffect(() => {
+    if (questions.length === 0) return undefined;
+    let cancelled = false;
+    setResolvedImagesByIdx({});
+    setBrokenImageUrls({});
+    setZoomedImage(null);
+
+    const hasMissing = questions.some((q) => !q?.imageUrl);
+    if (!hasMissing) return undefined;
+
+    enrichQuizQuestionsWithImages(questions, {
+      subject: pkg?.subject || '',
+      topic: pkg?.topic || ''
+    }).then((enrichedList) => {
+      if (cancelled) return;
+      const map = {};
+      enrichedList.forEach((item, idx) => {
+        if (item?.imageUrl) {
+          map[idx] = {
+            imageUrl: item.imageUrl,
+            imageAlt: item.imageAlt || item.skillTag || `Imagen de apoyo pregunta ${idx + 1}`,
+            imageSource: item.imageSource || 'Wikimedia'
+          };
+        }
+      });
+      setResolvedImagesByIdx(map);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pkg?.id, questions.length]);
+
+  // Cierre del visor ampliado de imagen con tecla Escape
+  useEffect(() => {
+    if (!zoomedImage) return undefined;
+    const onKey = (event) => {
+      if (event.key === 'Escape') setZoomedImage(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [zoomedImage]);
 
   if (questions.length === 0) return null;
 
@@ -672,7 +755,61 @@ export default function AdaptiveQuizMultiAttempt({
               </button>
             </div>
 
-            <p className="aia-question-text aia-question-text-lg">{currentQuestion.question}</p>
+            {(() => {
+              const resolvedVisual = resolvedImagesByIdx[safeQIdx];
+              const visualUrl = currentQuestion.imageUrl || resolvedVisual?.imageUrl || '';
+              const visualAlt =
+                currentQuestion.imageAlt ||
+                resolvedVisual?.imageAlt ||
+                currentQuestion.skillTag ||
+                'Imagen de apoyo';
+              const visualSource =
+                currentQuestion.imageSource || resolvedVisual?.imageSource || 'Wikimedia';
+              const showVisual = Boolean(visualUrl) && !brokenImageUrls[visualUrl];
+
+              return (
+                <div className={`aia-question-visual-layout ${showVisual ? 'has-visual' : ''}`}>
+                  <p className="aia-question-text aia-question-text-lg">
+                    {currentQuestion.question}
+                  </p>
+
+                  {showVisual && (
+                    <button
+                      type="button"
+                      className="aia-question-visual-card"
+                      onClick={() =>
+                        setZoomedImage({
+                          url: visualUrl,
+                          alt: visualAlt,
+                          source: visualSource
+                        })
+                      }
+                      title="Ampliar imagen de apoyo"
+                      aria-label={`Ampliar imagen de apoyo: ${visualAlt}`}
+                    >
+                      <img
+                        src={visualUrl}
+                        alt={visualAlt}
+                        loading="lazy"
+                        decoding="async"
+                        onError={() =>
+                          setBrokenImageUrls((prev) => ({ ...prev, [visualUrl]: true }))
+                        }
+                      />
+                      <span className="aia-question-visual-caption">
+                        <span className="aia-question-visual-alt">{visualAlt}</span>
+                        <span
+                          className="material-symbols-outlined aia-icon-14"
+                          aria-hidden="true"
+                        >
+                          zoom_in
+                        </span>
+                      </span>
+                    </button>
+                  )}
+                </div>
+              );
+            })()}
 
             <div className="aia-options-grid">
               {(currentQuestion.options || []).map((optText, optIdx) => {
@@ -1265,6 +1402,39 @@ export default function AdaptiveQuizMultiAttempt({
                     <p className="aia-quiz-reveal-phrase">{displayedFeedback.freshPhrase}</p>
                   </>
                 )}
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
+      {/* Visor ampliado de la imagen de apoyo de la pregunta (accesibilidad DUA / baja visión) */}
+      {zoomedImage &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="aia-question-zoom-backdrop"
+            role="dialog"
+            aria-modal="true"
+            aria-label={zoomedImage.alt}
+            onClick={(event) => {
+              if (event.target === event.currentTarget) setZoomedImage(null);
+            }}
+          >
+            <div className="aia-question-zoom-card">
+              <button
+                type="button"
+                className="aia-question-zoom-close"
+                onClick={() => setZoomedImage(null)}
+                aria-label="Cerrar imagen ampliada"
+              >
+                <span className="material-symbols-outlined aia-icon-18" aria-hidden="true">
+                  close
+                </span>
+              </button>
+              <img src={zoomedImage.url} alt={zoomedImage.alt} />
+              <div className="aia-question-zoom-meta">
+                <strong>{zoomedImage.alt}</strong>
+                <span>Fuente: {zoomedImage.source}</span>
               </div>
             </div>
           </div>,

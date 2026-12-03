@@ -7,16 +7,18 @@ const ALLOWED_ROLES = new Set(['teacher', 'superadmin']);
 const CANDIDATE_MODELS = [
   'gemini-3.5-flash-lite',
   'gemini-3-flash-preview',
-  'gemini-3.1-flash-lite',
-  'gemini-3.8-flash'
+  'gemini-3.6-flash'
 ];
 const MODEL_TIMEOUT_MS = {
-  'gemini-3.5-flash-lite': 26000,
-  'gemini-3-flash-preview': 24000,
-  'gemini-3.1-flash-lite': 14000,
-  'gemini-3.8-flash': 14000
+  'gemini-3.5-flash-lite': 24000,
+  'gemini-3-flash-preview': 22000,
+  'gemini-3.6-flash': 20000
 };
-const LOW_THINKING_MODELS = new Set(['gemini-3.5-flash-lite', 'gemini-3-flash-preview']);
+const LOW_THINKING_MODELS = new Set([
+  'gemini-3.5-flash-lite',
+  'gemini-3-flash-preview',
+  'gemini-3.6-flash'
+]);
 
 function buildGenerationConfig(model) {
   const config = {
@@ -153,9 +155,24 @@ export default async function handler(req, res) {
     parts.push({ inline_data: { mime_type: image.mimeType, data: image.data } });
   }
 
-  // 3. Llamar a Gemini generateContent API desde el servidor con rotación automática y presupuesto total controlado
+  // 3. Llamar a Gemini generateContent API desde el servidor con rotación automática y 2ª oleada ante picos 503
+  const attemptPlan = [
+    ...CANDIDATE_MODELS.map((model) => ({ model, wave: 1 })),
+    { model: 'gemini-3.5-flash-lite', wave: 2 },
+    { model: 'gemini-3-flash-preview', wave: 2 }
+  ];
+  let sawHighDemand = false;
+  let waitedForWave2 = false;
   let lastError = 'Sin respuesta del modelo.';
-  for (const [modelIdx, model] of CANDIDATE_MODELS.entries()) {
+  for (const [stepIdx, { model, wave }] of attemptPlan.entries()) {
+    if (wave === 2) {
+      if (!sawHighDemand) break;
+      if (!waitedForWave2) {
+        waitedForWave2 = true;
+        await sleep(1800);
+      }
+    }
+
     const remainingBudget = TOTAL_BUDGET_MS - (Date.now() - startedAt);
     if (remainingBudget < MIN_REMAINING_FOR_MODEL_MS) {
       lastError = `${lastError} (presupuesto de tiempo agotado antes de ${model})`;
@@ -185,7 +202,10 @@ export default async function handler(req, res) {
       if (!response.ok) {
         const errText = await response.text().catch(() => '');
         lastError = `${model} (${response.status}): ${errText.slice(0, 180)}`;
-        if (TRANSIENT_STATUSES.has(response.status) && modelIdx < CANDIDATE_MODELS.length - 1) {
+        if (response.status === 503 || response.status === 429) {
+          sawHighDemand = true;
+        }
+        if (TRANSIENT_STATUSES.has(response.status) && stepIdx < attemptPlan.length - 1) {
           await sleep(350);
         }
         continue;

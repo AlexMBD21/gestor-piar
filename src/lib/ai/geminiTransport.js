@@ -4,17 +4,19 @@ import { isCompleteGeneratedPackage } from './pedagogicalProfile';
 const CANDIDATE_GEMINI_MODELS = [
   'gemini-3.5-flash-lite',
   'gemini-3-flash-preview',
-  'gemini-3.1-flash-lite',
-  'gemini-3.8-flash'
+  'gemini-3.6-flash'
 ];
-// Tiempo máximo por modelo antes de pasar al siguiente (prioriza los 2 modelos más rápidos y estables)
+// Tiempo máximo por modelo antes de pasar al siguiente (3 modelos rápidos y verificados)
 const MODEL_TIMEOUT_MS = {
   'gemini-3.5-flash-lite': 35000,
   'gemini-3-flash-preview': 32000,
-  'gemini-3.1-flash-lite': 18000,
-  'gemini-3.8-flash': 18000
+  'gemini-3.6-flash': 28000
 };
-const LOW_THINKING_MODELS = new Set(['gemini-3.5-flash-lite', 'gemini-3-flash-preview']);
+const LOW_THINKING_MODELS = new Set([
+  'gemini-3.5-flash-lite',
+  'gemini-3-flash-preview',
+  'gemini-3.6-flash'
+]);
 
 function buildGenerationConfig(model) {
   const config = {
@@ -29,6 +31,19 @@ function buildGenerationConfig(model) {
 const TRANSIENT_HTTP_STATUSES = new Set([408, 429, 500, 502, 503, 504]);
 const VERCEL_RETRY_DELAY_MS = 1000;
 const DIRECT_RETRY_DELAY_MS = 450;
+const HIGH_DEMAND_WAVE_BACKOFF_MS = 2200;
+
+function isLocalDevWithDirectKey() {
+  try {
+    if (!import.meta.env?.DEV || import.meta.env?.MODE === 'test') return false;
+    const hasKey = Boolean(import.meta.env?.VITE_GEMINI_API_KEY?.trim());
+    if (!hasKey || typeof window === 'undefined') return false;
+    const host = window.location?.hostname || '';
+    return host === 'localhost' || host === '127.0.0.1';
+  } catch {
+    return false;
+  }
+}
 
 // Si los endpoints de servidor no existen en este entorno (404/405 o SPA HTML 200), no reintentarlos en cada clic
 let vercelApiUnavailable = false;
@@ -157,14 +172,36 @@ export async function invokeDirectGeminiFallback(
     parts.push({ inline_data: { mime_type: attachment.mimeType, data: attachment.data } });
   }
 
-  for (const [modelIdx, model] of CANDIDATE_GEMINI_MODELS.entries()) {
+  const attemptSequence = [
+    ...CANDIDATE_GEMINI_MODELS.map((model, idx) => ({ model, wave: 1, isFirst: idx === 0 })),
+    // Segunda oleada breve sobre los 2 modelos principales si hubo pico global 503
+    { model: 'gemini-3.5-flash-lite', wave: 2, isFirst: false },
+    { model: 'gemini-3-flash-preview', wave: 2, isFirst: false }
+  ];
+
+  let sawTransient503 = false;
+  let waitedForWave2 = false;
+
+  for (const [stepIdx, step] of attemptSequence.entries()) {
+    const { model, wave } = step;
+    if (wave === 2) {
+      if (!sawTransient503) break;
+      if (!waitedForWave2) {
+        waitedForWave2 = true;
+        onProgress?.('Servidores de Gemini con alta demanda; reintentando automáticamente...');
+        await sleep(HIGH_DEMAND_WAVE_BACKOFF_MS);
+      }
+    }
+
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), MODEL_TIMEOUT_MS[model] || 25000);
     try {
       onProgress?.(
-        modelIdx === 0
+        step.isFirst
           ? 'El Agente IA está procesando la solicitud con Gemini...'
-          : 'El primer modelo está saturado; reintentando con un modelo alterno de Gemini...'
+          : wave === 2
+            ? 'Reintentando con Gemini tras pico momentáneo de demanda...'
+            : 'El primer modelo está saturado; reintentando con un modelo alterno de Gemini...'
       );
       const response = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
@@ -184,7 +221,10 @@ export async function invokeDirectGeminiFallback(
       if (!response.ok) {
         const errBody = await response.text().catch(() => '');
         console.warn(`[piarAiEngine] Gemini REST (${model}) respondió ${response.status}:`, errBody.slice(0, 200));
-        if (TRANSIENT_HTTP_STATUSES.has(response.status) && modelIdx < CANDIDATE_GEMINI_MODELS.length - 1) {
+        if (response.status === 503 || response.status === 429) {
+          sawTransient503 = true;
+        }
+        if (TRANSIENT_HTTP_STATUSES.has(response.status) && stepIdx < attemptSequence.length - 1) {
           await sleep(DIRECT_RETRY_DELAY_MS);
         }
         continue;
@@ -222,7 +262,7 @@ export async function invokeVercelGeminiApi(
   onProgress,
   validator = isCompleteGeneratedPackage
 ) {
-  if (vercelApiUnavailable || typeof fetch !== 'function') return null;
+  if (vercelApiUnavailable || isLocalDevWithDirectKey() || typeof fetch !== 'function') return null;
 
   const image = parseAttachmentDataUrl(evidenceImageBase64);
   const maxAttempts = 2;
@@ -314,7 +354,7 @@ export async function invokeSecureGeminiFunction(
   evidenceImageBase64,
   validator = isCompleteGeneratedPackage
 ) {
-  if (secureFunctionUnavailable) return null;
+  if (secureFunctionUnavailable || isLocalDevWithDirectKey()) return null;
   try {
     if (!supabase?.functions) return null;
 

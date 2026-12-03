@@ -1,0 +1,101 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  buildQuestionImageQueries,
+  enrichQuizQuestionsWithImages,
+  isAcceptableEducationalImageUrl
+} from '../lib/quizImageResolver';
+
+describe('quizImageResolver', () => {
+  const originalFetch = globalThis.fetch;
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+    vi.restoreAllMocks();
+  });
+
+  it('filtra URLs no educativas o logos de Wikimedia y acepta diagramas válidos', () => {
+    expect(
+      isAcceptableEducationalImageUrl(
+        'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a1/Heart_diagram.png/640px-Heart_diagram.png',
+        640,
+        480
+      )
+    ).toBe(true);
+
+    expect(
+      isAcceptableEducationalImageUrl(
+        'https://upload.wikimedia.org/wikipedia/commons/Commons-logo.svg',
+        400,
+        400
+      )
+    ).toBe(false);
+
+    expect(isAcceptableEducationalImageUrl('https://example.com/foto.jpg', 640, 480)).toBe(false);
+    expect(
+      isAcceptableEducationalImageUrl(
+        'https://upload.wikimedia.org/wikipedia/commons/tiny.png',
+        40,
+        40
+      )
+    ).toBe(false);
+  });
+
+  it('construye consultas priorizando imageQuery y skillTag del enunciado', () => {
+    const queries = buildQuestionImageQueries(
+      {
+        imageQuery: 'corazón sistema circulatorio diagrama',
+        skillTag: 'Sistema Circulatorio',
+        question: '¿Cuál es la función principal del corazón en el sistema circulatorio?'
+      },
+      'Ciencias Naturales',
+      'Sistemas del cuerpo humano'
+    );
+
+    expect(queries[0]).toBe('corazón sistema circulatorio diagrama');
+    expect(queries.some((q) => q.includes('Sistema Circulatorio'))).toBe(true);
+  });
+
+  it('asigna imágenes distintas a cada pregunta sin repetir la misma URL', async () => {
+    globalThis.fetch = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          query: {
+            pages: {
+              1: {
+                index: 1,
+                title: 'Corazón humano',
+                thumbnail: {
+                  source: 'https://upload.wikimedia.org/wikipedia/commons/thumb/1/11/Corazon.png/640px-Corazon.png',
+                  width: 640,
+                  height: 480
+                }
+              },
+              2: {
+                index: 2,
+                title: 'Sistema circulatorio',
+                thumbnail: {
+                  source: 'https://upload.wikimedia.org/wikipedia/commons/thumb/2/22/Circulatorio.png/640px-Circulatorio.png',
+                  width: 640,
+                  height: 480
+                }
+              }
+            }
+          }
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } }
+      )
+    );
+
+    const enriched = await enrichQuizQuestionsWithImages(
+      [
+        { id: 'q1', imageQuery: 'corazón humano', question: '¿Qué hace el corazón?' },
+        { id: 'q2', imageQuery: 'corazón humano', question: '¿Cómo circula la sangre?' }
+      ],
+      { subject: 'Ciencias Naturales', topic: 'Cuerpo humano' }
+    );
+
+    expect(enriched[0].imageUrl).toContain('Corazon.png');
+    expect(enriched[1].imageUrl).toContain('Circulatorio.png');
+    expect(enriched[0].imageUrl).not.toBe(enriched[1].imageUrl);
+  });
+});
