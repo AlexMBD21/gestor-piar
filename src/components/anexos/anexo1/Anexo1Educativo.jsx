@@ -1,4 +1,4 @@
-import SignaturePad from '../SignaturePad';
+import SignaturePad from '../../ui/SignaturePad';
 
 export default function Anexo1Educativo({ trayectoria, institucion, firmas, handleChange, handleFirmaChange }) {
   return (

@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { usePiar } from '../context/PiarContext';
-import { createBlankPiar } from '../lib/piarTemplates';
+import { usePiar } from '../../context/PiarContext';
+import { createBlankPiar } from '../../lib/piarTemplates';
 
 export default function StudentModal({ onClose, switchTab, showToast }) {
   const { createPiar, setActiveStudentId } = usePiar();

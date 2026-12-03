@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { prefersReducedMotion } from '../lib/motionCraft';
+import { prefersReducedMotion } from '../../lib/motionCraft';
 
 export default function ScrollToTop() {
   const [isVisible, setIsVisible] = useState(false);

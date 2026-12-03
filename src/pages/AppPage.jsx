@@ -2,18 +2,18 @@ import { useState, useEffect, startTransition } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { usePiar } from '../context/PiarContext';
 import { useAulaIa } from '../context/AulaIaContext';
-import Sidebar from '../components/Sidebar';
-import Dashboard from '../components/Dashboard';
-import Anexo1Form from '../components/Anexo1Form';
-import Anexo2Form from '../components/Anexo2Form';
-import Anexo3Form from '../components/Anexo3Form';
+import Sidebar from '../components/layout/Sidebar';
+import Dashboard from '../components/layout/Dashboard';
+import Anexo1Form from '../components/anexos/anexo1/Anexo1Form';
+import Anexo2Form from '../components/anexos/anexo2/Anexo2Form';
+import Anexo3Form from '../components/anexos/anexo3/Anexo3Form';
 import PreviewTab from '../components/PreviewTab';
 import AulaAdaptativaSuite from '../components/aula-ia/AulaAdaptativaSuite';
 import ConfirmModal from '../components/aula-ia/ConfirmModal';
-import Toast from '../components/Toast';
-import StudentModal from '../components/StudentModal';
+import Toast from '../components/ui/Toast';
+import StudentModal from '../components/layout/StudentModal';
 import TeacherList from '../components/admin/TeacherList';
-import ScrollToTop from '../components/ScrollToTop';
+import ScrollToTop from '../components/ui/ScrollToTop';
 
 const VALID_TABS = new Set([
   'tab-dashboard',

@@ -1,6 +1,6 @@
-import { usePiar } from '../context/PiarContext';
-import { useAulaIa } from '../context/AulaIaContext';
-import { isUniversityStudent } from '../lib/universityStudentUtils';
+import { usePiar } from '../../context/PiarContext';
+import { useAulaIa } from '../../context/AulaIaContext';
+import { isUniversityStudent } from '../../lib/universityStudentUtils';
 
 export default function Sidebar({
   activeTab,

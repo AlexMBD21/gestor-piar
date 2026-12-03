@@ -1,5 +1,5 @@
-import { useAuth } from '../context/AuthContext';
-import { usePiar } from '../context/PiarContext';
+import { useAuth } from '../../context/AuthContext';
+import { usePiar } from '../../context/PiarContext';
 
 export default function CollaborativeSection({ sectionKey, children, className = '' }) {
   const { user, isSuperAdmin } = useAuth();

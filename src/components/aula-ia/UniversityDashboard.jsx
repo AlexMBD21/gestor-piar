@@ -1,6 +1,6 @@
 import { useState, useMemo, useRef, useEffect } from 'react';
 import { animateStaggerIn } from '../../lib/motionCraft';
-import ListPagination from '../ListPagination';
+import ListPagination from '../ui/ListPagination';
 
 const UNIVERSITY_STUDENTS_PER_PAGE = 8;
 

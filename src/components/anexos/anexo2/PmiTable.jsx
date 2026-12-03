@@ -1,4 +1,4 @@
-import CollaborativeSection from './CollaborativeSection';
+import CollaborativeSection from '../../ui/CollaborativeSection';
 
 const DEFAULT_ACTORS = [
   { actor: 'FAMILIA, CUIDADORES O CON QUIENES VIVE', icon: 'family_restroom', acciones: '', estrategias: '' },

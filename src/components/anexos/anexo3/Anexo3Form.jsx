@@ -1,8 +1,8 @@
-import { usePiar } from '../context/PiarContext';
-import { PLantillasPIAR } from '../lib/piarTemplates';
+import { usePiar } from '../../../context/PiarContext';
+import { PLantillasPIAR } from '../../../lib/piarTemplates';
 import ActividadesTable from './ActividadesTable';
-import SignaturePad from './SignaturePad';
-import AnexoQuickNav from './AnexoQuickNav';
+import SignaturePad from '../../ui/SignaturePad';
+import AnexoQuickNav from '../AnexoQuickNav';
 
 const ANEXO3_SECTIONS = [
   { id: 'anexo3-sec-general', icon: 'history_edu', label: '1. Datos del Acta' },

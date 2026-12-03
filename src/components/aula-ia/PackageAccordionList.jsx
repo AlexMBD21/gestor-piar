@@ -5,7 +5,7 @@ import {
   findScrollContainer,
   smoothScrollToElement
 } from '../../lib/motionCraft';
-import ListPagination from '../ListPagination';
+import ListPagination from '../ui/ListPagination';
 
 const PACKAGES_PER_PAGE = 8;
 

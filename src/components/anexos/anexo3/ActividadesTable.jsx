@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import CollaborativeSection from './CollaborativeSection';
-import CustomSelect from './CustomSelect';
-import ConfirmModal from './aula-ia/ConfirmModal';
-import { prefersReducedMotion, scrollBelowQuickNav } from '../lib/motionCraft';
+import CollaborativeSection from '../../ui/CollaborativeSection';
+import CustomSelect from '../../ui/CustomSelect';
+import ConfirmModal from '../../aula-ia/ConfirmModal';
+import { prefersReducedMotion, scrollBelowQuickNav } from '../../../lib/motionCraft';
 
 export default function ActividadesTable({ list, studentData, onUpdate }) {
   const actividades = list || studentData?.anexo3?.actividadesHogar || [];

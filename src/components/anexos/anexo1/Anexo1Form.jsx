@@ -1,10 +1,10 @@
-import { usePiar } from '../context/PiarContext';
-import { PLantillasPIAR } from '../lib/piarTemplates';
-import Anexo1DatosPersonales from './anexos/Anexo1DatosPersonales';
-import Anexo1Salud from './anexos/Anexo1Salud';
-import Anexo1Hogar from './anexos/Anexo1Hogar';
-import Anexo1Educativo from './anexos/Anexo1Educativo';
-import AnexoQuickNav from './AnexoQuickNav';
+import { usePiar } from '../../../context/PiarContext';
+import { PLantillasPIAR } from '../../../lib/piarTemplates';
+import Anexo1DatosPersonales from './Anexo1DatosPersonales';
+import Anexo1Salud from './Anexo1Salud';
+import Anexo1Hogar from './Anexo1Hogar';
+import Anexo1Educativo from './Anexo1Educativo';
+import AnexoQuickNav from '../AnexoQuickNav';
 
 const ANEXO1_SECTIONS = [
   { id: 'anexo1-sec-personal', icon: 'badge', label: '1. Datos Personales' },

@@ -1,9 +1,9 @@
-import { usePiar } from '../context/PiarContext';
-import { PLantillasPIAR } from '../lib/piarTemplates';
+import { usePiar } from '../../../context/PiarContext';
+import { PLantillasPIAR } from '../../../lib/piarTemplates';
 import AjustesTable from './AjustesTable';
 import PmiTable from './PmiTable';
-import SignaturePad from './SignaturePad';
-import AnexoQuickNav from './AnexoQuickNav';
+import SignaturePad from '../../ui/SignaturePad';
+import AnexoQuickNav from '../AnexoQuickNav';
 
 const ANEXO2_SECTIONS = [
   { id: 'anexo2-sec-general', icon: 'edit_calendar', label: '1. Datos de Elaboración' },

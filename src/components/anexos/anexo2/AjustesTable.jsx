@@ -1,10 +1,10 @@
 import { useEffect, useState, useMemo, useRef } from 'react';
 import gsap from 'gsap';
-import CollaborativeSection from './CollaborativeSection';
-import CustomSelect from './CustomSelect';
-import ConfirmModal from './aula-ia/ConfirmModal';
+import CollaborativeSection from '../../ui/CollaborativeSection';
+import CustomSelect from '../../ui/CustomSelect';
+import ConfirmModal from '../../aula-ia/ConfirmModal';
 import AreaCatalogModal from './AreaCatalogModal';
-import { prefersReducedMotion, scrollBelowQuickNav } from '../lib/motionCraft';
+import { prefersReducedMotion, scrollBelowQuickNav } from '../../../lib/motionCraft';
 
 const TRIMESTRE_OPTIONS = [
   { value: 'Primer Cuatrimestre', label: '1er Trimestre' },

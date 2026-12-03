@@ -1,4 +1,4 @@
-import CustomSelect from '../CustomSelect';
+import CustomSelect from '../../ui/CustomSelect';
 
 export default function Anexo1DatosPersonales({ general, estudiante, handleChange, isBlankTemplate }) {
   return (

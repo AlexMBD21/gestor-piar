@@ -22,7 +22,7 @@ import {
   AulaAnalyticsSkeleton,
   AulaStudioSkeleton
 } from './AulaSkeletons';
-import CustomSelect from '../CustomSelect';
+import CustomSelect from '../ui/CustomSelect';
 import { getStudentCredential } from '../../lib/studentAccessService';
 import { runViewTransition, animateStaggerIn } from '../../lib/motionCraft';
 import {
