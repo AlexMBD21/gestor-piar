@@ -8,9 +8,54 @@ import { buildStudentQuizFeedback } from '../../lib/quizFeedbackMessages';
 
 const RING_RADIUS = 34;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
-const BANNER_CLOSE_RING_RADIUS = 16;
-const BANNER_CLOSE_RING_CIRCUMFERENCE = 2 * Math.PI * BANNER_CLOSE_RING_RADIUS;
-const BANNER_AUTO_DISMISS_SEC = 9;
+const GRADING_TRANSITION_MS = 1050;
+const REVEAL_CLOSE_RING_RADIUS = 15;
+const REVEAL_CLOSE_RING_CIRCUMFERENCE = 2 * Math.PI * REVEAL_CLOSE_RING_RADIUS;
+const REVEAL_AUTO_CLOSE_SEC = 6.5;
+
+const CONFETTI_PIECES = Array.from({ length: 28 }, (_, idx) => {
+  const palette = ['#22c55e', '#facc15', '#38bdf8', '#fb7185', '#a78bfa', '#34d399', '#fb923c'];
+  const shapes = ['rect', 'pill', 'dot'];
+  const side = idx % 2 === 0 ? -1 : 1;
+  const spreadFactor = ((idx % 7) + 1) / 7;
+  return {
+    id: idx,
+    color: palette[idx % palette.length],
+    shape: shapes[idx % shapes.length],
+    vx: side * (55 + spreadFactor * 165) + ((idx % 3) - 1) * 18,
+    peakY: -(75 + ((idx * 19) % 105)),
+    fallY: 65 + ((idx * 23) % 110),
+    rot: side * (160 + ((idx * 47) % 280)),
+    delay: (idx % 6) * 0.025
+  };
+});
+
+function QuizRevealEmblem({ phase, tier }) {
+  if (phase === 'grading') {
+    return (
+      <div className="aia-reveal-medallion phase-grading" aria-hidden="true">
+        <span className="aia-reveal-medallion-pulse" />
+        <span className="material-symbols-outlined aia-reveal-medallion-icon is-spinning">
+          progress_activity
+        </span>
+      </div>
+    );
+  }
+
+  const iconName =
+    tier === 'tier-mastered'
+      ? 'emoji_events'
+      : tier === 'tier-good'
+        ? 'workspace_premium'
+        : 'trending_up';
+
+  return (
+    <div className={`aia-reveal-medallion ${tier}`} aria-hidden="true">
+      <span className="aia-reveal-medallion-pulse" />
+      <span className="material-symbols-outlined aia-reveal-medallion-icon">{iconName}</span>
+    </div>
+  );
+}
 
 function parseTargetSlideIndex(remediationRef, fallbackIdx, totalSlides) {
   const safeTotal = Math.max(1, totalSlides || 5);
@@ -49,12 +94,13 @@ export default function AdaptiveQuizMultiAttempt({
     () => attempts[attempts.length - 1] || null
   );
   const [isTakingNewAttempt, setIsTakingNewAttempt] = useState(() => attempts.length === 0);
-  const [showResultBanner, setShowResultBanner] = useState(false);
-  const [isBannerAutoPressing, setIsBannerAutoPressing] = useState(false);
-  const bannerRef = useRef(null);
-  const bannerCloseRingRef = useRef(null);
-  const bannerTimerTweenRef = useRef(null);
-  const bannerHoverPausedRef = useRef(false);
+  const [revealPhase, setRevealPhase] = useState('closed'); // 'closed' | 'grading' | 'reveal'
+  const [isRevealAutoPressing, setIsRevealAutoPressing] = useState(false);
+  const revealModalRef = useRef(null);
+  const revealConfettiRef = useRef(null);
+  const revealCloseRingRef = useRef(null);
+  const revealTimerTweenRef = useRef(null);
+  const gradingTimeoutRef = useRef(null);
   const userStartedAttemptRef = useRef(false);
   const startTimeRef = useRef(Date.now());
 
@@ -66,6 +112,7 @@ export default function AdaptiveQuizMultiAttempt({
 
   useEffect(() => {
     return () => {
+      if (gradingTimeoutRef.current) window.clearTimeout(gradingTimeoutRef.current);
       stopSpeaking();
     };
   }, []);
@@ -74,7 +121,8 @@ export default function AdaptiveQuizMultiAttempt({
   // mostrar automáticamente los resultados salvo que el estudiante haya pulsado "Intentar de nuevo"
   useEffect(() => {
     userStartedAttemptRef.current = false;
-    setShowResultBanner(false);
+    if (gradingTimeoutRef.current) window.clearTimeout(gradingTimeoutRef.current);
+    setRevealPhase('closed');
     if (attempts.length > 0) {
       setLastSubmittedAttempt(attempts[attempts.length - 1]);
       setIsTakingNewAttempt(false);
@@ -136,67 +184,98 @@ export default function AdaptiveQuizMultiAttempt({
     };
   }, [isInReviewMode, displayedPct, displayedAttempt?.attemptNumber]);
 
-  // Entrada orquestada GSAP del banner + temporizador circular en el botón de cierre (X)
+  // Entrada GSAP del modal informativo + anillo temporizador en la X (se pausa al pasar el cursor)
   useEffect(() => {
-    if (!showResultBanner || !isInReviewMode || !bannerRef.current) return undefined;
-    setIsBannerAutoPressing(false);
-    bannerHoverPausedRef.current = false;
+    if (revealPhase === 'closed' || !revealModalRef.current) return undefined;
+    setIsRevealAutoPressing(false);
 
-    if (prefersReducedMotion()) return undefined;
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape' && revealPhase === 'reveal') {
+        revealTimerTweenRef.current?.kill();
+        revealTimerTweenRef.current = null;
+        stopSpeaking();
+        setIsSpeakingResult(false);
+        setRevealPhase('closed');
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+
+    if (prefersReducedMotion()) {
+      return () => window.removeEventListener('keydown', handleKeyDown);
+    }
 
     let pressTimeoutId = null;
     const ctx = gsap.context(() => {
       gsap.fromTo(
-        bannerRef.current,
-        { opacity: 0, y: -10, scale: 0.985 },
+        revealModalRef.current,
+        { opacity: 0, y: 14, scale: 0.96 },
         {
           opacity: 1,
           y: 0,
           scale: 1,
-          duration: 0.34,
+          duration: 0.3,
           ease: 'power3.out',
           clearProps: 'transform,opacity'
         }
       );
 
-      if (bannerCloseRingRef.current) {
-        gsap.set(bannerCloseRingRef.current, {
-          strokeDashoffset: BANNER_CLOSE_RING_CIRCUMFERENCE
+      if (revealPhase === 'reveal' && revealCloseRingRef.current) {
+        gsap.set(revealCloseRingRef.current, {
+          strokeDashoffset: REVEAL_CLOSE_RING_CIRCUMFERENCE
         });
 
-        bannerTimerTweenRef.current = gsap.to(bannerCloseRingRef.current, {
+        revealTimerTweenRef.current = gsap.to(revealCloseRingRef.current, {
           strokeDashoffset: 0,
-          duration: BANNER_AUTO_DISMISS_SEC,
+          duration: REVEAL_AUTO_CLOSE_SEC,
           ease: 'none',
           delay: 0.35,
           onComplete: () => {
-            setIsBannerAutoPressing(true);
+            setIsRevealAutoPressing(true);
             pressTimeoutId = window.setTimeout(() => {
-              setIsBannerAutoPressing(false);
-              runViewTransition(() => setShowResultBanner(false));
+              setIsRevealAutoPressing(false);
+              setRevealPhase('closed');
             }, 150);
           }
         });
       }
-    }, bannerRef);
+
+      // Disparo de confeti desde el banner cuando el estudiante gana (>= 60%)
+      if (revealPhase === 'reveal' && displayedPct >= 60 && revealConfettiRef.current) {
+        const nodes = revealConfettiRef.current.querySelectorAll('.aia-confetti-piece');
+        nodes.forEach((node, idx) => {
+          const piece = CONFETTI_PIECES[idx];
+          if (!piece) return;
+          const tl = gsap.timeline({ delay: 0.08 + piece.delay });
+          tl.fromTo(
+            node,
+            { x: 0, y: 0, scale: 0.4, rotation: 0, opacity: 1 },
+            {
+              x: piece.vx * 0.72,
+              y: piece.peakY,
+              scale: 1,
+              rotation: piece.rot * 0.55,
+              duration: 0.52,
+              ease: 'power2.out'
+            }
+          ).to(node, {
+            x: piece.vx,
+            y: piece.fallY,
+            rotation: piece.rot,
+            opacity: 0,
+            duration: 1.05,
+            ease: 'power1.in'
+          });
+        });
+      }
+    }, revealModalRef);
 
     return () => {
+      window.removeEventListener('keydown', handleKeyDown);
       if (pressTimeoutId) window.clearTimeout(pressTimeoutId);
-      bannerTimerTweenRef.current = null;
+      revealTimerTweenRef.current = null;
       ctx.revert();
     };
-  }, [showResultBanner, isInReviewMode, displayedAttempt?.attemptNumber]);
-
-  // Pausa el temporizador automáticamente mientras la lectura en voz alta (TTS) está activa
-  useEffect(() => {
-    const tween = bannerTimerTweenRef.current;
-    if (!tween) return;
-    if (isSpeakingResult || bannerHoverPausedRef.current) {
-      tween.pause();
-    } else {
-      tween.resume();
-    }
-  }, [isSpeakingResult]);
+  }, [revealPhase, displayedPct]);
 
   if (questions.length === 0) return null;
 
@@ -223,7 +302,8 @@ export default function AdaptiveQuizMultiAttempt({
   const handleStartNewAttempt = () => {
     if (!canRetry) return;
     stopSpeech();
-    setShowResultBanner(false);
+    if (gradingTimeoutRef.current) window.clearTimeout(gradingTimeoutRef.current);
+    setRevealPhase('closed');
     userStartedAttemptRef.current = true;
     setSelectedAnswers({});
     setCurrentQIdx(0);
@@ -261,6 +341,7 @@ export default function AdaptiveQuizMultiAttempt({
     e.preventDefault();
     if (isMirrorPreview) return;
     stopSpeech();
+    if (gradingTimeoutRef.current) window.clearTimeout(gradingTimeoutRef.current);
     const durationSec = Math.max(
       15,
       Math.round((Date.now() - startTimeRef.current) / 1000)
@@ -270,28 +351,32 @@ export default function AdaptiveQuizMultiAttempt({
       userStartedAttemptRef.current = false;
       setLastSubmittedAttempt(createdAttempt);
       setIsTakingNewAttempt(false);
-      setShowResultBanner(true);
+      if (prefersReducedMotion()) {
+        setRevealPhase('reveal');
+      } else {
+        setRevealPhase('grading');
+        gradingTimeoutRef.current = window.setTimeout(() => {
+          setRevealPhase('reveal');
+        }, GRADING_TRANSITION_MS);
+      }
     }
   };
 
-  const handleDismissResultBanner = () => {
-    bannerTimerTweenRef.current?.kill();
-    bannerTimerTweenRef.current = null;
-    setIsBannerAutoPressing(false);
+  const handleCloseRevealModal = () => {
+    if (gradingTimeoutRef.current) window.clearTimeout(gradingTimeoutRef.current);
+    revealTimerTweenRef.current?.kill();
+    revealTimerTweenRef.current = null;
+    setIsRevealAutoPressing(false);
     stopSpeech();
-    runViewTransition(() => setShowResultBanner(false));
+    setRevealPhase('closed');
   };
 
-  const handlePauseBannerTimer = () => {
-    bannerHoverPausedRef.current = true;
-    bannerTimerTweenRef.current?.pause();
+  const handlePauseRevealTimer = () => {
+    revealTimerTweenRef.current?.pause();
   };
 
-  const handleResumeBannerTimer = () => {
-    bannerHoverPausedRef.current = false;
-    if (!isSpeakingResult) {
-      bannerTimerTweenRef.current?.resume();
-    }
+  const handleResumeRevealTimer = () => {
+    revealTimerTweenRef.current?.resume();
   };
 
   const answeredCount = Object.keys(selectedAnswers).length;
@@ -556,81 +641,6 @@ export default function AdaptiveQuizMultiAttempt({
 
           return (
             <div className="aia-attempt-review aia-stage-scroll-body">
-              {/* Banner informativo visual no bloqueante con temporizador circular en su botón de cierre (X) */}
-              {showResultBanner && (
-                <section
-                  ref={bannerRef}
-                  className={`aia-quiz-feedback-banner ${resultTier}`}
-                  role="status"
-                  aria-live="polite"
-                  onMouseEnter={handlePauseBannerTimer}
-                  onMouseLeave={handleResumeBannerTimer}
-                  onFocus={handlePauseBannerTimer}
-                  onBlur={handleResumeBannerTimer}
-                >
-                  <div className={`aia-quiz-banner-emblem ${resultTier}`} aria-hidden="true">
-                    <span className="material-symbols-outlined">{displayedFeedback.icon}</span>
-                  </div>
-
-                  <div className="aia-quiz-banner-body">
-                    <div className="aia-quiz-banner-meta">
-                      <span className={`aia-result-outcome-pill ${resultTier}`}>
-                        <span className="material-symbols-outlined aia-icon-14" aria-hidden="true">
-                          {displayedFeedback.passed ? 'verified' : 'auto_awesome'}
-                        </span>
-                        <span>{displayedFeedback.badgeLabel}</span>
-                      </span>
-                      <span className={`aia-quiz-banner-score-chip ${resultTier} aia-tabular`}>
-                        <strong>{displayedAttempt.percentage}%</strong>
-                        <span>
-                          {correctCount}/{displayedAttempt.totalQuestions || questions.length} aciertos
-                        </span>
-                      </span>
-                    </div>
-
-                    <h3 className="aia-quiz-banner-title">{displayedFeedback.title}</h3>
-                    <p className="aia-quiz-banner-phrase">{displayedFeedback.freshPhrase}</p>
-                  </div>
-
-                  <button
-                    type="button"
-                    className={`aia-quiz-banner-close ${resultTier} ${
-                      isBannerAutoPressing ? 'is-auto-pressing' : ''
-                    }`}
-                    onClick={handleDismissResultBanner}
-                    aria-label="Cerrar aviso de resultado"
-                    title="Cerrar aviso (se cierra automáticamente al completar el círculo; pasa el cursor para pausar)"
-                  >
-                    <svg
-                      className="aia-quiz-banner-close-ring"
-                      viewBox="0 0 38 38"
-                      width="38"
-                      height="38"
-                      aria-hidden="true"
-                    >
-                      <circle
-                        className="aia-quiz-banner-close-track"
-                        cx="19"
-                        cy="19"
-                        r={BANNER_CLOSE_RING_RADIUS}
-                      />
-                      <circle
-                        ref={bannerCloseRingRef}
-                        className="aia-quiz-banner-close-progress"
-                        cx="19"
-                        cy="19"
-                        r={BANNER_CLOSE_RING_RADIUS}
-                        strokeDasharray={BANNER_CLOSE_RING_CIRCUMFERENCE}
-                        strokeDashoffset={BANNER_CLOSE_RING_CIRCUMFERENCE}
-                      />
-                    </svg>
-                    <span className="material-symbols-outlined aia-icon-17" aria-hidden="true">
-                      close
-                    </span>
-                  </button>
-                </section>
-              )}
-
               <div className={`aia-result-hero-card aia-result-hero-calm ${resultTier}`}>
                 <div className="aia-result-hero-main">
                   {/* Anillo SVG sereno animado (reemplaza la caja naranja sólida) */}
@@ -662,27 +672,21 @@ export default function AdaptiveQuizMultiAttempt({
                       <span className="aia-result-hero-kicker aia-tabular">
                         Intento #{displayedAttempt.attemptNumber} de {maxAttempts}
                       </span>
-                      {!showResultBanner && (
-                        <span className={`aia-result-outcome-pill ${resultTier}`}>
-                          <span className="material-symbols-outlined aia-icon-14" aria-hidden="true">
-                            {displayedFeedback.icon}
-                          </span>
-                          <span>{displayedFeedback.badgeLabel}</span>
+                      <span className={`aia-result-outcome-pill ${resultTier}`}>
+                        <span className="material-symbols-outlined aia-icon-14" aria-hidden="true">
+                          {displayedFeedback.icon}
                         </span>
-                      )}
+                        <span>{displayedFeedback.badgeLabel}</span>
+                      </span>
                     </div>
-                    {showResultBanner ? (
-                      <>
-                        <h4>Resumen de tu intento</h4>
-                        <p className="aia-result-action-note">{displayedFeedback.actionNote}</p>
-                      </>
-                    ) : (
-                      <>
-                        <h4>{displayedFeedback.title}</h4>
-                        <p className="aia-result-fresh-phrase">{displayedFeedback.freshPhrase}</p>
-                        <p className="aia-result-action-note">{displayedFeedback.actionNote}</p>
-                      </>
-                    )}
+                    <h4>
+                      {displayedFeedback.outcome === 'mastered'
+                        ? 'Dominio completo del tema'
+                        : displayedFeedback.outcome === 'passed'
+                          ? 'Examen superado'
+                          : 'Resumen de tu práctica'}
+                    </h4>
+                    <p className="aia-result-action-note">{displayedFeedback.actionNote}</p>
                   </div>
 
                   <div className="aia-result-hero-cta">
@@ -1000,6 +1004,142 @@ export default function AdaptiveQuizMultiAttempt({
             </div>
           );
         })()
+      )}
+
+      {/* Aviso flotante informativo de 2 fases (sin fondo oscuro ni difuminado) */}
+      {revealPhase !== 'closed' && isInReviewMode && displayedAttempt && displayedFeedback && (
+        <div
+          className="aia-quiz-reveal-backdrop"
+          role="status"
+          aria-live="polite"
+          aria-labelledby="aia-quiz-reveal-title"
+        >
+          <div
+            ref={revealModalRef}
+            className={`aia-quiz-reveal-modal ${
+              revealPhase === 'grading' ? 'phase-grading' : displayedFeedback.tier
+            }`}
+            onMouseEnter={handlePauseRevealTimer}
+            onMouseLeave={handleResumeRevealTimer}
+            onFocus={handlePauseRevealTimer}
+            onBlur={handleResumeRevealTimer}
+          >
+            {/* Explosión de confeti disparada desde el banner cuando el estudiante gana */}
+            {revealPhase === 'reveal' && displayedFeedback.passed && (
+              <div ref={revealConfettiRef} className="aia-confetti-layer" aria-hidden="true">
+                {CONFETTI_PIECES.map((piece) => (
+                  <span
+                    key={piece.id}
+                    className={`aia-confetti-piece is-${piece.shape}`}
+                    style={{ backgroundColor: piece.color }}
+                  />
+                ))}
+              </div>
+            )}
+
+            {/* Cabecera visual a color completo con medallón de alto contraste y ondas suaves */}
+            <div
+              className={`aia-quiz-reveal-hero ${
+                revealPhase === 'grading' ? 'phase-grading' : displayedFeedback.tier
+              }`}
+            >
+              {revealPhase === 'reveal' && (
+                <button
+                  type="button"
+                  className={`aia-quiz-reveal-close ${isRevealAutoPressing ? 'is-auto-pressing' : ''}`}
+                  onClick={handleCloseRevealModal}
+                  aria-label="Cerrar aviso de calificación"
+                  title="Cerrar (se cierra automáticamente al completar el círculo; pasa el cursor para pausar)"
+                >
+                  <svg
+                    className="aia-quiz-reveal-close-ring"
+                    viewBox="0 0 36 36"
+                    width="36"
+                    height="36"
+                    aria-hidden="true"
+                  >
+                    <circle
+                      className="aia-quiz-reveal-close-track"
+                      cx="18"
+                      cy="18"
+                      r={REVEAL_CLOSE_RING_RADIUS}
+                    />
+                    <circle
+                      ref={revealCloseRingRef}
+                      className="aia-quiz-reveal-close-progress"
+                      cx="18"
+                      cy="18"
+                      r={REVEAL_CLOSE_RING_RADIUS}
+                      strokeDasharray={REVEAL_CLOSE_RING_CIRCUMFERENCE}
+                      strokeDashoffset={REVEAL_CLOSE_RING_CIRCUMFERENCE}
+                    />
+                  </svg>
+                  <span className="material-symbols-outlined aia-icon-17" aria-hidden="true">
+                    close
+                  </span>
+                </button>
+              )}
+
+              <QuizRevealEmblem phase={revealPhase} tier={displayedFeedback.tier} />
+
+              {revealPhase === 'reveal' && (
+                <div className="aia-quiz-reveal-score-badge aia-tabular">
+                  <strong>{displayedAttempt.percentage}%</strong>
+                  <span>
+                    {displayedAttempt.score || 0}/{displayedAttempt.totalQuestions || questions.length}{' '}
+                    aciertos
+                  </span>
+                </div>
+              )}
+
+              {/* Nubes / ondas suaves en la base del header a color */}
+              <svg
+                className="aia-quiz-reveal-clouds"
+                viewBox="0 0 420 46"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+              >
+                <path
+                  d="M0 46V28C22 14 54 12 82 24C108 10 144 10 172 24C198 14 232 14 256 26C284 12 322 10 350 24C376 14 402 18 420 28V46H0Z"
+                  fill="currentColor"
+                  opacity="0.35"
+                />
+                <path
+                  d="M0 46V34C30 22 66 22 96 34C126 18 168 20 198 34C228 22 268 22 296 34C328 20 374 20 420 34V46H0Z"
+                  fill="currentColor"
+                />
+              </svg>
+            </div>
+
+            {/* Cuerpo puramente informativo (sin botones inferiores; las acciones viven en el resumen detrás) */}
+            <div className="aia-quiz-reveal-body">
+              {revealPhase === 'grading' ? (
+                <>
+                  <span className="aia-quiz-reveal-kicker">Revisando tus respuestas</span>
+                  <h3 id="aia-quiz-reveal-title" className="aia-quiz-reveal-title">
+                    Calculando tu calificación...
+                  </h3>
+                  <p className="aia-quiz-reveal-phrase">
+                    Preparando tu resultado y consejos personalizados.
+                  </p>
+                  <div className="aia-quiz-grading-bar" aria-hidden="true">
+                    <div className="aia-quiz-grading-bar-fill" />
+                  </div>
+                </>
+              ) : (
+                <>
+                  <span className={`aia-result-outcome-pill ${displayedFeedback.tier}`}>
+                    {displayedFeedback.badgeLabel}
+                  </span>
+                  <h3 id="aia-quiz-reveal-title" className="aia-quiz-reveal-title">
+                    {displayedFeedback.title}
+                  </h3>
+                  <p className="aia-quiz-reveal-phrase">{displayedFeedback.freshPhrase}</p>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
