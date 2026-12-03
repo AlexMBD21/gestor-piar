@@ -33,8 +33,6 @@ export default function StudentAdaptivePortal({
   externalFullscreen = false,
   onToggleExternalFullscreen,
   studentProfile,
-  publishedPackages = [],
-  onSelectPackage,
   onBackToSubjects,
   onSignOutStudent,
   initialSlideRequest = null
@@ -265,22 +263,6 @@ export default function StudentAdaptivePortal({
                 {pkg.topic}
               </strong>
             </div>
-
-            {publishedPackages.length > 1 && onSelectPackage && (
-              <div className="aia-portal-subject-switcher" role="navigation" aria-label="Cambiar de materia">
-                {publishedPackages.map((p) => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    onClick={() => onSelectPackage(p.id)}
-                    className={`aia-portal-subject-pill ${pkg.id === p.id ? 'active' : ''}`}
-                    aria-current={pkg.id === p.id ? 'page' : undefined}
-                  >
-                    {p.subject}
-                  </button>
-                ))}
-              </div>
-            )}
 
             <div className="aia-portal-focus-actions">
               <button
