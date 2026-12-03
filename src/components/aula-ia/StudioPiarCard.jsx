@@ -520,8 +520,7 @@ export default function StudioPiarCard({
                     {hasExistingForActiveArea ? 'autorenew' : 'auto_awesome'}
                   </span>
                   <span>
-                    {hasExistingForActiveArea ? 'Actualizar Material IA' : 'Generar Material IA'} ·{' '}
-                    {activeArea.displayArea}
+                    {hasExistingForActiveArea ? 'Actualizar Material IA' : 'Generar Material IA'}
                   </span>
                 </>
               )}
