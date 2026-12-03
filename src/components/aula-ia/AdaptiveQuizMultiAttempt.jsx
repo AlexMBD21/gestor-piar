@@ -237,6 +237,7 @@ export default function AdaptiveQuizMultiAttempt({
   const [revealPhase, setRevealPhase] = useState('closed'); // 'closed' | 'grading' | 'reveal'
   const [isRevealAutoPressing, setIsRevealAutoPressing] = useState(false);
   const [resolvedImagesByIdx, setResolvedImagesByIdx] = useState({});
+  const [loadedImageUrls, setLoadedImageUrls] = useState({});
   const [brokenImageUrls, setBrokenImageUrls] = useState({});
   const [zoomedImage, setZoomedImage] = useState(null);
   const revealModalRef = useRef(null);
@@ -460,6 +461,7 @@ export default function AdaptiveQuizMultiAttempt({
     if (questions.length === 0) return undefined;
     let cancelled = false;
     setResolvedImagesByIdx({});
+    setLoadedImageUrls({});
     setBrokenImageUrls({});
     setZoomedImage(null);
 
@@ -468,7 +470,8 @@ export default function AdaptiveQuizMultiAttempt({
 
     enrichQuizQuestionsWithImages(questions, {
       subject: pkg?.subject || '',
-      topic: pkg?.topic || ''
+      topic: pkg?.topic || '',
+      verifyWithAi: true
     }).then((enrichedList) => {
       if (cancelled) return;
       const map = {};
@@ -489,6 +492,24 @@ export default function AdaptiveQuizMultiAttempt({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pkg?.id, questions.length]);
+
+  // Precarga en segundo plano las 5 imágenes del examen para cambio instantáneo entre P1..P5
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.Image !== 'function') return;
+    questions.forEach((q, idx) => {
+      const url = q?.imageUrl || resolvedImagesByIdx[idx]?.imageUrl;
+      if (!url || loadedImageUrls[url] || brokenImageUrls[url]) return;
+      const preloader = new window.Image();
+      preloader.onload = () => {
+        setLoadedImageUrls((prev) => (prev[url] ? prev : { ...prev, [url]: true }));
+      };
+      preloader.onerror = () => {
+        setBrokenImageUrls((prev) => (prev[url] ? prev : { ...prev, [url]: true }));
+      };
+      preloader.src = url;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pkg?.id, questions.length, resolvedImagesByIdx]);
 
   // Cierre del visor ampliado de imagen con tecla Escape
   useEffect(() => {
@@ -766,68 +787,84 @@ export default function AdaptiveQuizMultiAttempt({
               const visualSource =
                 currentQuestion.imageSource || resolvedVisual?.imageSource || 'Wikimedia';
               const showVisual = Boolean(visualUrl) && !brokenImageUrls[visualUrl];
+              const isVisualReady = Boolean(loadedImageUrls[visualUrl]);
 
               return (
-                <div className={`aia-question-visual-layout ${showVisual ? 'has-visual' : ''}`}>
+                <>
                   <p className="aia-question-text aia-question-text-lg">
                     {currentQuestion.question}
                   </p>
 
-                  {showVisual && (
-                    <button
-                      type="button"
-                      className="aia-question-visual-card"
-                      onClick={() =>
-                        setZoomedImage({
-                          url: visualUrl,
-                          alt: visualAlt,
-                          source: visualSource
-                        })
-                      }
-                      title="Ampliar imagen de apoyo"
-                      aria-label={`Ampliar imagen de apoyo: ${visualAlt}`}
-                    >
-                      <img
-                        src={visualUrl}
-                        alt={visualAlt}
-                        loading="lazy"
-                        decoding="async"
-                        onError={() =>
-                          setBrokenImageUrls((prev) => ({ ...prev, [visualUrl]: true }))
-                        }
-                      />
-                      <span className="aia-question-visual-caption">
-                        <span className="aia-question-visual-alt">{visualAlt}</span>
-                        <span
-                          className="material-symbols-outlined aia-icon-14"
-                          aria-hidden="true"
+                  <div
+                    className={
+                      showVisual
+                        ? 'aia-options-visual-arena'
+                        : 'aia-options-grid'
+                    }
+                  >
+                    {(currentQuestion.options || []).map((optText, optIdx) => {
+                      const isSelected = selectedAnswers[safeQIdx] === optIdx;
+                      const letter = String.fromCharCode(65 + optIdx);
+                      return (
+                        <button
+                          key={optIdx}
+                          type="button"
+                          onClick={() => handleSelectOption(safeQIdx, optIdx)}
+                          className={`aia-option-btn ${showVisual ? `aia-arena-opt-${optIdx}` : ''} ${
+                            isSelected ? 'selected' : ''
+                          }`}
                         >
-                          zoom_in
+                          <span className="aia-option-letter">{letter}</span>
+                          <span className="aia-option-label">{optText}</span>
+                        </button>
+                      );
+                    })}
+
+                    {showVisual && (
+                      <button
+                        type="button"
+                        className={`aia-question-visual-card aia-arena-visual ${
+                          isVisualReady ? 'is-ready' : 'is-loading'
+                        }`}
+                        onClick={() =>
+                          setZoomedImage({
+                            url: visualUrl,
+                            alt: visualAlt,
+                            source: visualSource
+                          })
+                        }
+                        title="Ampliar imagen de apoyo"
+                        aria-label={`Ampliar imagen de apoyo: ${visualAlt}`}
+                      >
+                        {!isVisualReady && (
+                          <span className="aia-question-visual-skeleton" aria-hidden="true" />
+                        )}
+                        <img
+                          key={visualUrl}
+                          src={visualUrl}
+                          alt={visualAlt}
+                          decoding="async"
+                          onLoad={() =>
+                            setLoadedImageUrls((prev) =>
+                              prev[visualUrl] ? prev : { ...prev, [visualUrl]: true }
+                            )
+                          }
+                          onError={() =>
+                            setBrokenImageUrls((prev) => ({ ...prev, [visualUrl]: true }))
+                          }
+                        />
+                        <span className="aia-question-visual-zoom-pill" aria-hidden="true">
+                          <span className="material-symbols-outlined aia-icon-15">zoom_in</span>
                         </span>
-                      </span>
-                    </button>
-                  )}
-                </div>
+                        <span className="aia-question-visual-caption">
+                          <span className="aia-question-visual-alt">{visualAlt}</span>
+                        </span>
+                      </button>
+                    )}
+                  </div>
+                </>
               );
             })()}
-
-            <div className="aia-options-grid">
-              {(currentQuestion.options || []).map((optText, optIdx) => {
-                const isSelected = selectedAnswers[safeQIdx] === optIdx;
-                const letter = String.fromCharCode(65 + optIdx);
-                return (
-                  <button
-                    key={optIdx}
-                    type="button"
-                    onClick={() => handleSelectOption(safeQIdx, optIdx)}
-                    className={`aia-option-btn ${isSelected ? 'selected' : ''}`}
-                  >
-                    <span className="aia-option-letter">{letter}</span>
-                    <span className="aia-option-label">{optText}</span>
-                  </button>
-                );
-              })}
-            </div>
           </div>
           </div>
 

@@ -206,7 +206,7 @@ Responde ÚNICAMENTE con un objeto JSON válido con la siguiente estructura exac
     {
       "id": "q1",
       "skillTag": "Nombre corto de la micro-habilidad evaluada",
-      "imageQuery": "2 a 4 palabras clave en español para ilustrar esta pregunta con un diagrama o foto educativa real (ej. corazón sistema circulatorio)",
+      "imageQuery": "2 a 4 palabras de un OBJETO VISUAL O DIAGRAMA CONCRETO (nunca términos abstractos como 'autorregulación' o 'conectores'; ej. 'corazón sistema circulatorio', 'mapa mental esquema', 'pirámide narrativa', 'cuaderno escritura', 'triángulo geometría')",
       "question": "Enunciado claro de la pregunta adaptada",
       "options": ["Opción A", "Opción B", "Opción C", "Opción D"],
       "correctIndex": 0,
@@ -348,7 +348,9 @@ export async function generateAdaptivePackageWithGemini({
       });
       const enrichedQuiz = await enrichQuizQuestionsWithImages(pkg.quizQuestions, {
         subject: finalSubject,
-        topic: finalTopic
+        topic: finalTopic,
+        verifyWithAi: true,
+        onProgress
       });
       return { ...pkg, quizQuestions: enrichedQuiz };
     }
@@ -380,7 +382,9 @@ export async function generateAdaptivePackageWithGemini({
   });
   const enrichedFallbackQuiz = await enrichQuizQuestionsWithImages(fallbackPkg.quizQuestions, {
     subject: finalSubject,
-    topic: finalTopic
+    topic: finalTopic,
+    verifyWithAi: true,
+    onProgress
   });
   return { ...fallbackPkg, quizQuestions: enrichedFallbackQuiz };
 }
