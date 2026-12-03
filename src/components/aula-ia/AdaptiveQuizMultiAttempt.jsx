@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import gsap from 'gsap';
 import { useAulaIa } from '../../context/AulaIaContext';
 import { speakTextSequence, stopSpeaking } from '../../lib/speechHelper';
@@ -13,22 +14,127 @@ const REVEAL_CLOSE_RING_RADIUS = 15;
 const REVEAL_CLOSE_RING_CIRCUMFERENCE = 2 * Math.PI * REVEAL_CLOSE_RING_RADIUS;
 const REVEAL_AUTO_CLOSE_SEC = 6.5;
 
-const CONFETTI_PIECES = Array.from({ length: 28 }, (_, idx) => {
-  const palette = ['#22c55e', '#facc15', '#38bdf8', '#fb7185', '#a78bfa', '#34d399', '#fb923c'];
-  const shapes = ['rect', 'pill', 'dot'];
-  const side = idx % 2 === 0 ? -1 : 1;
-  const spreadFactor = ((idx % 7) + 1) / 7;
-  return {
-    id: idx,
-    color: palette[idx % palette.length],
-    shape: shapes[idx % shapes.length],
-    vx: side * (55 + spreadFactor * 165) + ((idx % 3) - 1) * 18,
-    peakY: -(75 + ((idx * 19) % 105)),
-    fallY: 65 + ((idx * 23) % 110),
-    rot: side * (160 + ((idx * 47) % 280)),
-    delay: (idx % 6) * 0.025
+const CONFETTI_COLORS = [
+  '#22c55e',
+  '#facc15',
+  '#38bdf8',
+  '#fb7185',
+  '#a78bfa',
+  '#34d399',
+  '#fb923c',
+  '#f472b6'
+];
+
+function launchCanvasConfetti(canvas, originRect) {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return () => {};
+
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const width = window.innerWidth;
+  const height = window.innerHeight;
+  canvas.width = Math.round(width * dpr);
+  canvas.height = Math.round(height * dpr);
+  canvas.style.width = `${width}px`;
+  canvas.style.height = `${height}px`;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  const centerX = originRect ? originRect.left + originRect.width / 2 : width / 2;
+  const topY = originRect ? originRect.top + 48 : height * 0.35;
+  const leftX = originRect ? originRect.left + 28 : width * 0.38;
+  const rightX = originRect ? originRect.right - 28 : width * 0.62;
+
+  const particles = [];
+  const spawnBurst = (x, y, angleCenterDeg, spreadDeg, count, speedMin, speedMax) => {
+    for (let i = 0; i < count; i += 1) {
+      const angleDeg = angleCenterDeg + (Math.random() - 0.5) * spreadDeg;
+      const rad = (angleDeg * Math.PI) / 180;
+      const speed = speedMin + Math.random() * (speedMax - speedMin);
+      particles.push({
+        x,
+        y,
+        vx: Math.cos(rad) * speed,
+        vy: Math.sin(rad) * speed,
+        w: 7 + Math.random() * 6,
+        h: 4 + Math.random() * 5,
+        isCircle: Math.random() < 0.22,
+        color: CONFETTI_COLORS[Math.floor(Math.random() * CONFETTI_COLORS.length)],
+        rotation: Math.random() * Math.PI * 2,
+        rotSpeed: (Math.random() - 0.5) * 0.24,
+        tilt: Math.random() * Math.PI * 2,
+        tiltSpeed: 0.08 + Math.random() * 0.12,
+        wobblePhase: Math.random() * Math.PI * 2,
+        life: 0,
+        maxLife: 95 + Math.random() * 45
+      });
+    }
   };
-});
+
+  // Oleada 1: disparo desde el centro superior y las dos esquinas del banner
+  spawnBurst(centerX, topY, -90, 90, 44, 6.5, 13.5);
+  spawnBurst(leftX, topY + 24, -118, 52, 24, 6, 12.5);
+  spawnBurst(rightX, topY + 24, -62, 52, 24, 6, 12.5);
+
+  const secondWaveTimer = window.setTimeout(() => {
+    spawnBurst(centerX, topY + 8, -90, 110, 32, 5.5, 11.5);
+  }, 220);
+
+  let rafId = 0;
+  const render = () => {
+    ctx.clearRect(0, 0, width, height);
+    let alive = 0;
+
+    for (let i = 0; i < particles.length; i += 1) {
+      const p = particles[i];
+      p.life += 1;
+      if (p.life >= p.maxLife) continue;
+
+      p.vx *= 0.985;
+      p.vy = p.vy * 0.988 + 0.28; // gravedad natural + leve resistencia del aire
+      p.wobblePhase += 0.1;
+      p.x += p.vx + Math.sin(p.wobblePhase) * 0.65;
+      p.y += p.vy;
+      p.rotation += p.rotSpeed;
+      p.tilt += p.tiltSpeed;
+
+      const fadeStart = p.maxLife * 0.68;
+      const alpha =
+        p.life > fadeStart ? Math.max(0, 1 - (p.life - fadeStart) / (p.maxLife - fadeStart)) : 1;
+
+      if (alpha <= 0.01 || p.y > height + 30) continue;
+      alive += 1;
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rotation);
+      ctx.scale(1, Math.cos(p.tilt));
+      ctx.fillStyle = p.color;
+
+      if (p.isCircle) {
+        ctx.beginPath();
+        ctx.arc(0, 0, p.h * 0.65, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+      }
+      ctx.restore();
+    }
+
+    if (alive > 0) {
+      rafId = window.requestAnimationFrame(render);
+    } else {
+      ctx.clearRect(0, 0, width, height);
+    }
+  };
+
+  rafId = window.requestAnimationFrame(render);
+
+  return () => {
+    window.clearTimeout(secondWaveTimer);
+    if (rafId) window.cancelAnimationFrame(rafId);
+    ctx.clearRect(0, 0, width, height);
+  };
+}
 
 function QuizRevealEmblem({ phase, tier }) {
   if (phase === 'grading') {
@@ -97,9 +203,10 @@ export default function AdaptiveQuizMultiAttempt({
   const [revealPhase, setRevealPhase] = useState('closed'); // 'closed' | 'grading' | 'reveal'
   const [isRevealAutoPressing, setIsRevealAutoPressing] = useState(false);
   const revealModalRef = useRef(null);
-  const revealConfettiRef = useRef(null);
+  const confettiCanvasRef = useRef(null);
   const revealCloseRingRef = useRef(null);
   const revealTimerTweenRef = useRef(null);
+  const isClosingRevealRef = useRef(false);
   const gradingTimeoutRef = useRef(null);
   const userStartedAttemptRef = useRef(false);
   const startTimeRef = useRef(Date.now());
@@ -184,40 +291,89 @@ export default function AdaptiveQuizMultiAttempt({
     };
   }, [isInReviewMode, displayedPct, displayedAttempt?.attemptNumber]);
 
-  // Entrada GSAP del modal informativo + anillo temporizador en la X (se pausa al pasar el cursor)
+  const animateCloseRevealModal = () => {
+    if (isClosingRevealRef.current) return;
+    isClosingRevealRef.current = true;
+    if (gradingTimeoutRef.current) window.clearTimeout(gradingTimeoutRef.current);
+    revealTimerTweenRef.current?.kill();
+    revealTimerTweenRef.current = null;
+    stopSpeech();
+
+    const modalEl = revealModalRef.current;
+    if (!modalEl) {
+      isClosingRevealRef.current = false;
+      setIsRevealAutoPressing(false);
+      setRevealPhase('closed');
+      return;
+    }
+
+    // Salida estilo ventana de Mac hacia abajo (dock minimize)
+    gsap.to(modalEl, {
+      y: 120,
+      scaleX: 0.72,
+      scaleY: 0.52,
+      opacity: 0,
+      transformOrigin: '50% 100%',
+      duration: 0.32,
+      ease: 'power3.in',
+      onComplete: () => {
+        isClosingRevealRef.current = false;
+        setIsRevealAutoPressing(false);
+        setRevealPhase('closed');
+      }
+    });
+  };
+
+  // Entrada estilo ventana de Mac desde abajo + anillo temporizador en X + confeti en Canvas al ganar
   useEffect(() => {
     if (revealPhase === 'closed' || !revealModalRef.current) return undefined;
+    isClosingRevealRef.current = false;
     setIsRevealAutoPressing(false);
 
     const handleKeyDown = (event) => {
       if (event.key === 'Escape' && revealPhase === 'reveal') {
-        revealTimerTweenRef.current?.kill();
-        revealTimerTweenRef.current = null;
-        stopSpeaking();
-        setIsSpeakingResult(false);
-        setRevealPhase('closed');
+        animateCloseRevealModal();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
 
-    if (prefersReducedMotion()) {
-      return () => window.removeEventListener('keydown', handleKeyDown);
-    }
-
     let pressTimeoutId = null;
     const ctx = gsap.context(() => {
-      gsap.fromTo(
-        revealModalRef.current,
-        { opacity: 0, y: 14, scale: 0.96 },
-        {
-          opacity: 1,
-          y: 0,
-          scale: 1,
-          duration: 0.3,
-          ease: 'power3.out',
-          clearProps: 'transform,opacity'
-        }
-      );
+      if (revealPhase === 'grading') {
+        // Entrada desde abajo estilo ventana de Mac (emerge y despliega hacia arriba)
+        gsap.fromTo(
+          revealModalRef.current,
+          {
+            y: 130,
+            scaleX: 0.72,
+            scaleY: 0.54,
+            opacity: 0,
+            transformOrigin: '50% 100%'
+          },
+          {
+            y: 0,
+            scaleX: 1,
+            scaleY: 1,
+            opacity: 1,
+            duration: 0.46,
+            ease: 'back.out(1.25)',
+            clearProps: 'transform,opacity'
+          }
+        );
+      } else {
+        // Micro-impulso al revelar el resultado sobre la misma ventana
+        gsap.fromTo(
+          revealModalRef.current,
+          { y: 12, scale: 0.96, transformOrigin: '50% 100%' },
+          {
+            y: 0,
+            scale: 1,
+            duration: 0.34,
+            ease: 'back.out(1.4)',
+            clearProps: 'transform'
+          }
+        );
+      }
 
       if (revealPhase === 'reveal' && revealCloseRingRef.current) {
         gsap.set(revealCloseRingRef.current, {
@@ -232,49 +388,33 @@ export default function AdaptiveQuizMultiAttempt({
           onComplete: () => {
             setIsRevealAutoPressing(true);
             pressTimeoutId = window.setTimeout(() => {
-              setIsRevealAutoPressing(false);
-              setRevealPhase('closed');
+              animateCloseRevealModal();
             }, 150);
           }
         });
       }
-
-      // Disparo de confeti desde el banner cuando el estudiante gana (>= 60%)
-      if (revealPhase === 'reveal' && displayedPct >= 60 && revealConfettiRef.current) {
-        const nodes = revealConfettiRef.current.querySelectorAll('.aia-confetti-piece');
-        nodes.forEach((node, idx) => {
-          const piece = CONFETTI_PIECES[idx];
-          if (!piece) return;
-          const tl = gsap.timeline({ delay: 0.08 + piece.delay });
-          tl.fromTo(
-            node,
-            { x: 0, y: 0, scale: 0.4, rotation: 0, opacity: 1 },
-            {
-              x: piece.vx * 0.72,
-              y: piece.peakY,
-              scale: 1,
-              rotation: piece.rot * 0.55,
-              duration: 0.52,
-              ease: 'power2.out'
-            }
-          ).to(node, {
-            x: piece.vx,
-            y: piece.fallY,
-            rotation: piece.rot,
-            opacity: 0,
-            duration: 1.05,
-            ease: 'power1.in'
-          });
-        });
-      }
     }, revealModalRef);
+
+    // Disparo de confeti en Canvas 60fps desde la posición exacta del banner cuando gana (>= 60%)
+    let stopConfetti = null;
+    let confettiDelayId = null;
+    if (revealPhase === 'reveal' && displayedPct >= 60) {
+      confettiDelayId = window.setTimeout(() => {
+        if (!confettiCanvasRef.current) return;
+        const rect = revealModalRef.current?.getBoundingClientRect() || null;
+        stopConfetti = launchCanvasConfetti(confettiCanvasRef.current, rect);
+      }, 60);
+    }
 
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
       if (pressTimeoutId) window.clearTimeout(pressTimeoutId);
+      if (confettiDelayId) window.clearTimeout(confettiDelayId);
+      if (stopConfetti) stopConfetti();
       revealTimerTweenRef.current = null;
       ctx.revert();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [revealPhase, displayedPct]);
 
   if (questions.length === 0) return null;
@@ -351,24 +491,15 @@ export default function AdaptiveQuizMultiAttempt({
       userStartedAttemptRef.current = false;
       setLastSubmittedAttempt(createdAttempt);
       setIsTakingNewAttempt(false);
-      if (prefersReducedMotion()) {
+      setRevealPhase('grading');
+      gradingTimeoutRef.current = window.setTimeout(() => {
         setRevealPhase('reveal');
-      } else {
-        setRevealPhase('grading');
-        gradingTimeoutRef.current = window.setTimeout(() => {
-          setRevealPhase('reveal');
-        }, GRADING_TRANSITION_MS);
-      }
+      }, GRADING_TRANSITION_MS);
     }
   };
 
   const handleCloseRevealModal = () => {
-    if (gradingTimeoutRef.current) window.clearTimeout(gradingTimeoutRef.current);
-    revealTimerTweenRef.current?.kill();
-    revealTimerTweenRef.current = null;
-    setIsRevealAutoPressing(false);
-    stopSpeech();
-    setRevealPhase('closed');
+    animateCloseRevealModal();
   };
 
   const handlePauseRevealTimer = () => {
@@ -1006,141 +1137,139 @@ export default function AdaptiveQuizMultiAttempt({
         })()
       )}
 
-      {/* Aviso flotante informativo de 2 fases (sin fondo oscuro ni difuminado) */}
-      {revealPhase !== 'closed' && isInReviewMode && displayedAttempt && displayedFeedback && (
-        <div
-          className="aia-quiz-reveal-backdrop"
-          role="status"
-          aria-live="polite"
-          aria-labelledby="aia-quiz-reveal-title"
-        >
+      {/* Aviso flotante informativo de 2 fases (portal en document.body para evitar recortes de contenedores) */}
+      {revealPhase !== 'closed' &&
+        isInReviewMode &&
+        displayedAttempt &&
+        displayedFeedback &&
+        typeof document !== 'undefined' &&
+        createPortal(
           <div
-            ref={revealModalRef}
-            className={`aia-quiz-reveal-modal ${
-              revealPhase === 'grading' ? 'phase-grading' : displayedFeedback.tier
-            }`}
-            onMouseEnter={handlePauseRevealTimer}
-            onMouseLeave={handleResumeRevealTimer}
-            onFocus={handlePauseRevealTimer}
-            onBlur={handleResumeRevealTimer}
+            className="aia-quiz-reveal-backdrop"
+            role="status"
+            aria-live="polite"
+            aria-labelledby="aia-quiz-reveal-title"
           >
-            {/* Explosión de confeti disparada desde el banner cuando el estudiante gana */}
+            {/* Canvas de confeti 60fps disparado desde el banner cuando el estudiante gana */}
             {revealPhase === 'reveal' && displayedFeedback.passed && (
-              <div ref={revealConfettiRef} className="aia-confetti-layer" aria-hidden="true">
-                {CONFETTI_PIECES.map((piece) => (
-                  <span
-                    key={piece.id}
-                    className={`aia-confetti-piece is-${piece.shape}`}
-                    style={{ backgroundColor: piece.color }}
-                  />
-                ))}
-              </div>
+              <canvas ref={confettiCanvasRef} className="aia-confetti-canvas" aria-hidden="true" />
             )}
 
-            {/* Cabecera visual a color completo con medallón de alto contraste y ondas suaves */}
             <div
-              className={`aia-quiz-reveal-hero ${
+              ref={revealModalRef}
+              className={`aia-quiz-reveal-modal ${
                 revealPhase === 'grading' ? 'phase-grading' : displayedFeedback.tier
               }`}
+              onMouseEnter={handlePauseRevealTimer}
+              onMouseLeave={handleResumeRevealTimer}
+              onFocus={handlePauseRevealTimer}
+              onBlur={handleResumeRevealTimer}
             >
-              {revealPhase === 'reveal' && (
-                <button
-                  type="button"
-                  className={`aia-quiz-reveal-close ${isRevealAutoPressing ? 'is-auto-pressing' : ''}`}
-                  onClick={handleCloseRevealModal}
-                  aria-label="Cerrar aviso de calificación"
-                  title="Cerrar (se cierra automáticamente al completar el círculo; pasa el cursor para pausar)"
-                >
-                  <svg
-                    className="aia-quiz-reveal-close-ring"
-                    viewBox="0 0 36 36"
-                    width="36"
-                    height="36"
-                    aria-hidden="true"
-                  >
-                    <circle
-                      className="aia-quiz-reveal-close-track"
-                      cx="18"
-                      cy="18"
-                      r={REVEAL_CLOSE_RING_RADIUS}
-                    />
-                    <circle
-                      ref={revealCloseRingRef}
-                      className="aia-quiz-reveal-close-progress"
-                      cx="18"
-                      cy="18"
-                      r={REVEAL_CLOSE_RING_RADIUS}
-                      strokeDasharray={REVEAL_CLOSE_RING_CIRCUMFERENCE}
-                      strokeDashoffset={REVEAL_CLOSE_RING_CIRCUMFERENCE}
-                    />
-                  </svg>
-                  <span className="material-symbols-outlined aia-icon-17" aria-hidden="true">
-                    close
-                  </span>
-                </button>
-              )}
-
-              <QuizRevealEmblem phase={revealPhase} tier={displayedFeedback.tier} />
-
-              {revealPhase === 'reveal' && (
-                <div className="aia-quiz-reveal-score-badge aia-tabular">
-                  <strong>{displayedAttempt.percentage}%</strong>
-                  <span>
-                    {displayedAttempt.score || 0}/{displayedAttempt.totalQuestions || questions.length}{' '}
-                    aciertos
-                  </span>
-                </div>
-              )}
-
-              {/* Nubes / ondas suaves en la base del header a color */}
-              <svg
-                className="aia-quiz-reveal-clouds"
-                viewBox="0 0 420 46"
-                preserveAspectRatio="none"
-                aria-hidden="true"
+              {/* Cabecera visual a color completo con medallón de alto contraste y ondas suaves */}
+              <div
+                className={`aia-quiz-reveal-hero ${
+                  revealPhase === 'grading' ? 'phase-grading' : displayedFeedback.tier
+                }`}
               >
-                <path
-                  d="M0 46V28C22 14 54 12 82 24C108 10 144 10 172 24C198 14 232 14 256 26C284 12 322 10 350 24C376 14 402 18 420 28V46H0Z"
-                  fill="currentColor"
-                  opacity="0.35"
-                />
-                <path
-                  d="M0 46V34C30 22 66 22 96 34C126 18 168 20 198 34C228 22 268 22 296 34C328 20 374 20 420 34V46H0Z"
-                  fill="currentColor"
-                />
-              </svg>
-            </div>
+                {revealPhase === 'reveal' && (
+                  <button
+                    type="button"
+                    className={`aia-quiz-reveal-close ${isRevealAutoPressing ? 'is-auto-pressing' : ''}`}
+                    onClick={handleCloseRevealModal}
+                    aria-label="Cerrar aviso de calificación"
+                    title="Cerrar (se cierra automáticamente al completar el círculo; pasa el cursor para pausar)"
+                  >
+                    <svg
+                      className="aia-quiz-reveal-close-ring"
+                      viewBox="0 0 36 36"
+                      width="36"
+                      height="36"
+                      aria-hidden="true"
+                    >
+                      <circle
+                        className="aia-quiz-reveal-close-track"
+                        cx="18"
+                        cy="18"
+                        r={REVEAL_CLOSE_RING_RADIUS}
+                      />
+                      <circle
+                        ref={revealCloseRingRef}
+                        className="aia-quiz-reveal-close-progress"
+                        cx="18"
+                        cy="18"
+                        r={REVEAL_CLOSE_RING_RADIUS}
+                        strokeDasharray={REVEAL_CLOSE_RING_CIRCUMFERENCE}
+                        strokeDashoffset={REVEAL_CLOSE_RING_CIRCUMFERENCE}
+                      />
+                    </svg>
+                    <span className="material-symbols-outlined aia-icon-17" aria-hidden="true">
+                      close
+                    </span>
+                  </button>
+                )}
 
-            {/* Cuerpo puramente informativo (sin botones inferiores; las acciones viven en el resumen detrás) */}
-            <div className="aia-quiz-reveal-body">
-              {revealPhase === 'grading' ? (
-                <>
-                  <span className="aia-quiz-reveal-kicker">Revisando tus respuestas</span>
-                  <h3 id="aia-quiz-reveal-title" className="aia-quiz-reveal-title">
-                    Calculando tu calificación...
-                  </h3>
-                  <p className="aia-quiz-reveal-phrase">
-                    Preparando tu resultado y consejos personalizados.
-                  </p>
-                  <div className="aia-quiz-grading-bar" aria-hidden="true">
-                    <div className="aia-quiz-grading-bar-fill" />
+                <QuizRevealEmblem phase={revealPhase} tier={displayedFeedback.tier} />
+
+                {revealPhase === 'reveal' && (
+                  <div className="aia-quiz-reveal-score-badge aia-tabular">
+                    <strong>{displayedAttempt.percentage}%</strong>
+                    <span>
+                      {displayedAttempt.score || 0}/{displayedAttempt.totalQuestions || questions.length}{' '}
+                      aciertos
+                    </span>
                   </div>
-                </>
-              ) : (
-                <>
-                  <span className={`aia-result-outcome-pill ${displayedFeedback.tier}`}>
-                    {displayedFeedback.badgeLabel}
-                  </span>
-                  <h3 id="aia-quiz-reveal-title" className="aia-quiz-reveal-title">
-                    {displayedFeedback.title}
-                  </h3>
-                  <p className="aia-quiz-reveal-phrase">{displayedFeedback.freshPhrase}</p>
-                </>
-              )}
+                )}
+
+                {/* Nubes / ondas suaves en la base del header a color */}
+                <svg
+                  className="aia-quiz-reveal-clouds"
+                  viewBox="0 0 420 46"
+                  preserveAspectRatio="none"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M0 46V28C22 14 54 12 82 24C108 10 144 10 172 24C198 14 232 14 256 26C284 12 322 10 350 24C376 14 402 18 420 28V46H0Z"
+                    fill="currentColor"
+                    opacity="0.35"
+                  />
+                  <path
+                    d="M0 46V34C30 22 66 22 96 34C126 18 168 20 198 34C228 22 268 22 296 34C328 20 374 20 420 34V46H0Z"
+                    fill="currentColor"
+                  />
+                </svg>
+              </div>
+
+              {/* Cuerpo puramente informativo (sin botones inferiores; las acciones viven en el resumen detrás) */}
+              <div className="aia-quiz-reveal-body">
+                {revealPhase === 'grading' ? (
+                  <>
+                    <span className="aia-quiz-reveal-kicker">Revisando tus respuestas</span>
+                    <h3 id="aia-quiz-reveal-title" className="aia-quiz-reveal-title">
+                      Calculando tu calificación...
+                    </h3>
+                    <p className="aia-quiz-reveal-phrase">
+                      Preparando tu resultado y consejos personalizados.
+                    </p>
+                    <div className="aia-quiz-grading-bar" aria-hidden="true">
+                      <div className="aia-quiz-grading-bar-fill" />
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <span className={`aia-result-outcome-pill ${displayedFeedback.tier}`}>
+                      {displayedFeedback.badgeLabel}
+                    </span>
+                    <h3 id="aia-quiz-reveal-title" className="aia-quiz-reveal-title">
+                      {displayedFeedback.title}
+                    </h3>
+                    <p className="aia-quiz-reveal-phrase">{displayedFeedback.freshPhrase}</p>
+                  </>
+                )}
+              </div>
             </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

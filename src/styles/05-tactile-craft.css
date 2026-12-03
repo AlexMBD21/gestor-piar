@@ -4451,7 +4451,7 @@ body.dark-mode .aia-pkg-row-compact .aia-collapsible-pkg-body {
   .aia-quiz-reveal-backdrop {
     position: fixed;
     inset: 0;
-    z-index: 1250;
+    z-index: 9900;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -4563,42 +4563,14 @@ body.dark-mode .aia-pkg-row-compact .aia-collapsible-pkg-body {
     stroke-linecap: round;
   }
 
-  /* Capa de confeti disparado desde la cabecera del aviso al ganar */
-  .aia-confetti-layer {
-    position: absolute;
-    top: 46px;
-    left: 50%;
-    width: 0;
-    height: 0;
+  /* Canvas 60fps de confeti disparado desde la cabecera del aviso al ganar */
+  .aia-confetti-canvas {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
     pointer-events: none;
-    z-index: 6;
-    overflow: visible;
-  }
-
-  .aia-confetti-piece {
-    position: absolute;
-    top: 0;
-    left: 0;
-    opacity: 0;
-    will-change: transform, opacity;
-  }
-
-  .aia-confetti-piece.is-rect {
-    width: 9px;
-    height: 6px;
-    border-radius: 2px;
-  }
-
-  .aia-confetti-piece.is-pill {
-    width: 11px;
-    height: 4px;
-    border-radius: 999px;
-  }
-
-  .aia-confetti-piece.is-dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 999px;
+    z-index: 9950;
   }
 
   /* Medallón de alto contraste (siempre nítido sobre cualquier fondo claro u oscuro) */
@@ -4790,15 +4762,8 @@ body.dark-mode .aia-pkg-row-compact .aia-collapsible-pkg-body {
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .aia-reveal-medallion,
-    .aia-reveal-medallion-pulse,
-    .aia-reveal-medallion-icon.is-spinning,
-    .aia-quiz-grading-bar-fill {
+    .aia-reveal-medallion-pulse {
       animation: none;
-    }
-
-    .aia-confetti-layer {
-      display: none;
     }
   }
 
