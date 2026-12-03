@@ -1,19 +1,21 @@
 import { useState, useEffect } from 'react';
-import { createPortal } from 'react-dom';
 import { usePiar } from '../../context/PiarContext';
 import { useAuth } from '../../context/AuthContext';
 import ConfirmModal from '../ui/ConfirmModal';
 import ListPagination from '../ui/ListPagination';
+import RightDrawer from '../ui/RightDrawer';
+import NewStudentDrawer from './NewStudentDrawer';
 import { isUniversityStudent } from '../../lib/universityStudentUtils';
 
 const STUDENTS_PER_PAGE = 8;
 
-export default function Dashboard({ switchTab, showToast, onNewStudent }) {
+export default function Dashboard({ switchTab, showToast }) {
   const { piars, activeStudentId, setActiveStudentId, deletePiar, loading, editLogs } = usePiar();
   const { user, isSuperAdmin } = useAuth();
   const [historyModalPiar, setHistoryModalPiar] = useState(null);
   const [deleteModalPiar, setDeleteModalPiar] = useState(null);
   const [activeDropdownId, setActiveDropdownId] = useState(null);
+  const [showNewDrawer, setShowNewDrawer] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'diligenciado' | 'pendiente'
   const [currentPage, setCurrentPage] = useState(1);
@@ -129,7 +131,12 @@ export default function Dashboard({ switchTab, showToast, onNewStudent }) {
                 <h3 className="font-headline-sm">Estudiantes en Gestión</h3>
               </div>
               <div className="md3-card-actions">
-                <button id="btn-new-student" className="btn-md3-filled" onClick={onNewStudent}>
+                <button
+                  id="btn-new-student"
+                  type="button"
+                  className="btn-md3-filled"
+                  onClick={() => setShowNewDrawer(true)}
+                >
                   <span className="material-symbols-outlined text-[18px]">add</span>
                   <span>Nuevo</span>
                 </button>
@@ -177,6 +184,13 @@ export default function Dashboard({ switchTab, showToast, onNewStudent }) {
                 </div>
               </div>
             )}
+
+            <NewStudentDrawer
+              isOpen={showNewDrawer}
+              onClose={() => setShowNewDrawer(false)}
+              switchTab={switchTab}
+              showToast={showToast}
+            />
 
             <div id="dashboard-student-list" className="student-list-container">
             {loading ? (
@@ -437,90 +451,72 @@ export default function Dashboard({ switchTab, showToast, onNewStudent }) {
           </div>
       </div>
 
-      {/* Modal de Historial de Ediciones */}
-      {historyModalPiar && createPortal(
-        <div id="modal-piar-history" className="modal-overlay active" onClick={(e) => e.target.id === 'modal-piar-history' && setHistoryModalPiar(null)}>
-          <div className="modal-container" style={{ maxWidth: '500px', width: '100%' }}>
-            <div className="modal-header">
-              <h3 className="modal-title" style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '1.2rem', minWidth: 0 }}>
-                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" style={{ color: 'var(--primary)', flexShrink: 0 }}><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-                <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                  Historial: {historyModalPiar.nombre}
+      {/* Drawer de Historial de Ediciones */}
+      <RightDrawer
+        isOpen={Boolean(historyModalPiar)}
+        onClose={() => setHistoryModalPiar(null)}
+        titleId="drawer-piar-history-title"
+        eyebrow="HISTORIAL DE EDICIONES"
+        title={historyModalPiar?.nombre || 'Historial PIAR'}
+        icon="history"
+        width="440px"
+      >
+        <div className="student-drawer-body piar-history-drawer-body">
+          {historyModalPiar && editLogs[historyModalPiar.id]?.length > 0 ? (
+            <>
+              <div className="piar-history-summary student-drawer-stagger" style={{ '--stagger-i': 0 }}>
+                <span className="piar-history-summary-count aia-tabular">
+                  {editLogs[historyModalPiar.id].length}{' '}
+                  {editLogs[historyModalPiar.id].length === 1 ? 'edición registrada' : 'ediciones registradas'}
                 </span>
-              </h3>
-              <button type="button" className="modal-close" onClick={() => setHistoryModalPiar(null)} aria-label="Cerrar modal">
-                <span className="material-symbols-outlined" style={{ fontSize: '20px' }}>close</span>
-              </button>
-            </div>
-            <div className="modal-body" style={{ maxHeight: '70vh', overflowY: 'auto', overflowX: 'hidden', padding: '20px' }}>
-              {editLogs[historyModalPiar.id]?.length > 0 ? (
-                <div style={{ position: 'relative', margin: '10px 0 20px 10px', borderLeft: '2px solid var(--border-color)', paddingLeft: '20px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
-                  {editLogs[historyModalPiar.id].map((log, idx) => {
-                    const totalLogs = editLogs[historyModalPiar.id].length;
-                    const logIndex = totalLogs - idx;
-                    return (
-                      <div 
-                        key={log.id} 
-                        style={{ position: 'relative' }}
-                      >
-                        {/* Timeline Dot */}
-                        <div style={{
-                          position: 'absolute',
-                          left: '-26px',
-                          top: '12px',
-                          width: '10px',
-                          height: '10px',
-                          borderRadius: '50%',
-                          background: 'var(--primary)',
-                          boxShadow: '0 0 0 3px var(--bg-card)'
-                        }} />
-                        
-                        <div style={{ 
-                          display: 'flex', 
-                          flexDirection: 'column',
-                          gap: '6px',
-                          padding: '14px 18px', 
-                          borderRadius: 'var(--radius-md)', 
-                          background: 'var(--bg-input)', 
-                          border: '1px solid var(--border-color)',
-                          boxShadow: '0 2px 4px rgba(0,0,0,0.02)'
-                        }}>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px', flexWrap: 'wrap' }}>
-                            <span style={{ fontWeight: 600, color: 'var(--primary)', fontSize: '0.9rem', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                              <span style={{ background: 'var(--primary-light)', color: 'var(--primary)', padding: '2px 6px', borderRadius: '4px', fontSize: '0.7rem' }}>
-                                #{logIndex}
-                              </span>
-                              {log.action_summary || `Edición Completa`}
-                            </span>
-                            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', whiteSpace: 'nowrap', marginTop: '2px' }}>
-                              {formatDate(log.edited_at)}
-                            </span>
-                          </div>
-                          
-                          <div style={{ fontSize: '0.85rem', color: 'var(--text-color)', display: 'flex', alignItems: 'center', gap: '8px', marginTop: '4px' }}>
-                            <div style={{ width: '28px', height: '28px', borderRadius: '50%', background: 'var(--border-color)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)', fontSize: '0.75rem', fontWeight: 600, flexShrink: 0 }}>
-                              {log.editor_name ? log.editor_name.substring(0, 2).toUpperCase() : 'U'}
-                            </div>
-                            <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-                              <strong style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{log.editor_name}</strong>
-                              <span style={{ color: 'var(--text-muted)', fontSize: '0.75rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{log.editor_email}</span>
-                            </div>
+                <span className="piar-history-summary-date">
+                  Última: {formatDate(editLogs[historyModalPiar.id][0]?.edited_at)}
+                </span>
+              </div>
+
+              <div className="piar-history-timeline">
+                {editLogs[historyModalPiar.id].map((log, idx) => {
+                  const totalLogs = editLogs[historyModalPiar.id].length;
+                  const logIndex = totalLogs - idx;
+                  const isLatest = idx === 0;
+                  return (
+                    <div key={log.id} className="piar-history-entry">
+                      <span
+                        className={`piar-history-dot ${isLatest ? 'is-latest' : ''}`}
+                        aria-hidden="true"
+                      />
+                      <div className={`piar-history-card ${isLatest ? 'is-latest' : ''}`}>
+                        <div className="piar-history-card-top">
+                          <span className="piar-history-card-title">
+                            <span className="piar-history-badge aia-tabular">#{logIndex}</span>
+                            <span>{log.action_summary || 'Edición Completa'}</span>
+                          </span>
+                          <span className="piar-history-date">{formatDate(log.edited_at)}</span>
+                        </div>
+
+                        <div className="piar-history-editor">
+                          <span className="piar-history-avatar" aria-hidden="true">
+                            {log.editor_name ? log.editor_name.substring(0, 2).toUpperCase() : 'U'}
+                          </span>
+                          <div className="piar-history-editor-meta">
+                            <strong>{log.editor_name || 'Docente'}</strong>
+                            <span>{log.editor_email || ''}</span>
                           </div>
                         </div>
                       </div>
-                    );
-                  })}
-                </div>
-              ) : (
-                <div style={{ textAlign: 'center', padding: '24px 0', color: 'var(--text-muted)' }}>
-                  No hay registros de edición para este estudiante.
-                </div>
-              )}
+                    </div>
+                  );
+                })}
+              </div>
+            </>
+          ) : (
+            <div className="piar-history-empty">
+              <span className="material-symbols-outlined">history_toggle_off</span>
+              <p>No hay registros de edición para este estudiante.</p>
             </div>
-          </div>
-        </div>,
-        document.body
-      )}
+          )}
+        </div>
+      </RightDrawer>
 
       {/* Modal de Confirmación para Eliminar PIAR */}
       <ConfirmModal

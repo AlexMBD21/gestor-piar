@@ -5318,3 +5318,890 @@ body.dark-mode .sidebar-theme-btn:hover {
     transition: none !important;
   }
 }
+
+/* ==========================================================================
+   NUEVO REGISTRO PIAR · RIGHT EDGE-DOCKED SHEET (UI DESIGN PRO + KOWALSKI + GSAP)
+   ========================================================================== */
+.student-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background-color: rgba(15, 23, 42, 0);
+  display: flex;
+  justify-content: flex-end;
+  padding: 0;
+  pointer-events: none;
+  transition: background-color 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.student-drawer-backdrop.is-open {
+  background-color: rgba(15, 23, 42, 0.16);
+  pointer-events: auto;
+}
+
+body.dark-mode .student-drawer-backdrop {
+  background-color: rgba(7, 11, 20, 0);
+}
+
+body.dark-mode .student-drawer-backdrop.is-open {
+  background-color: rgba(7, 11, 20, 0.3);
+}
+
+.student-drawer-sheet {
+  position: relative;
+  width: min(var(--drawer-width, 420px), 94vw);
+  height: 100%;
+  background: var(--bg-card);
+  border-left: 1px solid var(--border-color);
+  border-radius: 24px 0 0 24px;
+  box-shadow:
+    -24px 0 56px -14px rgba(15, 23, 42, 0.2),
+    -4px 0 14px -2px rgba(15, 23, 42, 0.08),
+    inset 1px 0 0 var(--neu-border-light);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  transform-origin: right center;
+  transform: translate3d(102%, 0, 0) scaleX(0.92);
+  transition: transform 300ms cubic-bezier(0.32, 0, 0.67, 0);
+  will-change: transform;
+}
+
+.student-drawer-backdrop.is-open .student-drawer-sheet {
+  transform: translate3d(0, 0, 0) scaleX(1);
+  transition: transform 360ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.student-drawer-stagger {
+  opacity: 0;
+  transform: translate3d(18px, 0, 0);
+  transition:
+    opacity 200ms ease,
+    transform 240ms cubic-bezier(0.32, 0, 0.67, 0);
+}
+
+.student-drawer-backdrop.is-open .student-drawer-stagger {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  transition:
+    opacity 280ms cubic-bezier(0.22, 1, 0.36, 1) calc(80ms + var(--stagger-i, 0) * 45ms),
+    transform 340ms cubic-bezier(0.22, 1, 0.36, 1) calc(80ms + var(--stagger-i, 0) * 45ms);
+}
+
+body.dark-mode .student-drawer-sheet {
+  background: var(--bg-card);
+  border-left-color: var(--border-color);
+  box-shadow:
+    -28px 0 64px -12px rgba(7, 11, 20, 0.62),
+    -4px 0 18px -2px rgba(7, 11, 20, 0.4),
+    inset 1px 0 0 rgba(226, 236, 255, 0.09);
+}
+
+/* Manija táctil sutil en el borde izquierdo */
+.student-drawer-edge-handle {
+  position: absolute;
+  left: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 3.5px;
+  height: 44px;
+  border-radius: 999px;
+  background: var(--border-color);
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.student-drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 22px 22px 18px 24px;
+  border-bottom: 1px solid var(--border-subtle);
+  flex-shrink: 0;
+}
+
+.student-drawer-title-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.student-drawer-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--primary-light);
+  color: var(--primary);
+  border: 1px solid rgba(var(--primary-rgb), 0.22);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: var(--neu-inset-soft);
+}
+
+body.dark-mode .student-drawer-icon {
+  background: rgba(44, 86, 148, 0.28);
+  color: #93c5fd;
+  border-color: rgba(104, 155, 240, 0.28);
+}
+
+.student-drawer-icon .material-symbols-outlined {
+  font-size: 20px;
+}
+
+.student-drawer-heading {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.student-drawer-eyebrow {
+  font-size: 0.67rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--primary);
+}
+
+body.dark-mode .student-drawer-eyebrow {
+  color: #7daef7;
+}
+
+.student-drawer-heading h3 {
+  margin: 0;
+  font-size: 1.08rem;
+  font-weight: 700;
+  color: var(--text-main);
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.student-drawer-close {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-card-subtle);
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.student-drawer-close .material-symbols-outlined {
+  font-size: 18px;
+}
+
+.student-drawer-close:hover {
+  background: var(--primary-light);
+  border-color: rgba(var(--primary-rgb), 0.32);
+  color: var(--text-main);
+}
+
+.student-drawer-close:active {
+  transform: scale(0.93);
+}
+
+.student-drawer-content-slot {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.student-drawer-form {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.student-drawer-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px 22px 20px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+/* Tarjeta de identidad en vivo */
+.student-drawer-preview {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 14px;
+  border-radius: 14px;
+  background: var(--bg-card-subtle);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--neu-inset-soft);
+}
+
+.student-drawer-preview-avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.84rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  flex-shrink: 0;
+  transition:
+    background-color 220ms ease,
+    border-color 220ms ease,
+    color 220ms ease;
+}
+
+.student-drawer-preview-avatar.has-initials {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+}
+
+.student-drawer-preview-avatar .material-symbols-outlined {
+  font-size: 19px;
+}
+
+.student-drawer-preview-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.student-drawer-preview-info strong {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--text-main);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.student-drawer-preview-info strong.is-placeholder {
+  font-weight: 500;
+  color: var(--text-muted);
+  opacity: 0.72;
+}
+
+.student-drawer-preview-sub {
+  font-size: 0.73rem;
+  color: var(--text-muted);
+}
+
+.student-drawer-preview-grade {
+  font-size: 0.73rem;
+  font-weight: 600;
+  padding: 4px 9px;
+  border-radius: 8px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  color: var(--text-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition:
+    background-color 200ms ease,
+    border-color 200ms ease,
+    color 200ms ease;
+}
+
+.student-drawer-preview-grade.has-value {
+  background: var(--primary-light);
+  border-color: rgba(var(--primary-rgb), 0.34);
+  color: var(--primary);
+}
+
+body.dark-mode .student-drawer-preview-grade.has-value {
+  color: #93c5fd;
+}
+
+.student-drawer-fields-group {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+
+.student-drawer-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.student-drawer-field label {
+  font-size: 0.79rem;
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+.student-drawer-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.student-drawer-input-icon {
+  position: absolute;
+  left: 12px;
+  font-size: 18px;
+  color: var(--text-muted);
+  pointer-events: none;
+  transition: color 160ms ease;
+}
+
+.student-drawer-input-wrap:focus-within .student-drawer-input-icon {
+  color: var(--border-focus);
+}
+
+.student-drawer-input-wrap .form-control {
+  width: 100%;
+  height: 41px;
+  padding: 0 13px 0 38px;
+  border-radius: 10px;
+  font-size: 0.88rem;
+}
+
+/* Chips de grados rápidos */
+.student-drawer-grade-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.student-drawer-grade-chip {
+  height: 27px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-card-subtle);
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    transform 130ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.student-drawer-grade-chip:hover {
+  background: var(--primary-light);
+  border-color: rgba(var(--primary-rgb), 0.34);
+  color: var(--primary);
+}
+
+body.dark-mode .student-drawer-grade-chip:hover {
+  color: #93c5fd;
+}
+
+.student-drawer-grade-chip.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+}
+
+.student-drawer-grade-chip:active {
+  transform: scale(0.95);
+}
+
+.student-drawer-footer {
+  display: flex;
+  align-items: center;
+  padding: 15px 22px 18px 24px;
+  border-top: 1px solid var(--border-subtle);
+  background: var(--bg-card-subtle);
+  flex-shrink: 0;
+}
+
+.student-drawer-submit-btn {
+  width: 100%;
+  height: 41px;
+  justify-content: center;
+  font-size: 0.88rem;
+}
+
+.student-drawer-submit-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+@media (max-width: 768px) {
+  .student-drawer-backdrop {
+    align-items: flex-end;
+    justify-content: center;
+    padding: 0;
+  }
+
+  .student-drawer-sheet {
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    max-height: 85dvh;
+    border-left: none;
+    border-top: 1px solid var(--border-color);
+    border-radius: 24px 24px 0 0;
+    box-shadow:
+      0 -18px 42px -10px rgba(15, 23, 42, 0.22),
+      0 -4px 12px -2px rgba(15, 23, 42, 0.08);
+    transform-origin: bottom center;
+    transform: translate3d(0, 102%, 0);
+    transition: transform 320ms cubic-bezier(0.32, 0.72, 0, 1);
+  }
+
+  body.dark-mode .student-drawer-sheet {
+    border-top-color: var(--border-color);
+    box-shadow:
+      0 -20px 48px -10px rgba(7, 11, 20, 0.6),
+      0 -4px 14px -2px rgba(7, 11, 20, 0.4);
+  }
+
+  .student-drawer-backdrop.is-open .student-drawer-sheet {
+    transform: translate3d(0, 0, 0);
+    transition: transform 350ms cubic-bezier(0.32, 0.72, 0, 1);
+  }
+
+  /* Manija horizontal superior centrada (estilo Bottom Sheet oficial de Gestor PIAR) */
+  .student-drawer-edge-handle {
+    position: relative;
+    left: auto;
+    top: auto;
+    transform: none;
+    width: 44px;
+    height: 5px;
+    margin: 12px auto 0;
+    border-radius: 9999px;
+    background: var(--text-muted);
+    opacity: 0.36;
+    flex-shrink: 0;
+  }
+
+  .student-drawer-header {
+    padding: 12px 18px 14px;
+  }
+
+  .student-drawer-body {
+    padding: 16px 18px;
+  }
+
+  .student-drawer-footer {
+    padding: 14px 18px calc(16px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .student-drawer-stagger {
+    transform: translate3d(0, 14px, 0);
+  }
+}
+
+/* ==========================================================================
+   HISTORIAL DE EDICIONES PIAR DENTRO DE RIGHT DRAWER
+   ========================================================================== */
+.piar-history-drawer-body {
+  gap: 16px;
+}
+
+.piar-history-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 13px;
+  border-radius: 12px;
+  background: var(--bg-card-subtle);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.77rem;
+}
+
+.piar-history-summary-count {
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.piar-history-summary-date {
+  color: var(--text-muted);
+}
+
+.piar-history-timeline {
+  position: relative;
+  margin-left: 8px;
+  padding-left: 20px;
+  border-left: 2px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.piar-history-entry {
+  position: relative;
+}
+
+.piar-history-dot {
+  position: absolute;
+  left: -26px;
+  top: 15px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--border-color);
+  box-shadow: 0 0 0 3px var(--bg-card);
+}
+
+.piar-history-dot.is-latest {
+  background: var(--primary);
+  box-shadow:
+    0 0 0 3px var(--bg-card),
+    0 0 0 6px rgba(var(--primary-rgb), 0.18);
+}
+
+.piar-history-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--bg-card-subtle);
+  border: 1px solid var(--border-subtle);
+  transition: border-color 160ms ease;
+}
+
+.piar-history-card.is-latest {
+  border-color: rgba(var(--primary-rgb), 0.34);
+}
+
+.piar-history-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.piar-history-card-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+.piar-history-badge {
+  background: var(--primary-light);
+  color: var(--primary);
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+body.dark-mode .piar-history-badge {
+  color: #93c5fd;
+}
+
+.piar-history-date {
+  font-size: 0.73rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.piar-history-editor {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.piar-history-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.7rem;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.piar-history-editor-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.piar-history-editor-meta strong {
+  font-size: 0.81rem;
+  font-weight: 600;
+  color: var(--text-main);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.piar-history-editor-meta span {
+  font-size: 0.73rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.piar-history-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 40px 16px;
+  text-align: center;
+  color: var(--text-muted);
+}
+
+.piar-history-empty .material-symbols-outlined {
+  font-size: 34px;
+  opacity: 0.55;
+}
+
+.piar-history-empty p {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+/* ==========================================================================
+   ESTUDIANTE UNIVERSITARIO DENTRO DE RIGHT DRAWER (FEEL BETTER UX COMPACT)
+   ========================================================================== */
+.aia-uni-drawer-sheet .student-drawer-header {
+  padding: 14px 20px 12px 22px;
+}
+
+.aia-uni-drawer-sheet .student-drawer-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+}
+
+.aia-uni-drawer-sheet .student-drawer-heading h3 {
+  font-size: 1rem;
+}
+
+.aia-uni-drawer-steps-wrap {
+  padding: 10px 20px 0 22px;
+  flex-shrink: 0;
+}
+
+.aia-uni-drawer-sheet .aia-uni-step-tabs {
+  margin: 0;
+  padding: 3px;
+  gap: 4px;
+}
+
+.aia-uni-drawer-sheet .aia-uni-step-tab {
+  min-height: 33px;
+  padding: 5px 10px;
+  font-size: 0.79rem;
+}
+
+.aia-uni-drawer-body {
+  padding: 14px 20px 16px 22px;
+  gap: 12px;
+}
+
+.aia-uni-drawer-body .aia-uni-form-body {
+  max-height: none;
+  overflow: visible;
+  padding: 0;
+  gap: 14px;
+}
+
+/* Eliminar cajas anidadas (card-inside-card) -> secciones limpias con divisor sutil */
+.aia-uni-drawer-body .aia-uni-block {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 0;
+  gap: 9px;
+}
+
+.aia-uni-drawer-body .aia-uni-block + .aia-uni-block {
+  padding-top: 13px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.aia-uni-drawer-body .aia-uni-block-label {
+  font-size: 0.7rem;
+  letter-spacing: 0.06em;
+  margin-bottom: 1px;
+}
+
+.aia-uni-drawer-body .aia-uni-grid-2,
+.aia-uni-drawer-body .aia-uni-grid-3 {
+  gap: 9px 10px;
+}
+
+.aia-uni-drawer-body .aia-uni-field {
+  gap: 4px;
+}
+
+.aia-uni-drawer-body .aia-uni-field label {
+  font-size: 0.74rem;
+}
+
+.aia-uni-drawer-body .aia-uni-input,
+.aia-uni-drawer-body .custom-select-trigger {
+  height: 36px;
+  min-height: 36px;
+  padding: 0 11px;
+  font-size: 0.83rem;
+  border-radius: 9px;
+}
+
+.aia-uni-drawer-body .aia-uni-textarea {
+  padding: 8px 11px;
+  font-size: 0.82rem;
+  border-radius: 9px;
+}
+
+/* Paso 2: cursos más escaneables y compactos */
+.aia-uni-drawer-body .aia-uni-subjects-intro {
+  padding: 9px 12px;
+  border-radius: 10px;
+  gap: 10px;
+}
+
+.aia-uni-drawer-body .aia-uni-subjects-intro p {
+  font-size: 0.78rem;
+  line-height: 1.35;
+}
+
+.aia-uni-drawer-body .aia-uni-subjects-list {
+  gap: 10px;
+}
+
+.aia-uni-drawer-body .aia-uni-subject-card {
+  padding: 10px 12px;
+  border-radius: 11px;
+  gap: 8px;
+  background: var(--bg-card-subtle);
+  border: 1px solid var(--border-subtle);
+}
+
+.aia-uni-drawer-body .aia-uni-subject-head {
+  margin-bottom: 0;
+}
+
+.aia-uni-drawer-body .aia-uni-dua-card {
+  border-radius: 11px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-card-subtle);
+}
+
+.aia-uni-drawer-body .aia-uni-dua-toggle {
+  padding: 10px 12px;
+  font-size: 0.8rem;
+}
+
+.aia-uni-drawer-body .aia-uni-dua-body {
+  padding: 0 12px 12px;
+  gap: 9px;
+}
+
+/* ==========================================================================
+   CONFIRM MODAL COMPACTO (ELIMINAR / DESCARTAR · FEEL BETTER UX)
+   ========================================================================== */
+.aia-confirm-modal-backdrop {
+  background: rgba(15, 23, 42, 0.24);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+body.dark-mode .aia-confirm-modal-backdrop {
+  background: rgba(7, 11, 20, 0.46);
+}
+
+.aia-confirm-modal {
+  max-width: 384px;
+  padding: 18px 20px;
+  border-radius: 16px;
+  gap: 10px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  box-shadow: var(--shadow-lg);
+}
+
+.aia-confirm-modal h3 {
+  font-size: 0.98rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+.aia-confirm-modal p,
+.aia-confirm-modal-body {
+  font-size: 0.83rem;
+  line-height: 1.48;
+  color: var(--text-muted);
+}
+
+.aia-confirm-modal-actions {
+  margin-top: 6px;
+  gap: 8px;
+}
+
+.aia-confirm-modal-actions .aia-btn-secondary,
+.aia-confirm-modal-actions .aia-btn-danger,
+.aia-confirm-modal-actions .aia-btn-primary {
+  height: 36px;
+  padding: 0 14px;
+  font-size: 0.82rem;
+}
+
+.aia-uni-drawer-footer {
+  padding: 12px 20px 14px 22px;
+  gap: 10px;
+}
+
+.aia-uni-drawer-footer .student-drawer-submit-btn,
+.aia-uni-drawer-footer .aia-btn-secondary,
+.aia-uni-drawer-footer .aia-btn-success {
+  height: 38px;
+  font-size: 0.84rem;
+}
+
+@media (max-width: 768px) {
+  .aia-uni-drawer-sheet .student-drawer-header {
+    padding: 10px 18px 12px;
+  }
+
+  .aia-uni-drawer-steps-wrap {
+    padding: 10px 18px 0;
+  }
+
+  .aia-uni-drawer-body {
+    padding: 12px 18px 14px;
+  }
+
+  .aia-uni-drawer-footer {
+    padding: 12px 18px calc(14px + env(safe-area-inset-bottom, 0px));
+  }
+}

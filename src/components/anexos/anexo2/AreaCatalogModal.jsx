@@ -1,8 +1,7 @@
-import { createPortal } from 'react-dom';
+import RightDrawer from '../../ui/RightDrawer';
 
 export default function AreaCatalogModal({
   isOpen,
-  isClosing,
   editingAreaOriginalName,
   newAreaName,
   onChangeNewAreaName,
@@ -21,44 +20,18 @@ export default function AreaCatalogModal({
   onEditCatalogItem,
   onDeleteCatalogItem
 }) {
-  if (!isOpen) return null;
-
-  return createPortal(
-    <div
-      id="modal-manage-areas"
-      className={`modal-overlay active ${isClosing ? 'closing' : ''}`}
-      onClick={(e) => e.target.id === 'modal-manage-areas' && onClose()}
+  return (
+    <RightDrawer
+      isOpen={isOpen}
+      onClose={onClose}
+      titleId="drawer-area-catalog-title"
+      eyebrow={editingAreaOriginalName ? 'EDITAR ÁREA' : 'CATÁLOGO PIAR'}
+      title={editingAreaOriginalName ? editingAreaOriginalName : 'Áreas y Asignaturas'}
+      icon="category"
+      width="500px"
+      sheetClassName="area-catalog-drawer"
     >
-      <div className="modal-container area-modal-shell">
-        <div className="modal-header area-modal-header">
-          <div className="area-modal-title-wrap">
-            <span className="area-modal-icon-well" aria-hidden="true">
-              <span className="material-symbols-outlined">category</span>
-            </span>
-            <div className="area-modal-title-copy">
-              <h3 className="modal-title area-modal-title">
-                {editingAreaOriginalName
-                  ? `Editar Área: ${editingAreaOriginalName}`
-                  : 'Áreas y Asignaturas'}
-              </h3>
-              <span className="area-modal-subtitle">
-                {editingAreaOriginalName
-                  ? 'Actualiza el nombre o las asignaturas asociadas'
-                  : 'Crea áreas y asocia ramas para el desplegable del PIAR'}
-              </span>
-            </div>
-          </div>
-          <button
-            type="button"
-            className="modal-close"
-            onClick={onClose}
-            aria-label="Cerrar modal"
-          >
-            <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>close</span>
-          </button>
-        </div>
-
-        <div ref={areaModalBodyRef} className="modal-body area-modal-body">
+      <div ref={areaModalBodyRef} className="student-drawer-body area-modal-body">
           {/* Formulario compacto superior */}
           <div className={`area-modal-form-card ${editingAreaOriginalName ? 'is-editing' : ''}`}>
             <div className="area-modal-form-grid">
@@ -217,8 +190,6 @@ export default function AreaCatalogModal({
             </div>
           </div>
         </div>
-      </div>
-    </div>,
-    document.body
+    </RightDrawer>
   );
 }

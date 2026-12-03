@@ -1,9 +1,9 @@
-import { useState, useEffect, useMemo } from 'react';
-import { createPortal } from 'react-dom';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { supabase } from '../../lib/supabaseClient';
 import TeacherEditModal from './TeacherEditModal';
 import ConfirmModal from '../ui/ConfirmModal';
 import ListPagination from '../ui/ListPagination';
+import RightDrawer from '../ui/RightDrawer';
 
 const TEACHERS_PER_PAGE = 8;
 
@@ -26,9 +26,9 @@ export default function TeacherList() {
   const [currentPage, setCurrentPage] = useState(1);
 
   const [showCreateModal, setShowCreateModal] = useState(false);
-  const [isClosingCreateModal, setIsClosingCreateModal] = useState(false);
   const [selectedTeacher, setSelectedTeacher] = useState(null);
   const [deleteModalTeacher, setDeleteModalTeacher] = useState(null);
+  const createNameInputRef = useRef(null);
 
   // Form para crear profesor
   const [createEmail, setCreateEmail] = useState('');
@@ -55,15 +55,12 @@ export default function TeacherList() {
   };
 
   const handleCloseCreateModal = () => {
-    setIsClosingCreateModal(true);
-    setTimeout(() => {
-      setShowCreateModal(false);
-      setIsClosingCreateModal(false);
-      setErrorMsg('');
-      setCreateEmail('');
-      setCreatePassword('');
-      setCreateName('');
-    }, 260);
+    setShowCreateModal(false);
+    setErrorMsg('');
+    setCreateEmail('');
+    setCreatePassword('');
+    setCreateName('');
+    setShowCreatePassword(false);
   };
 
   const handleCreateTeacher = async (e) => {
@@ -365,108 +362,147 @@ export default function TeacherList() {
         />
       </div>
 
-      {/* Modal para Crear Profesor */}
-      {showCreateModal &&
-        createPortal(
-          <div
-            id="modal-create-teacher"
-            className={`modal-overlay active ${isClosingCreateModal ? 'closing' : ''}`}
-            onClick={(e) => e.target.id === 'modal-create-teacher' && handleCloseCreateModal()}
-          >
-            <div className="modal-container" style={{ maxWidth: '450px', width: '100%' }}>
-              <div className="modal-header">
-                <h3 className="modal-title">Registrar Nuevo Profesor</h3>
-                <button
-                  type="button"
-                  className="modal-close"
-                  onClick={handleCloseCreateModal}
-                  aria-label="Cerrar modal"
-                >
-                  <span className="material-symbols-outlined" style={{ fontSize: '20px' }}>
-                    close
-                  </span>
-                </button>
+      {/* Drawer para Crear Profesor */}
+      <RightDrawer
+        isOpen={showCreateModal}
+        onClose={handleCloseCreateModal}
+        titleId="drawer-create-teacher-title"
+        eyebrow="GESTIÓN DOCENTE"
+        title="Nuevo Profesor"
+        icon="person_add"
+        busy={actionLoading}
+        onAfterOpen={() => createNameInputRef.current?.focus()}
+      >
+        <form className="student-drawer-form" onSubmit={handleCreateTeacher}>
+          <div className="student-drawer-body">
+            {errorMsg && (
+              <div className="login-error" style={{ marginBottom: 4 }}>
+                {errorMsg}
               </div>
-              <form onSubmit={handleCreateTeacher}>
-                <div className="modal-body">
-                  {errorMsg && (
-                    <div className="login-error" style={{ marginBottom: 12 }}>
-                      {errorMsg}
-                    </div>
-                  )}
-                  <div className="form-group">
-                    <label>Nombre Completo</label>
-                    <input
-                      type="text"
-                      className="form-control"
-                      placeholder="Ej. Juan Pérez"
-                      value={createName}
-                      onChange={(e) => setCreateName(e.target.value)}
-                      required
-                    />
-                  </div>
-                  <div className="form-group">
-                    <label>Correo Electrónico</label>
-                    <input
-                      type="email"
-                      className="form-control"
-                      placeholder="juan@institucion.edu.co"
-                      value={createEmail}
-                      onChange={(e) => setCreateEmail(e.target.value)}
-                      required
-                    />
-                  </div>
-                  <div className="form-group">
-                    <label>Contraseña Inicial</label>
-                    <div className="password-input-wrapper">
-                      <input
-                        type={showCreatePassword ? 'text' : 'password'}
-                        className="form-control"
-                        placeholder="Mínimo 6 caracteres"
-                        value={createPassword}
-                        onChange={(e) => setCreatePassword(e.target.value)}
-                        required
-                      />
-                      <button
-                        type="button"
-                        className="password-toggle-btn"
-                        onClick={() => setShowCreatePassword((v) => !v)}
-                        aria-label={showCreatePassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
-                      >
-                        <span className="material-symbols-outlined" style={{ fontSize: '20px' }}>
-                          {showCreatePassword ? 'visibility_off' : 'visibility'}
-                        </span>
-                      </button>
-                    </div>
-                  </div>
-                </div>
-                <div className="modal-footer">
-                  <button
-                    type="submit"
-                    className="btn-md3-success"
+            )}
+
+            <div className="student-drawer-preview student-drawer-stagger" style={{ '--stagger-i': 0 }}>
+              <span
+                className={`student-drawer-preview-avatar ${createName.trim() ? 'has-initials' : ''}`}
+                aria-hidden="true"
+              >
+                {createName.trim()
+                  ? createName.trim().slice(0, 2).toUpperCase()
+                  : <span className="material-symbols-outlined">school</span>}
+              </span>
+              <div className="student-drawer-preview-info">
+                <strong className={createName.trim() ? '' : 'is-placeholder'}>
+                  {createName.trim() || 'Nombre del docente'}
+                </strong>
+                <span className="student-drawer-preview-sub">
+                  {createEmail.trim() || 'correo@institucion.edu.co'}
+                </span>
+              </div>
+              <span className="student-drawer-preview-grade">Docente</span>
+            </div>
+
+            <div className="student-drawer-fields-group">
+              <div className="student-drawer-field student-drawer-stagger" style={{ '--stagger-i': 1 }}>
+                <label htmlFor="drawer-teacher-name">
+                  Nombre Completo <span className="required">*</span>
+                </label>
+                <div className="student-drawer-input-wrap">
+                  <span className="material-symbols-outlined student-drawer-input-icon">
+                    badge
+                  </span>
+                  <input
+                    ref={createNameInputRef}
+                    id="drawer-teacher-name"
+                    type="text"
+                    className="form-control"
+                    placeholder="Ej. Juan Pérez"
+                    value={createName}
+                    onChange={(e) => setCreateName(e.target.value)}
+                    required
                     disabled={actionLoading}
-                    aria-busy={actionLoading}
+                  />
+                </div>
+              </div>
+
+              <div className="student-drawer-field student-drawer-stagger" style={{ '--stagger-i': 2 }}>
+                <label htmlFor="drawer-teacher-email">
+                  Correo Electrónico <span className="required">*</span>
+                </label>
+                <div className="student-drawer-input-wrap">
+                  <span className="material-symbols-outlined student-drawer-input-icon">
+                    mail
+                  </span>
+                  <input
+                    id="drawer-teacher-email"
+                    type="email"
+                    className="form-control"
+                    placeholder="juan@institucion.edu.co"
+                    value={createEmail}
+                    onChange={(e) => setCreateEmail(e.target.value)}
+                    required
+                    disabled={actionLoading}
+                  />
+                </div>
+              </div>
+
+              <div className="student-drawer-field student-drawer-stagger" style={{ '--stagger-i': 3 }}>
+                <label htmlFor="drawer-teacher-password">
+                  Contraseña Inicial <span className="required">*</span>
+                </label>
+                <div className="password-input-wrapper student-drawer-input-wrap">
+                  <span className="material-symbols-outlined student-drawer-input-icon">
+                    lock
+                  </span>
+                  <input
+                    id="drawer-teacher-password"
+                    type={showCreatePassword ? 'text' : 'password'}
+                    className="form-control"
+                    placeholder="Mínimo 6 caracteres"
+                    value={createPassword}
+                    onChange={(e) => setCreatePassword(e.target.value)}
+                    required
+                    disabled={actionLoading}
+                  />
+                  <button
+                    type="button"
+                    className="password-toggle-btn"
+                    onClick={() => setShowCreatePassword((v) => !v)}
+                    aria-label={showCreatePassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
                   >
-                    {actionLoading ? 'Registrando...' : 'Registrar'}
+                    <span className="material-symbols-outlined" style={{ fontSize: '20px' }}>
+                      {showCreatePassword ? 'visibility_off' : 'visibility'}
+                    </span>
                   </button>
                 </div>
-              </form>
+              </div>
             </div>
-          </div>,
-          document.body
-        )}
+          </div>
 
-      {/* Modal para Editar */}
-      {selectedTeacher && (
-        <TeacherEditModal
-          teacher={selectedTeacher}
-          onClose={() => setSelectedTeacher(null)}
-          onSuccess={() => {
-            setSelectedTeacher(null);
-            fetchTeachers();
-          }}
-        />
-      )}
+          <div className="student-drawer-footer">
+            <button
+              type="submit"
+              className="btn-md3-success student-drawer-submit-btn"
+              disabled={actionLoading || !createName.trim() || !createEmail.trim() || !createPassword}
+              aria-busy={actionLoading}
+            >
+              <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
+                {actionLoading ? 'hourglass_top' : 'check'}
+              </span>
+              <span>{actionLoading ? 'Registrando...' : 'Registrar'}</span>
+            </button>
+          </div>
+        </form>
+      </RightDrawer>
+
+      {/* Drawer para Editar Profesor */}
+      <TeacherEditModal
+        teacher={selectedTeacher}
+        onClose={() => setSelectedTeacher(null)}
+        onSuccess={() => {
+          setSelectedTeacher(null);
+          fetchTeachers();
+        }}
+      />
 
       {/* Modal de Confirmación para Eliminar Profesor */}
       <ConfirmModal

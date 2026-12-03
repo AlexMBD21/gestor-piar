@@ -11,7 +11,6 @@ import Anexo3Form from '../components/anexos/anexo3/Anexo3Form';
 import PreviewTab from '../components/PreviewTab';
 import AulaAdaptativaSuite from '../components/aula-ia/AulaAdaptativaSuite';
 import ConfirmModal from '../components/ui/ConfirmModal';
-import StudentModal from '../components/layout/StudentModal';
 import TeacherList from '../components/admin/TeacherList';
 import { runViewTransition } from '../lib/motionCraft';
 
@@ -67,7 +66,6 @@ export default function AppPage() {
       return false;
     }
   });
-  const [showStudentModal, setShowStudentModal] = useState(false);
   const [confirmModal, setConfirmModal] = useState({ show: false, tabId: null });
   const [isSavingHeader, setIsSavingHeader] = useState(false);
 
@@ -347,7 +345,6 @@ export default function AppPage() {
             <Dashboard
               switchTab={switchTab}
               showToast={showToast}
-              onNewStudent={() => setShowStudentModal(true)}
             />
           </div>
           <div
@@ -422,14 +419,6 @@ export default function AppPage() {
           </button>
         )}
       </nav>
-
-      {showStudentModal && (
-        <StudentModal
-          onClose={() => setShowStudentModal(false)}
-          switchTab={switchTab}
-          showToast={showToast}
-        />
-      )}
 
       <ConfirmModal
         isOpen={confirmModal.show}

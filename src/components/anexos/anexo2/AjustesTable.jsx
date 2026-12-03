@@ -130,7 +130,6 @@ export default function AjustesTable({ list, studentData, onUpdate, docentesElab
 
   const [areasCatalog, setAreasCatalog] = useState(loadSavedAreasCatalog);
   const [isAreaModalOpen, setIsAreaModalOpen] = useState(false);
-  const [isClosingAreaModal, setIsClosingAreaModal] = useState(false);
   const [newAreaName, setNewAreaName] = useState('');
   const [newAsignaturaInput, setNewAsignaturaInput] = useState('');
   const [tempAsignaturas, setTempAsignaturas] = useState([]);
@@ -366,16 +365,12 @@ export default function AjustesTable({ list, studentData, onUpdate, docentesElab
   };
 
   const handleCloseAreaModal = () => {
-    setIsClosingAreaModal(true);
-    setTimeout(() => {
-      setIsAreaModalOpen(false);
-      setIsClosingAreaModal(false);
-      setEditingAreaOriginalName(null);
-      setNewAreaName('');
-      setTempAsignaturas([]);
-      setNewAsignaturaInput('');
-      setTargetRowIdForNewArea(null);
-    }, 250);
+    setIsAreaModalOpen(false);
+    setEditingAreaOriginalName(null);
+    setNewAreaName('');
+    setTempAsignaturas([]);
+    setNewAsignaturaInput('');
+    setTargetRowIdForNewArea(null);
   };
 
   const handleAddTempAsignatura = () => {
@@ -1047,7 +1042,6 @@ export default function AjustesTable({ list, studentData, onUpdate, docentesElab
       {/* Modal Compacto para Crear Área y Asociar Asignaturas */}
       <AreaCatalogModal
         isOpen={isAreaModalOpen}
-        isClosing={isClosingAreaModal}
         editingAreaOriginalName={editingAreaOriginalName}
         newAreaName={newAreaName}
         onChangeNewAreaName={setNewAreaName}

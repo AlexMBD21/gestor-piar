@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
-import { createPortal } from 'react-dom';
 import CustomSelect from '../../ui/CustomSelect';
+import RightDrawer from '../../ui/RightDrawer';
 import {
   UNIVERSITY_MODALITIES,
   UNIVERSITY_SEMESTERS,
@@ -9,7 +9,7 @@ import {
   createInitialUniversityFormState,
   extractUniversityFormState
 } from '../../../lib/universityStudentUtils';
-import { animateModalIn, prefersReducedMotion, runViewTransition } from '../../../lib/motionCraft';
+import { prefersReducedMotion, runViewTransition } from '../../../lib/motionCraft';
 
 export default function UniversityStudentModal({
   isOpen,
@@ -24,14 +24,8 @@ export default function UniversityStudentModal({
   const [showDuaDetails, setShowDuaDetails] = useState(false);
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
-  const modalRef = useRef(null);
   const subjectCardRefs = useRef({});
   const pendingFocusSubjectIdRef = useRef(null);
-
-  useEffect(() => {
-    if (!isOpen || !modalRef.current) return undefined;
-    return animateModalIn(modalRef.current);
-  }, [isOpen]);
 
   // Inicializa el formulario solo al abrir o cambiar de estudiante/paso (nunca al cambiar `saving`)
   useEffect(() => {
@@ -57,16 +51,6 @@ export default function UniversityStudentModal({
     }
   }, [isOpen, editingStudent, initialStep]);
 
-  // Atajo Escape separado para no resetear el formulario durante el guardado
-  useEffect(() => {
-    if (!isOpen) return undefined;
-    const onKeyDown = (e) => {
-      if (e.key === 'Escape' && !saving) onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, saving, onClose]);
-
   // Scroll suave y foco automático al agregar un curso nuevo en el Paso 2
   useEffect(() => {
     const targetId = pendingFocusSubjectIdRef.current;
@@ -88,8 +72,6 @@ export default function UniversityStudentModal({
 
     return () => window.clearTimeout(timer);
   }, [form.materias.length]);
-
-  if (!isOpen) return null;
 
   const updateField = (field, value) => {
     setForm((prev) => ({ ...prev, [field]: value }));
@@ -175,47 +157,20 @@ export default function UniversityStudentModal({
 
   const filledCoursesCount = form.materias.filter((m) => m.asignatura.trim()).length;
 
-  return createPortal(
-    <div
-      className="aia-confirm-modal-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="aia-uni-modal-title"
-      onClick={() => !saving && onClose()}
+  return (
+    <RightDrawer
+      isOpen={isOpen}
+      onClose={onClose}
+      titleId="aia-uni-modal-title"
+      eyebrow="EDUCACIÓN SUPERIOR · AULA IA"
+      title={isEditing ? 'Editar Universitario' : 'Nuevo Universitario'}
+      icon="school"
+      width="580px"
+      busy={saving}
+      sheetClassName="aia-uni-drawer-sheet"
     >
-      <div
-        ref={modalRef}
-        className="aia-confirm-modal aia-uni-modal"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="aia-access-modal-head">
-          <div className="aia-access-modal-title-wrap">
-            <div className="aia-access-modal-icon aia-uni-modal-icon">
-              <span className="material-symbols-outlined">school</span>
-            </div>
-            <div>
-              <h3 id="aia-uni-modal-title">
-                {isEditing ? 'Editar Estudiante Universitario' : 'Agendar Estudiante Universitario'}
-              </h3>
-              <p className="aia-access-modal-sub">
-                <span>Registro académico de educación superior para Aula Educativa IA</span>
-              </p>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            className="aia-welcome-collapse-btn"
-            onClick={() => !saving && onClose()}
-            aria-label="Cerrar ventana"
-          >
-            <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
-              close
-            </span>
-          </button>
-        </div>
-
-        {/* Selector de pasos limpio */}
+      {/* Selector de pasos limpio */}
+      <div className="aia-uni-drawer-steps-wrap">
         <div className="aia-uni-step-tabs" role="tablist" aria-label="Pasos del registro universitario">
           <button
             type="button"
@@ -238,8 +193,10 @@ export default function UniversityStudentModal({
             <span>Cursos del Programa ({filledCoursesCount})</span>
           </button>
         </div>
+      </div>
 
-        <form onSubmit={handleSubmit} className="aia-uni-form">
+      <form onSubmit={handleSubmit} className="student-drawer-form aia-uni-drawer-form">
+        <div className="student-drawer-body aia-uni-drawer-body">
           {step === 1 ? (
             <div className="aia-uni-form-body">
               <div className="aia-uni-block">
@@ -557,65 +514,55 @@ export default function UniversityStudentModal({
           )}
 
           {errorMsg && <div className="aia-access-feedback error">{errorMsg}</div>}
+        </div>
 
-          <div className="aia-uni-modal-footer">
-            {step === 1 ? (
-              <>
-                <button
-                  type="button"
-                  className="aia-btn-secondary"
-                  onClick={() => !saving && onClose()}
-                  disabled={saving}
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="button"
-                  className="aia-btn-primary"
-                  onClick={() => handleSwitchStep(2)}
-                >
-                  <span>Siguiente: Cursos del programa</span>
-                  <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
-                    arrow_forward
-                  </span>
-                </button>
-              </>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  className="aia-btn-secondary"
-                  onClick={() => handleSwitchStep(1)}
-                  disabled={saving}
-                >
-                  <span className="material-symbols-outlined" style={{ fontSize: '17px' }}>
-                    arrow_back
-                  </span>
-                  <span>Volver a facultad</span>
-                </button>
-                <button
-                  type="submit"
-                  className="aia-btn-success"
-                  disabled={saving}
-                  aria-busy={saving}
-                >
-                  <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
-                    {saving ? 'hourglass_top' : 'check_circle'}
-                  </span>
-                  <span>
-                    {saving
-                      ? 'Guardando...'
-                      : isEditing
-                        ? 'Guardar cambios'
-                        : 'Agendar en Aula Educativa'}
-                  </span>
-                </button>
-              </>
-            )}
-          </div>
-        </form>
-      </div>
-    </div>,
-    document.body
+        <div className="student-drawer-footer aia-uni-drawer-footer">
+          {step === 1 ? (
+            <button
+              type="button"
+              className="aia-btn-primary student-drawer-submit-btn"
+              onClick={() => handleSwitchStep(2)}
+            >
+              <span>Siguiente: Cursos</span>
+              <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
+                arrow_forward
+              </span>
+            </button>
+          ) : (
+            <>
+              <button
+                type="button"
+                className="aia-btn-secondary"
+                onClick={() => handleSwitchStep(1)}
+                disabled={saving}
+              >
+                <span className="material-symbols-outlined" style={{ fontSize: '17px' }}>
+                  arrow_back
+                </span>
+                <span>Volver</span>
+              </button>
+              <button
+                type="submit"
+                className="aia-btn-success"
+                disabled={saving}
+                aria-busy={saving}
+                style={{ flex: 1, justifyContent: 'center' }}
+              >
+                <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
+                  {saving ? 'hourglass_top' : 'check'}
+                </span>
+                <span>
+                  {saving
+                    ? 'Guardando...'
+                    : isEditing
+                      ? 'Guardar'
+                      : 'Agendar'}
+                </span>
+              </button>
+            </>
+          )}
+        </div>
+      </form>
+    </RightDrawer>
   );
 }

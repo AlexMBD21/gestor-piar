@@ -1,29 +1,34 @@
-import { useState } from 'react';
-import { createPortal } from 'react-dom';
+import { useEffect, useRef, useState } from 'react';
 import { supabase } from '../../lib/supabaseClient';
 import { useAuth } from '../../context/AuthContext';
+import RightDrawer from '../ui/RightDrawer';
 
 export default function TeacherEditModal({ teacher, onClose, onSuccess }) {
   const { user } = useAuth();
-  const [email, setEmail] = useState(teacher.email || '');
-  const [name, setName] = useState(teacher.full_name || '');
+  const [email, setEmail] = useState(teacher?.email || '');
+  const [name, setName] = useState(teacher?.full_name || '');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [adminConfirmPassword, setAdminConfirmPassword] = useState('');
   const [showAdminConfirmPassword, setShowAdminConfirmPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
-  const [isClosing, setIsClosing] = useState(false);
+  const nameInputRef = useRef(null);
 
-  const handleClose = () => {
-    setIsClosing(true);
-    setTimeout(() => {
-      onClose();
-    }, 350);
-  };
+  useEffect(() => {
+    if (!teacher) return;
+    setEmail(teacher.email || '');
+    setName(teacher.full_name || '');
+    setPassword('');
+    setShowPassword(false);
+    setAdminConfirmPassword('');
+    setShowAdminConfirmPassword(false);
+    setErrorMsg('');
+  }, [teacher]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!teacher) return;
     setErrorMsg('');
     if (!email.trim() || !name.trim()) {
       setErrorMsg('El nombre y el correo son requeridos.');
@@ -58,7 +63,7 @@ export default function TeacherEditModal({ teacher, onClose, onSuccess }) {
     const { error: profileError } = await supabase.rpc('admin_update_teacher', {
       teacher_id: teacher.id,
       new_email: email.trim(),
-      new_password: null,   // contraseña se maneja por separado
+      new_password: null, // contraseña se maneja por separado
       new_name: name.trim()
     });
 
@@ -70,73 +75,99 @@ export default function TeacherEditModal({ teacher, onClose, onSuccess }) {
 
     // Si se proporcionó nueva contraseña, actualizarla via Edge Function
     if (password.trim()) {
-      const { data: pwData, error: pwError } = await supabase.functions.invoke('update-teacher-password', {
-        body: { teacher_id: teacher.id, new_password: password.trim() },
-      });
+      const { data: pwData, error: pwError } = await supabase.functions.invoke(
+        'update-teacher-password',
+        {
+          body: { teacher_id: teacher.id, new_password: password.trim() }
+        }
+      );
       if (pwError || pwData?.error) {
         setLoading(false);
-        setErrorMsg(pwData?.error || pwError?.message || 'Error al actualizar la contraseña del profesor.');
+        setErrorMsg(
+          pwData?.error || pwError?.message || 'Error al actualizar la contraseña del profesor.'
+        );
         return;
       }
     }
 
     setLoading(false);
-    handleClose();
-    setTimeout(() => {
-      onSuccess();
-    }, 350);
+    onSuccess();
   };
 
-  return createPortal(
-    <div id="modal-edit-teacher" className={`modal-overlay active ${isClosing ? 'closing' : ''}`} onClick={(e) => e.target.id === 'modal-edit-teacher' && handleClose()}>
-      <div className="modal-container" style={{ maxWidth: '450px', width: '100%' }}>
-        <div className="modal-header">
-          <h3 className="modal-title">Editar Profesor</h3>
-          <button type="button" className="modal-close" onClick={handleClose} aria-label="Cerrar modal">
-            <span className="material-symbols-outlined" style={{ fontSize: '20px' }}>close</span>
-          </button>
-        </div>
-        <form onSubmit={handleSubmit}>
-          <div className="modal-body">
-            {errorMsg && (
-              <div className="login-error" style={{ marginBottom: 12 }}>
-                {errorMsg}
-              </div>
-            )}
-            <div className="form-group">
-              <label>Nombre Completo</label>
-              <input
-                type="text"
-                className="form-control"
-                value={name}
-                onChange={e => setName(e.target.value)}
-                required
-              />
+  return (
+    <RightDrawer
+      isOpen={Boolean(teacher)}
+      onClose={onClose}
+      titleId="drawer-edit-teacher-title"
+      eyebrow="GESTIÓN DOCENTE"
+      title="Editar Profesor"
+      icon="manage_accounts"
+      busy={loading}
+      onAfterOpen={() => nameInputRef.current?.focus()}
+    >
+      <form className="student-drawer-form" onSubmit={handleSubmit}>
+        <div className="student-drawer-body">
+          {errorMsg && (
+            <div className="login-error" style={{ marginBottom: 4 }}>
+              {errorMsg}
             </div>
-            <div className="form-group">
-              <label>Correo Electrónico</label>
-              <input
-                type="email"
-                className="form-control"
-                value={email}
-                onChange={e => setEmail(e.target.value)}
-                required
-              />
-            </div>
-            <div className="form-group">
-              <label>Nueva Contraseña (Opcional)</label>
-              <div className="password-input-wrapper">
+          )}
+
+          <div className="student-drawer-fields-group">
+            <div className="student-drawer-field student-drawer-stagger" style={{ '--stagger-i': 0 }}>
+              <label htmlFor="drawer-edit-teacher-name">
+                Nombre Completo <span className="required">*</span>
+              </label>
+              <div className="student-drawer-input-wrap">
+                <span className="material-symbols-outlined student-drawer-input-icon">badge</span>
                 <input
+                  ref={nameInputRef}
+                  id="drawer-edit-teacher-name"
+                  type="text"
+                  className="form-control"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  required
+                  disabled={loading}
+                />
+              </div>
+            </div>
+
+            <div className="student-drawer-field student-drawer-stagger" style={{ '--stagger-i': 1 }}>
+              <label htmlFor="drawer-edit-teacher-email">
+                Correo Electrónico <span className="required">*</span>
+              </label>
+              <div className="student-drawer-input-wrap">
+                <span className="material-symbols-outlined student-drawer-input-icon">mail</span>
+                <input
+                  id="drawer-edit-teacher-email"
+                  type="email"
+                  className="form-control"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                  disabled={loading}
+                />
+              </div>
+            </div>
+
+            <div className="student-drawer-field student-drawer-stagger" style={{ '--stagger-i': 2 }}>
+              <label htmlFor="drawer-edit-teacher-password">Nueva Contraseña (Opcional)</label>
+              <div className="password-input-wrapper student-drawer-input-wrap">
+                <span className="material-symbols-outlined student-drawer-input-icon">lock</span>
+                <input
+                  id="drawer-edit-teacher-password"
                   type={showPassword ? 'text' : 'password'}
                   className="form-control"
                   placeholder="Dejar en blanco para conservar actual"
                   value={password}
-                  onChange={e => setPassword(e.target.value)}
+                  onChange={(e) => setPassword(e.target.value)}
+                  disabled={loading}
                 />
                 <button
                   type="button"
                   className="password-toggle-btn"
-                  onClick={() => setShowPassword(v => !v)}
+                  onClick={() => setShowPassword((v) => !v)}
                   aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
                 >
                   <span className="material-symbols-outlined" style={{ fontSize: '20px' }}>
@@ -147,51 +178,63 @@ export default function TeacherEditModal({ teacher, onClose, onSuccess }) {
             </div>
 
             {password.trim().length > 0 && (
-              <div className="form-group" style={{ marginTop: '16px' }}>
-                <label style={{ color: '#f59e0b', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>shield</span>
+              <div className="student-drawer-field">
+                <label
+                  htmlFor="drawer-edit-admin-confirm"
+                  style={{ color: '#f59e0b', display: 'flex', alignItems: 'center', gap: '6px' }}
+                >
+                  <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
+                    shield
+                  </span>
                   Tu Contraseña de Administrador
                 </label>
-                <div className="password-input-wrapper">
+                <div className="password-input-wrapper student-drawer-input-wrap">
+                  <span className="material-symbols-outlined student-drawer-input-icon">key</span>
                   <input
+                    id="drawer-edit-admin-confirm"
                     type={showAdminConfirmPassword ? 'text' : 'password'}
                     className="form-control"
                     placeholder="Ingresa tu contraseña para autorizar"
                     value={adminConfirmPassword}
-                    onChange={e => setAdminConfirmPassword(e.target.value)}
+                    onChange={(e) => setAdminConfirmPassword(e.target.value)}
                     required
+                    disabled={loading}
                   />
                   <button
                     type="button"
                     className="password-toggle-btn"
-                    onClick={() => setShowAdminConfirmPassword(v => !v)}
-                    aria-label={showAdminConfirmPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                    onClick={() => setShowAdminConfirmPassword((v) => !v)}
+                    aria-label={
+                      showAdminConfirmPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'
+                    }
                   >
                     <span className="material-symbols-outlined" style={{ fontSize: '20px' }}>
                       {showAdminConfirmPassword ? 'visibility_off' : 'visibility'}
                     </span>
                   </button>
                 </div>
-                <small style={{ display: 'block', marginTop: '4px', fontSize: '0.78rem', color: 'var(--text-muted, #94a3b8)' }}>
+                <small style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
                   Por seguridad, confirma tu contraseña para autorizar el cambio.
                 </small>
               </div>
             )}
           </div>
-          <div className="modal-footer">
-            <button
-              type="submit"
-              className="btn-md3-success"
-              disabled={loading}
-              aria-busy={loading}
-            >
-              {loading ? 'Guardando...' : 'Guardar Cambios'}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>,
-    document.body
+        </div>
+
+        <div className="student-drawer-footer">
+          <button
+            type="submit"
+            className="btn-md3-success student-drawer-submit-btn"
+            disabled={loading || !name.trim() || !email.trim()}
+            aria-busy={loading}
+          >
+            <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
+              {loading ? 'hourglass_top' : 'check'}
+            </span>
+            <span>{loading ? 'Guardando...' : 'Guardar'}</span>
+          </button>
+        </div>
+      </form>
+    </RightDrawer>
   );
 }
-
