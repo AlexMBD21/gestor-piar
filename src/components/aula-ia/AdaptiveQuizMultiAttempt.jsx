@@ -4,9 +4,13 @@ import { useAulaIa } from '../../context/AulaIaContext';
 import { speakTextSequence, stopSpeaking } from '../../lib/speechHelper';
 import { getScoreTone } from '../../lib/aulaProgress';
 import { prefersReducedMotion, runViewTransition } from '../../lib/motionCraft';
+import { buildStudentQuizFeedback } from '../../lib/quizFeedbackMessages';
 
 const RING_RADIUS = 34;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
+const BANNER_CLOSE_RING_RADIUS = 16;
+const BANNER_CLOSE_RING_CIRCUMFERENCE = 2 * Math.PI * BANNER_CLOSE_RING_RADIUS;
+const BANNER_AUTO_DISMISS_SEC = 9;
 
 function parseTargetSlideIndex(remediationRef, fallbackIdx, totalSlides) {
   const safeTotal = Math.max(1, totalSlides || 5);
@@ -24,6 +28,7 @@ export default function AdaptiveQuizMultiAttempt({
   pkg,
   activity,
   isMirrorPreview = false,
+  studentFirstName = '',
   fullscreenButton = null,
   onNavigateToMedia
 }) {
@@ -44,6 +49,12 @@ export default function AdaptiveQuizMultiAttempt({
     () => attempts[attempts.length - 1] || null
   );
   const [isTakingNewAttempt, setIsTakingNewAttempt] = useState(() => attempts.length === 0);
+  const [showResultBanner, setShowResultBanner] = useState(false);
+  const [isBannerAutoPressing, setIsBannerAutoPressing] = useState(false);
+  const bannerRef = useRef(null);
+  const bannerCloseRingRef = useRef(null);
+  const bannerTimerTweenRef = useRef(null);
+  const bannerHoverPausedRef = useRef(false);
   const userStartedAttemptRef = useRef(false);
   const startTimeRef = useRef(Date.now());
 
@@ -63,6 +74,7 @@ export default function AdaptiveQuizMultiAttempt({
   // mostrar automáticamente los resultados salvo que el estudiante haya pulsado "Intentar de nuevo"
   useEffect(() => {
     userStartedAttemptRef.current = false;
+    setShowResultBanner(false);
     if (attempts.length > 0) {
       setLastSubmittedAttempt(attempts[attempts.length - 1]);
       setIsTakingNewAttempt(false);
@@ -124,6 +136,68 @@ export default function AdaptiveQuizMultiAttempt({
     };
   }, [isInReviewMode, displayedPct, displayedAttempt?.attemptNumber]);
 
+  // Entrada orquestada GSAP del banner + temporizador circular en el botón de cierre (X)
+  useEffect(() => {
+    if (!showResultBanner || !isInReviewMode || !bannerRef.current) return undefined;
+    setIsBannerAutoPressing(false);
+    bannerHoverPausedRef.current = false;
+
+    if (prefersReducedMotion()) return undefined;
+
+    let pressTimeoutId = null;
+    const ctx = gsap.context(() => {
+      gsap.fromTo(
+        bannerRef.current,
+        { opacity: 0, y: -10, scale: 0.985 },
+        {
+          opacity: 1,
+          y: 0,
+          scale: 1,
+          duration: 0.34,
+          ease: 'power3.out',
+          clearProps: 'transform,opacity'
+        }
+      );
+
+      if (bannerCloseRingRef.current) {
+        gsap.set(bannerCloseRingRef.current, {
+          strokeDashoffset: BANNER_CLOSE_RING_CIRCUMFERENCE
+        });
+
+        bannerTimerTweenRef.current = gsap.to(bannerCloseRingRef.current, {
+          strokeDashoffset: 0,
+          duration: BANNER_AUTO_DISMISS_SEC,
+          ease: 'none',
+          delay: 0.35,
+          onComplete: () => {
+            setIsBannerAutoPressing(true);
+            pressTimeoutId = window.setTimeout(() => {
+              setIsBannerAutoPressing(false);
+              runViewTransition(() => setShowResultBanner(false));
+            }, 150);
+          }
+        });
+      }
+    }, bannerRef);
+
+    return () => {
+      if (pressTimeoutId) window.clearTimeout(pressTimeoutId);
+      bannerTimerTweenRef.current = null;
+      ctx.revert();
+    };
+  }, [showResultBanner, isInReviewMode, displayedAttempt?.attemptNumber]);
+
+  // Pausa el temporizador automáticamente mientras la lectura en voz alta (TTS) está activa
+  useEffect(() => {
+    const tween = bannerTimerTweenRef.current;
+    if (!tween) return;
+    if (isSpeakingResult || bannerHoverPausedRef.current) {
+      tween.pause();
+    } else {
+      tween.resume();
+    }
+  }, [isSpeakingResult]);
+
   if (questions.length === 0) return null;
 
   const bestScorePct =
@@ -149,6 +223,7 @@ export default function AdaptiveQuizMultiAttempt({
   const handleStartNewAttempt = () => {
     if (!canRetry) return;
     stopSpeech();
+    setShowResultBanner(false);
     userStartedAttemptRef.current = true;
     setSelectedAnswers({});
     setCurrentQIdx(0);
@@ -195,6 +270,27 @@ export default function AdaptiveQuizMultiAttempt({
       userStartedAttemptRef.current = false;
       setLastSubmittedAttempt(createdAttempt);
       setIsTakingNewAttempt(false);
+      setShowResultBanner(true);
+    }
+  };
+
+  const handleDismissResultBanner = () => {
+    bannerTimerTweenRef.current?.kill();
+    bannerTimerTweenRef.current = null;
+    setIsBannerAutoPressing(false);
+    stopSpeech();
+    runViewTransition(() => setShowResultBanner(false));
+  };
+
+  const handlePauseBannerTimer = () => {
+    bannerHoverPausedRef.current = true;
+    bannerTimerTweenRef.current?.pause();
+  };
+
+  const handleResumeBannerTimer = () => {
+    bannerHoverPausedRef.current = false;
+    if (!isSpeakingResult) {
+      bannerTimerTweenRef.current?.resume();
     }
   };
 
@@ -202,27 +298,29 @@ export default function AdaptiveQuizMultiAttempt({
   const allAnswered = answeredCount === questions.length;
   const progressPct = Math.round((answeredCount / questions.length) * 100);
   const bestScoreTone = getScoreTone(bestScorePct, { allowEmpty: attemptsUsed === 0 });
+  const resolvedFirstName = studentFirstName || pkg?.studentFirstName || '';
+
+  const displayedFeedback = displayedAttempt
+    ? buildStudentQuizFeedback({
+        percentage: displayedAttempt.percentage,
+        score: displayedAttempt.score,
+        totalQuestions: displayedAttempt.totalQuestions || questions.length,
+        attemptNumber: displayedAttempt.attemptNumber,
+        remainingAttempts,
+        maxAttempts,
+        studentFirstName: resolvedFirstName,
+        seed: pkg?.id || pkg?.topic || 'quiz'
+      })
+    : null;
 
   const handleToggleSpeakResult = () => {
-    if (!displayedAttempt) return;
+    if (!displayedAttempt || !displayedFeedback) return;
     if (isSpeakingResult) {
       stopSpeech();
       return;
     }
-    const headline =
-      displayedAttempt.percentage === 100
-        ? '¡Dominio completo logrado!'
-        : displayedAttempt.percentage >= 60
-          ? '¡Muy buen avance! Estás cerca del cien por ciento.'
-          : 'Buen comienzo. Revisemos juntos qué fortalecer.';
-    const summary = `En tu intento número ${displayedAttempt.attemptNumber}, obtuviste ${displayedAttempt.percentage} por ciento, con ${displayedAttempt.score} de ${displayedAttempt.totalQuestions} aciertos.`;
-    const nextStep = hasMastered
-      ? 'Completaste todas las preguntas correctamente. Tu profesor ya puede ver tu logro.'
-      : canRetry
-        ? `Te ${remainingAttempts === 1 ? 'queda un intento' : `quedan ${remainingAttempts} intentos`} para mejorar tu nota. Revisa las pistas paso a paso antes de volver a intentarlo.`
-        : `Ya realizaste los ${maxAttempts} intentos disponibles. Tu profesor recibió tu avance completo.`;
 
-    speakTextSequence([headline, summary, nextStep], {
+    speakTextSequence(displayedFeedback.speechParts, {
       rate: 0.96,
       onStart: () => setIsSpeakingResult(true),
       onEnd: () => setIsSpeakingResult(false),
@@ -439,15 +537,10 @@ export default function AdaptiveQuizMultiAttempt({
         </form>
       ) : (
         /* Modo 2: Revisión Formativa del Intento Seleccionado (Calma cognitiva DUA / Paso a paso) */
-        displayedAttempt && (() => {
+        displayedAttempt && displayedFeedback && (() => {
           const correctCount = displayedAttempt.score || 0;
           const reinforceCount = Math.max(0, (displayedAttempt.totalQuestions || questions.length) - correctCount);
-          const resultTier =
-            displayedAttempt.percentage === 100
-              ? 'tier-mastered'
-              : displayedAttempt.percentage >= 60
-                ? 'tier-good'
-                : 'tier-grow';
+          const resultTier = displayedFeedback.tier;
 
           const visibleQuestionEntries = questions
             .map((q, qIdx) => ({
@@ -463,6 +556,81 @@ export default function AdaptiveQuizMultiAttempt({
 
           return (
             <div className="aia-attempt-review aia-stage-scroll-body">
+              {/* Banner informativo visual no bloqueante con temporizador circular en su botón de cierre (X) */}
+              {showResultBanner && (
+                <section
+                  ref={bannerRef}
+                  className={`aia-quiz-feedback-banner ${resultTier}`}
+                  role="status"
+                  aria-live="polite"
+                  onMouseEnter={handlePauseBannerTimer}
+                  onMouseLeave={handleResumeBannerTimer}
+                  onFocus={handlePauseBannerTimer}
+                  onBlur={handleResumeBannerTimer}
+                >
+                  <div className={`aia-quiz-banner-emblem ${resultTier}`} aria-hidden="true">
+                    <span className="material-symbols-outlined">{displayedFeedback.icon}</span>
+                  </div>
+
+                  <div className="aia-quiz-banner-body">
+                    <div className="aia-quiz-banner-meta">
+                      <span className={`aia-result-outcome-pill ${resultTier}`}>
+                        <span className="material-symbols-outlined aia-icon-14" aria-hidden="true">
+                          {displayedFeedback.passed ? 'verified' : 'auto_awesome'}
+                        </span>
+                        <span>{displayedFeedback.badgeLabel}</span>
+                      </span>
+                      <span className={`aia-quiz-banner-score-chip ${resultTier} aia-tabular`}>
+                        <strong>{displayedAttempt.percentage}%</strong>
+                        <span>
+                          {correctCount}/{displayedAttempt.totalQuestions || questions.length} aciertos
+                        </span>
+                      </span>
+                    </div>
+
+                    <h3 className="aia-quiz-banner-title">{displayedFeedback.title}</h3>
+                    <p className="aia-quiz-banner-phrase">{displayedFeedback.freshPhrase}</p>
+                  </div>
+
+                  <button
+                    type="button"
+                    className={`aia-quiz-banner-close ${resultTier} ${
+                      isBannerAutoPressing ? 'is-auto-pressing' : ''
+                    }`}
+                    onClick={handleDismissResultBanner}
+                    aria-label="Cerrar aviso de resultado"
+                    title="Cerrar aviso (se cierra automáticamente al completar el círculo; pasa el cursor para pausar)"
+                  >
+                    <svg
+                      className="aia-quiz-banner-close-ring"
+                      viewBox="0 0 38 38"
+                      width="38"
+                      height="38"
+                      aria-hidden="true"
+                    >
+                      <circle
+                        className="aia-quiz-banner-close-track"
+                        cx="19"
+                        cy="19"
+                        r={BANNER_CLOSE_RING_RADIUS}
+                      />
+                      <circle
+                        ref={bannerCloseRingRef}
+                        className="aia-quiz-banner-close-progress"
+                        cx="19"
+                        cy="19"
+                        r={BANNER_CLOSE_RING_RADIUS}
+                        strokeDasharray={BANNER_CLOSE_RING_CIRCUMFERENCE}
+                        strokeDashoffset={BANNER_CLOSE_RING_CIRCUMFERENCE}
+                      />
+                    </svg>
+                    <span className="material-symbols-outlined aia-icon-17" aria-hidden="true">
+                      close
+                    </span>
+                  </button>
+                </section>
+              )}
+
               <div className={`aia-result-hero-card aia-result-hero-calm ${resultTier}`}>
                 <div className="aia-result-hero-main">
                   {/* Anillo SVG sereno animado (reemplaza la caja naranja sólida) */}
@@ -490,23 +658,31 @@ export default function AdaptiveQuizMultiAttempt({
                   </div>
 
                   <div className="aia-result-hero-copy">
-                    <div className="aia-result-hero-kicker aia-tabular">
-                      Intento #{displayedAttempt.attemptNumber} de {maxAttempts}
+                    <div className="aia-result-hero-kicker-row">
+                      <span className="aia-result-hero-kicker aia-tabular">
+                        Intento #{displayedAttempt.attemptNumber} de {maxAttempts}
+                      </span>
+                      {!showResultBanner && (
+                        <span className={`aia-result-outcome-pill ${resultTier}`}>
+                          <span className="material-symbols-outlined aia-icon-14" aria-hidden="true">
+                            {displayedFeedback.icon}
+                          </span>
+                          <span>{displayedFeedback.badgeLabel}</span>
+                        </span>
+                      )}
                     </div>
-                    <h4>
-                      {displayedAttempt.percentage === 100
-                        ? '¡Dominio completo logrado!'
-                        : displayedAttempt.percentage >= 60
-                          ? '¡Muy buen avance! Estás cerca del 100%'
-                          : 'Buen comienzo · Revisemos juntos qué fortalecer'}
-                    </h4>
-                    <p>
-                      {hasMastered
-                        ? 'Completaste todas las preguntas correctamente. Tu profesor ya puede ver tu logro.'
-                        : canRetry
-                          ? `Te ${remainingAttempts === 1 ? 'queda 1 intento' : `quedan ${remainingAttempts} intentos`} para mejorar tu nota. Revisa las pistas paso a paso antes de volver a intentarlo.`
-                          : `Ya realizaste los ${maxAttempts} intentos disponibles. Tu profesor recibió tu avance completo.`}
-                    </p>
+                    {showResultBanner ? (
+                      <>
+                        <h4>Resumen de tu intento</h4>
+                        <p className="aia-result-action-note">{displayedFeedback.actionNote}</p>
+                      </>
+                    ) : (
+                      <>
+                        <h4>{displayedFeedback.title}</h4>
+                        <p className="aia-result-fresh-phrase">{displayedFeedback.freshPhrase}</p>
+                        <p className="aia-result-action-note">{displayedFeedback.actionNote}</p>
+                      </>
+                    )}
                   </div>
 
                   <div className="aia-result-hero-cta">

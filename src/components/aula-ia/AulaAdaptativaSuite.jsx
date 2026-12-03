@@ -541,7 +541,8 @@ export default function AulaAdaptativaSuite({
           showToast(`Análisis del expediente PIAR de ${profile.primerNombre} actualizado con Gemini IA.`);
         } else {
           showToast(
-            `Gemini no respondió a tiempo; se generó un resumen local con los datos reales del PIAR de ${profile.primerNombre}.`
+            `Gemini no respondió a tiempo; se generó un resumen local con los datos reales del PIAR de ${profile.primerNombre}.`,
+            'warning'
           );
         }
       }

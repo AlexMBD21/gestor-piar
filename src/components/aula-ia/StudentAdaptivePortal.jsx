@@ -496,6 +496,7 @@ export default function StudentAdaptivePortal({
             pkg={pkg}
             activity={activity}
             isMirrorPreview={isMirrorPreview}
+            studentFirstName={studentProfile?.primerNombre || pkg?.studentFirstName || ''}
             fullscreenButton={fullscreenButton}
             onNavigateToMedia={handleNavigateFromQuiz}
           />

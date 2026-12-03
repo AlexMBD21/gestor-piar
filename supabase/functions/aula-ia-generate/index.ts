@@ -10,9 +10,13 @@ const corsHeaders = {
 }
 
 const ALLOWED_ROLES = ['teacher', 'superadmin']
-const CANDIDATE_MODELS = ['gemini-4-hydrogen', 'gemini-3.5-flash-lite']
+const CANDIDATE_MODELS = ['gemini-3.5-flash-lite', 'gemini-3-flash-preview', 'gemini-3.1-flash-lite', 'gemini-3.8-flash']
 const MAX_PROMPT_CHARS = 60000
 const MAX_IMAGE_BASE64_CHARS = 8_000_000
+
+function isAllowedAttachmentMime(mimeType: string) {
+  return mimeType.startsWith('image/') || mimeType === 'application/pdf'
+}
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -22,8 +26,22 @@ function json(body: unknown, status = 200) {
 }
 
 function parseJsonText(raw: string) {
-  const cleaned = raw.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim()
-  return JSON.parse(cleaned)
+  const cleaned = raw
+    .replace(/^```json\s*/i, '')
+    .replace(/^```\s*/i, '')
+    .replace(/```\s*$/i, '')
+    .trim()
+  try {
+    return JSON.parse(cleaned)
+  } catch {
+    const first = cleaned.indexOf('{')
+    const last = cleaned.lastIndexOf('}')
+    if (first !== -1 && last > first) {
+      const slice = cleaned.slice(first, last + 1).replace(/,\s*([}\]])/g, '$1')
+      return JSON.parse(slice)
+    }
+    throw new Error('JSON de respuesta incompleto.')
+  }
 }
 
 Deno.serve(async (req) => {
@@ -74,10 +92,14 @@ Deno.serve(async (req) => {
 
     const input: Array<Record<string, unknown>> = [{ type: 'text', text: prompt }]
     if (image && typeof image.data === 'string' && typeof image.mimeType === 'string') {
-      if (image.data.length > MAX_IMAGE_BASE64_CHARS || !image.mimeType.startsWith('image/')) {
-        return json({ error: 'Imagen de evidencia no válida.' }, 400)
+      if (image.data.length > MAX_IMAGE_BASE64_CHARS || !isAllowedAttachmentMime(image.mimeType)) {
+        return json({ error: 'Archivo adjunto de evidencia no válido (solo imagen o PDF).' }, 400)
       }
-      input.push({ type: 'image', data: image.data, mime_type: image.mimeType })
+      input.push({
+        type: image.mimeType === 'application/pdf' ? 'document' : 'image',
+        data: image.data,
+        mime_type: image.mimeType,
+      })
     }
 
     // 3. Llamar a Gemini (Interactions API) con salida JSON

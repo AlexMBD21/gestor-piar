@@ -4,14 +4,44 @@
 import { createClient } from '@supabase/supabase-js';
 
 const ALLOWED_ROLES = new Set(['teacher', 'superadmin']);
-const CANDIDATE_MODELS = ['gemini-3.1-flash-lite', 'gemini-3.5-flash-lite', 'gemini-3.8-flash'];
+const CANDIDATE_MODELS = [
+  'gemini-3.5-flash-lite',
+  'gemini-3-flash-preview',
+  'gemini-3.1-flash-lite',
+  'gemini-3.8-flash'
+];
 const MODEL_TIMEOUT_MS = {
-  'gemini-3.1-flash-lite': 25000,
-  'gemini-3.5-flash-lite': 18000,
-  'gemini-3.8-flash': 15000
+  'gemini-3.5-flash-lite': 26000,
+  'gemini-3-flash-preview': 24000,
+  'gemini-3.1-flash-lite': 14000,
+  'gemini-3.8-flash': 14000
 };
+const LOW_THINKING_MODELS = new Set(['gemini-3.5-flash-lite', 'gemini-3-flash-preview']);
+
+function buildGenerationConfig(model) {
+  const config = {
+    responseMimeType: 'application/json',
+    temperature: 0.4
+  };
+  if (LOW_THINKING_MODELS.has(model)) {
+    config.thinkingConfig = { thinkingLevel: 'low' };
+  }
+  return config;
+}
+// Presupuesto total por debajo de maxDuration (60s) para responder siempre en JSON sin 504 HTML de Vercel
+const TOTAL_BUDGET_MS = 54000;
+const MIN_REMAINING_FOR_MODEL_MS = 4000;
+const TRANSIENT_STATUSES = new Set([408, 429, 500, 502, 503, 504]);
 const MAX_PROMPT_CHARS = 60000;
 const MAX_IMAGE_BASE64_CHARS = 8_000_000;
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function isAllowedAttachmentMime(mimeType) {
+  return typeof mimeType === 'string' && (mimeType.startsWith('image/') || mimeType === 'application/pdf');
+}
 
 function extractGenerateContentText(result) {
   if (!result || typeof result !== 'object') return '';
@@ -25,6 +55,14 @@ function extractGenerateContentText(result) {
   return '';
 }
 
+function parseJsonWithRepair(text) {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return JSON.parse(text.replace(/,\s*([}\]])/g, '$1'));
+  }
+}
+
 function parseJsonObject(rawText) {
   const cleaned = String(rawText || '')
     .replace(/^```json\s*/i, '')
@@ -32,12 +70,12 @@ function parseJsonObject(rawText) {
     .replace(/```\s*$/i, '')
     .trim();
   try {
-    return JSON.parse(cleaned);
+    return parseJsonWithRepair(cleaned);
   } catch {
     const first = cleaned.indexOf('{');
     const last = cleaned.lastIndexOf('}');
     if (first !== -1 && last > first) {
-      return JSON.parse(cleaned.slice(first, last + 1));
+      return parseJsonWithRepair(cleaned.slice(first, last + 1));
     }
     throw new Error('JSON de respuesta incompleto.');
   }
@@ -106,19 +144,27 @@ export default async function handler(req, res) {
     return res.status(413).json({ error: 'El prompt excede el tamaño permitido.' });
   }
 
+  const startedAt = Date.now();
   const parts = [{ text: prompt }];
   if (image && typeof image.data === 'string' && typeof image.mimeType === 'string') {
-    if (image.data.length > MAX_IMAGE_BASE64_CHARS || !image.mimeType.startsWith('image/')) {
-      return res.status(400).json({ error: 'Imagen de evidencia no válida.' });
+    if (image.data.length > MAX_IMAGE_BASE64_CHARS || !isAllowedAttachmentMime(image.mimeType)) {
+      return res.status(400).json({ error: 'Archivo adjunto de evidencia no válido (solo imagen o PDF).' });
     }
     parts.push({ inline_data: { mime_type: image.mimeType, data: image.data } });
   }
 
-  // 3. Llamar a Gemini generateContent API desde el servidor con rotación automática ante picos de demanda
+  // 3. Llamar a Gemini generateContent API desde el servidor con rotación automática y presupuesto total controlado
   let lastError = 'Sin respuesta del modelo.';
-  for (const model of CANDIDATE_MODELS) {
+  for (const [modelIdx, model] of CANDIDATE_MODELS.entries()) {
+    const remainingBudget = TOTAL_BUDGET_MS - (Date.now() - startedAt);
+    if (remainingBudget < MIN_REMAINING_FOR_MODEL_MS) {
+      lastError = `${lastError} (presupuesto de tiempo agotado antes de ${model})`;
+      break;
+    }
+
+    const timeoutMs = Math.min(MODEL_TIMEOUT_MS[model] || 20000, remainingBudget);
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), MODEL_TIMEOUT_MS[model] || 22000);
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
       const response = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
@@ -131,10 +177,7 @@ export default async function handler(req, res) {
           },
           body: JSON.stringify({
             contents: [{ role: 'user', parts }],
-            generationConfig: {
-              responseMimeType: 'application/json',
-              temperature: 0.4
-            }
+            generationConfig: buildGenerationConfig(model)
           })
         }
       );
@@ -142,13 +185,17 @@ export default async function handler(req, res) {
       if (!response.ok) {
         const errText = await response.text().catch(() => '');
         lastError = `${model} (${response.status}): ${errText.slice(0, 180)}`;
+        if (TRANSIENT_STATUSES.has(response.status) && modelIdx < CANDIDATE_MODELS.length - 1) {
+          await sleep(350);
+        }
         continue;
       }
 
       const payload = await response.json();
+      const finishReason = payload?.candidates?.[0]?.finishReason;
       const rawText = extractGenerateContentText(payload);
       if (!rawText) {
-        lastError = `${model} devolvió respuesta vacía.`;
+        lastError = `${model} devolvió respuesta vacía (${finishReason || 'sin detalle'}).`;
         continue;
       }
 
