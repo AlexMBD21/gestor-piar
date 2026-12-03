@@ -1247,25 +1247,25 @@ body.dark-mode .btn-md3-success:hover {
 }
 
 body.dark-mode .btn-md3-filled {
-  background-color: #2563eb;
+  background-color: var(--primary);
   color: #ffffff;
 }
 
 body.dark-mode .btn-md3-filled:hover {
-  background-color: #1d4ed8;
+  background-color: var(--primary-hover);
   color: #ffffff;
 }
 
 body.dark-mode .btn-md3-outlined {
   background-color: transparent;
-  color: #60a5fa;
-  border-color: #3b82f6;
+  color: #93c5fd;
+  border-color: rgba(104, 155, 240, 0.45);
 }
 
 body.dark-mode .btn-md3-outlined:hover {
-  background-color: rgba(59, 130, 246, 0.15);
-  border-color: #60a5fa;
-  color: #93c5fd;
+  background-color: rgba(var(--primary-rgb), 0.2);
+  border-color: var(--border-focus);
+  color: #bfdbfe;
 }
 
 .btn-md3-filled.btn-sm,
