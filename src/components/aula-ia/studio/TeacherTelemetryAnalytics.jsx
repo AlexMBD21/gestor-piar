@@ -1,9 +1,9 @@
 import { useState, useEffect, useRef } from 'react';
-import { GAME_TYPES } from '../../lib/aulaGames';
-import { getScoreTone, computePackageMetrics } from '../../lib/aulaProgress';
-import { useAulaIa } from '../../context/AulaIaContext';
-import { animateStaggerIn, runViewTransition } from '../../lib/motionCraft';
-import ConfirmModal from './ConfirmModal';
+import { GAME_TYPES } from '../../../lib/aulaGames';
+import { getScoreTone, computePackageMetrics } from '../../../lib/aulaProgress';
+import { useAulaIa } from '../../../context/AulaIaContext';
+import { animateStaggerIn, runViewTransition } from '../../../lib/motionCraft';
+import ConfirmModal from '../../ui/ConfirmModal';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 

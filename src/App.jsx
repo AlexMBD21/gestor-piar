@@ -2,6 +2,8 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { PiarProvider } from './context/PiarContext';
 import { AulaIaProvider } from './context/AulaIaContext';
+import { ToastProvider } from './context/ToastContext';
+import ScrollToTop from './components/ui/ScrollToTop';
 import LoginPage from './pages/LoginPage';
 import AppPage from './pages/AppPage';
 import AdminPage from './pages/AdminPage';
@@ -112,40 +114,43 @@ function SignOutOverlay() {
 export default function App() {
   return (
     <BrowserRouter>
-      <AuthProvider>
-        <SignOutOverlay />
-        <PiarProvider>
-          <AulaIaProvider>
-            <Routes>
-              <Route
-                path="/login"
-                element={
-                  <PublicRoute>
-                    <LoginPage />
-                  </PublicRoute>
-                }
-              />
-              <Route
-                path="/admin"
-                element={
-                  <AdminRoute>
-                    <AdminPage />
-                  </AdminRoute>
-                }
-              />
-              <Route
-                path="/"
-                element={
-                  <ProtectedRoute>
-                    <AppPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
-          </AulaIaProvider>
-        </PiarProvider>
-      </AuthProvider>
+      <ToastProvider>
+        <AuthProvider>
+          <SignOutOverlay />
+          <PiarProvider>
+            <AulaIaProvider>
+              <Routes>
+                <Route
+                  path="/login"
+                  element={
+                    <PublicRoute>
+                      <LoginPage />
+                    </PublicRoute>
+                  }
+                />
+                <Route
+                  path="/admin"
+                  element={
+                    <AdminRoute>
+                      <AdminPage />
+                    </AdminRoute>
+                  }
+                />
+                <Route
+                  path="/"
+                  element={
+                    <ProtectedRoute>
+                      <AppPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Routes>
+              <ScrollToTop />
+            </AulaIaProvider>
+          </PiarProvider>
+        </AuthProvider>
+      </ToastProvider>
     </BrowserRouter>
   );
 }

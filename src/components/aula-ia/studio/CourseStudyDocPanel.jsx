@@ -4,7 +4,7 @@ import {
   buildPastedStudyDocument,
   formatBytesCompact,
   readStudyDocumentFile
-} from '../../lib/studyDocumentUtils';
+} from '../../../lib/studyDocumentUtils';
 
 function getStudyDocIcon(doc) {
   if (!doc) return 'upload_file';

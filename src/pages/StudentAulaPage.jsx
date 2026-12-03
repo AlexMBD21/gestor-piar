@@ -9,8 +9,8 @@ import {
   STUDENT_ACCESS_REVOKED_EVENT
 } from '../lib/studentAccessService';
 import { animateStaggerIn, runViewTransition } from '../lib/motionCraft';
-import { useFullscreenToggle } from '../components/aula-ia/useFullscreenToggle';
-import StudentAdaptivePortal from '../components/aula-ia/StudentAdaptivePortal';
+import { useFullscreenToggle } from '../components/aula-ia/shared/useFullscreenToggle';
+import StudentAdaptivePortal from '../components/aula-ia/portal/StudentAdaptivePortal';
 
 function getSubjectIcon(subject = '') {
   const s = String(subject || '').toLowerCase();

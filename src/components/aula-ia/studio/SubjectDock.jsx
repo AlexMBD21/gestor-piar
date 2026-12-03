@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useLayoutEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
-import { runViewTransition } from '../../lib/motionCraft';
+import { runViewTransition } from '../../../lib/motionCraft';
 
 /**
  * Barra superior reutilizable con selector desplegable compacto de asignaturas

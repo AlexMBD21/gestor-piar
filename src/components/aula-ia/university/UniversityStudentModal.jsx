@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import CustomSelect from '../ui/CustomSelect';
+import CustomSelect from '../../ui/CustomSelect';
 import {
   UNIVERSITY_MODALITIES,
   UNIVERSITY_SEMESTERS,
@@ -8,8 +8,8 @@ import {
   createEmptyUniversitySubject,
   createInitialUniversityFormState,
   extractUniversityFormState
-} from '../../lib/universityStudentUtils';
-import { animateModalIn, prefersReducedMotion, runViewTransition } from '../../lib/motionCraft';
+} from '../../../lib/universityStudentUtils';
+import { animateModalIn, prefersReducedMotion, runViewTransition } from '../../../lib/motionCraft';
 
 export default function UniversityStudentModal({
   isOpen,

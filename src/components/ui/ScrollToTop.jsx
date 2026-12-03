@@ -1,7 +1,9 @@
 import { useState, useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import { prefersReducedMotion } from '../../lib/motionCraft';
 
 export default function ScrollToTop() {
+  const { pathname } = useLocation();
   const [isVisible, setIsVisible] = useState(false);
 
   useEffect(() => {
@@ -24,7 +26,7 @@ export default function ScrollToTop() {
     return () => {
       window.removeEventListener('scroll', toggleVisibility, { capture: true });
     };
-  }, []);
+  }, [pathname]);
 
   const scrollToTop = () => {
     const behavior = prefersReducedMotion() ? 'auto' : 'smooth';

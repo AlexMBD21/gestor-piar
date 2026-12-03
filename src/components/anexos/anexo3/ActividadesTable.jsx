@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import CollaborativeSection from '../../ui/CollaborativeSection';
 import CustomSelect from '../../ui/CustomSelect';
-import ConfirmModal from '../../aula-ia/ConfirmModal';
+import ConfirmModal from '../../ui/ConfirmModal';
 import { prefersReducedMotion, scrollBelowQuickNav } from '../../../lib/motionCraft';
 
 export default function ActividadesTable({ list, studentData, onUpdate }) {

@@ -1,12 +1,12 @@
 import { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import gsap from 'gsap';
-import { useAulaIa } from '../../context/AulaIaContext';
-import { speakTextSequence, stopSpeaking } from '../../lib/speechHelper';
-import { getScoreTone } from '../../lib/aulaProgress';
-import { prefersReducedMotion, runViewTransition } from '../../lib/motionCraft';
-import { buildStudentQuizFeedback } from '../../lib/quizFeedbackMessages';
-import { enrichQuizQuestionsWithImages } from '../../lib/quizImageResolver';
+import { useAulaIa } from '../../../context/AulaIaContext';
+import { speakTextSequence, stopSpeaking } from '../../../lib/speechHelper';
+import { getScoreTone } from '../../../lib/aulaProgress';
+import { prefersReducedMotion, runViewTransition } from '../../../lib/motionCraft';
+import { buildStudentQuizFeedback } from '../../../lib/quizFeedbackMessages';
+import { enrichQuizQuestionsWithImages } from '../../../lib/quizImageResolver';
 
 const RING_RADIUS = 34;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;

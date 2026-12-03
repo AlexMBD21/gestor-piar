@@ -2,7 +2,7 @@ import { useEffect, useState, useMemo, useRef } from 'react';
 import gsap from 'gsap';
 import CollaborativeSection from '../../ui/CollaborativeSection';
 import CustomSelect from '../../ui/CustomSelect';
-import ConfirmModal from '../../aula-ia/ConfirmModal';
+import ConfirmModal from '../../ui/ConfirmModal';
 import AreaCatalogModal from './AreaCatalogModal';
 import { prefersReducedMotion, scrollBelowQuickNav } from '../../../lib/motionCraft';
 

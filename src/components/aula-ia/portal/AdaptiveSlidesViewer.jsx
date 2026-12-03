@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { useAulaIa } from '../../context/AulaIaContext';
-import { exportAdaptivePackageToPptx } from '../../lib/exportPiarPptx';
-import { speakTextSequence, stopSpeaking } from '../../lib/speechHelper';
+import { useAulaIa } from '../../../context/AulaIaContext';
+import { exportAdaptivePackageToPptx } from '../../../lib/exportPiarPptx';
+import { speakTextSequence, stopSpeaking } from '../../../lib/speechHelper';
 
 const VISUAL_THEMES = {
   concept: {

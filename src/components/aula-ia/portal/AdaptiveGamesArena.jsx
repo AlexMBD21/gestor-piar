@@ -1,10 +1,10 @@
 import { useState, useMemo } from 'react';
-import { getPackageGames, GAME_TYPES } from '../../lib/aulaGames';
-import { useAulaIa } from '../../context/AulaIaContext';
-import MemoryGameBoard from './games/MemoryGameBoard';
-import OrderStepsBoard from './games/OrderStepsBoard';
-import CrosswordGameBoard from './games/CrosswordGameBoard';
-import FillSentenceBoard from './games/FillSentenceBoard';
+import { getPackageGames, GAME_TYPES } from '../../../lib/aulaGames';
+import { useAulaIa } from '../../../context/AulaIaContext';
+import MemoryGameBoard from '../games/MemoryGameBoard';
+import OrderStepsBoard from '../games/OrderStepsBoard';
+import CrosswordGameBoard from '../games/CrosswordGameBoard';
+import FillSentenceBoard from '../games/FillSentenceBoard';
 
 export default function AdaptiveGamesArena({
   pkg,

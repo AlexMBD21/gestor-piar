@@ -7,21 +7,21 @@ import {
   computePiarAnalysisFingerprint
 } from '../../lib/piarAiEngine';
 import { getScoreTone, computePackageMetrics } from '../../lib/aulaProgress';
-import StudentAdaptivePortal from './StudentAdaptivePortal';
-import TeacherTelemetryAnalytics from './TeacherTelemetryAnalytics';
-import StudentAccessModal from './StudentAccessModal';
-import StudioPiarCard from './StudioPiarCard';
-import PackageAccordionList from './PackageAccordionList';
-import SubjectDock from './SubjectDock';
-import ConfirmModal from './ConfirmModal';
-import UniversityStudentModal from './UniversityStudentModal';
-import UniversityDashboard from './UniversityDashboard';
-import OriginFilterSwitch from './OriginFilterSwitch';
+import StudentAdaptivePortal from './portal/StudentAdaptivePortal';
+import TeacherTelemetryAnalytics from './studio/TeacherTelemetryAnalytics';
+import StudentAccessModal from './shared/StudentAccessModal';
+import StudioPiarCard from './studio/StudioPiarCard';
+import PackageAccordionList from './studio/PackageAccordionList';
+import SubjectDock from './studio/SubjectDock';
+import ConfirmModal from '../ui/ConfirmModal';
+import UniversityStudentModal from './university/UniversityStudentModal';
+import UniversityDashboard from './university/UniversityDashboard';
+import OriginFilterSwitch from './studio/OriginFilterSwitch';
 import {
   AulaMirrorSkeleton,
   AulaAnalyticsSkeleton,
   AulaStudioSkeleton
-} from './AulaSkeletons';
+} from './shared/AulaSkeletons';
 import CustomSelect from '../ui/CustomSelect';
 import { getStudentCredential } from '../../lib/studentAccessService';
 import { runViewTransition, animateStaggerIn } from '../../lib/motionCraft';

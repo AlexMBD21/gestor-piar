@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { usePiar } from '../../context/PiarContext';
 import { useAuth } from '../../context/AuthContext';
-import ConfirmModal from '../aula-ia/ConfirmModal';
+import ConfirmModal from '../ui/ConfirmModal';
 import ListPagination from '../ui/ListPagination';
 import { isUniversityStudent } from '../../lib/universityStudentUtils';
 

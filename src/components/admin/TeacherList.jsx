@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { supabase } from '../../lib/supabaseClient';
 import TeacherEditModal from './TeacherEditModal';
-import ConfirmModal from '../aula-ia/ConfirmModal';
+import ConfirmModal from '../ui/ConfirmModal';
 import ListPagination from '../ui/ListPagination';
 
 const TEACHERS_PER_PAGE = 8;

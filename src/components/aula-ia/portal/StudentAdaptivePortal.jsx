@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { computePackageMetrics } from '../../lib/aulaProgress';
-import { hydrateCoherentPackage } from '../../lib/piarAiEngine';
-import { runViewTransition } from '../../lib/motionCraft';
-import { useFullscreenToggle } from './useFullscreenToggle';
+import { computePackageMetrics } from '../../../lib/aulaProgress';
+import { hydrateCoherentPackage } from '../../../lib/piarAiEngine';
+import { runViewTransition } from '../../../lib/motionCraft';
+import { useFullscreenToggle } from '../shared/useFullscreenToggle';
 import AdaptiveSlidesViewer from './AdaptiveSlidesViewer';
 import AdaptiveVideoGuide from './AdaptiveVideoGuide';
 import AdaptiveGamesArena from './AdaptiveGamesArena';

@@ -1,12 +1,12 @@
 import { useState, useEffect, useRef } from 'react';
-import { useAulaIa } from '../../context/AulaIaContext';
-import { buildDefaultYoutubeVideo, extractYoutubeVideoId } from '../../lib/piarAiEngine';
+import { useAulaIa } from '../../../context/AulaIaContext';
+import { buildDefaultYoutubeVideo, extractYoutubeVideoId } from '../../../lib/piarAiEngine';
 import {
   DEAD_YOUTUBE_VIDEO_IDS,
   buildYoutubeCandidates,
   checkYoutubeVideo,
   resolveWorkingYoutubeVideo
-} from '../../lib/youtubeVerifier';
+} from '../../../lib/youtubeVerifier';
 
 export default function AdaptiveVideoGuide({
   pkg,

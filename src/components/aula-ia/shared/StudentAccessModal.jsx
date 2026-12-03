@@ -6,8 +6,8 @@ import {
   normalizePin,
   normalizeStudentDoc,
   saveStudentCredential
-} from '../../lib/studentAccessService';
-import { animateModalIn } from '../../lib/motionCraft';
+} from '../../../lib/studentAccessService';
+import { animateModalIn } from '../../../lib/motionCraft';
 
 export default function StudentAccessModal({
   isOpen,

@@ -2,6 +2,7 @@ import { useState, useEffect, startTransition } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { usePiar } from '../context/PiarContext';
 import { useAulaIa } from '../context/AulaIaContext';
+import { useToast } from '../context/ToastContext';
 import Sidebar from '../components/layout/Sidebar';
 import Dashboard from '../components/layout/Dashboard';
 import Anexo1Form from '../components/anexos/anexo1/Anexo1Form';
@@ -9,11 +10,9 @@ import Anexo2Form from '../components/anexos/anexo2/Anexo2Form';
 import Anexo3Form from '../components/anexos/anexo3/Anexo3Form';
 import PreviewTab from '../components/PreviewTab';
 import AulaAdaptativaSuite from '../components/aula-ia/AulaAdaptativaSuite';
-import ConfirmModal from '../components/aula-ia/ConfirmModal';
-import Toast from '../components/ui/Toast';
+import ConfirmModal from '../components/ui/ConfirmModal';
 import StudentModal from '../components/layout/StudentModal';
 import TeacherList from '../components/admin/TeacherList';
-import ScrollToTop from '../components/ui/ScrollToTop';
 
 const VALID_TABS = new Set([
   'tab-dashboard',
@@ -54,12 +53,12 @@ export default function AppPage() {
   const { isSuperAdmin, signOut } = useAuth();
   const { piars, getActiveStudent, unsavedChanges, saveActivePiar, discardActiveStudentChanges } = usePiar();
   const { aulaStudentId } = useAulaIa();
+  const { showToast } = useToast();
   const [activeTab, setActiveTab] = useState(() => loadSavedTab(isSuperAdmin));
   const [activeIaSubTab, setActiveIaSubTab] = useState(loadSavedIaSubTab);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(
     () => localStorage.getItem('piar_sidebar_collapsed') === 'true'
   );
-  const [toasts, setToasts] = useState([]);
   const [showStudentModal, setShowStudentModal] = useState(false);
   const [confirmModal, setConfirmModal] = useState({ show: false, tabId: null });
   const [isSavingHeader, setIsSavingHeader] = useState(false);
@@ -103,12 +102,6 @@ export default function AppPage() {
     window.addEventListener('beforeunload', handleBeforeUnload);
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
   }, [unsavedChanges]);
-
-  const showToast = (message, type = 'success') => {
-    const id = Date.now();
-    setToasts((prev) => [...prev, { id, message, type }]);
-    setTimeout(() => setToasts((prev) => prev.filter((t) => t.id !== id)), 3500);
-  };
 
   const switchTab = async (tabId) => {
     if (
@@ -428,19 +421,6 @@ export default function AppPage() {
           Tienes aportaciones sin guardar en el formulario. ¿Deseas descartar los cambios y salir?
         </p>
       </ConfirmModal>
-
-      <div id="toast-container" className="toast-container">
-        {toasts.map((t) => (
-          <Toast
-            key={t.id}
-            message={t.message}
-            type={t.type}
-            onDismiss={() => setToasts((prev) => prev.filter((item) => item.id !== t.id))}
-          />
-        ))}
-      </div>
-
-      <ScrollToTop />
     </div>
   );
 }
