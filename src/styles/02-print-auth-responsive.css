@@ -2203,15 +2203,15 @@ body.dark-mode .btn-md3-outlined:hover {
   }
 
   body.dark-mode .form-control {
-    background-color: #1a1c22 !important;
-    border: 1.5px solid rgba(255, 255, 255, 0.18) !important;
-    color: #ffffff !important;
+    background-color: var(--bg-input) !important;
+    border: 1.5px solid var(--border-color) !important;
+    color: var(--text-main) !important;
   }
 
   body.dark-mode .form-control:focus {
-    border-color: #60a5fa !important;
-    box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.25) !important;
-    background-color: #111318 !important;
+    border-color: var(--border-focus) !important;
+    box-shadow: 0 0 0 3px rgba(104, 155, 240, 0.22) !important;
+    background-color: var(--bg-card) !important;
   }
 
   body:not(.dark-mode) .form-control {
@@ -3093,8 +3093,8 @@ body.dark-mode .btn-md3-outlined:hover {
 }
 
 body.dark-mode .signature-modal-content {
-  background-color: #1e293b;
-  border-color: #334155;
+  background-color: var(--bg-card);
+  border-color: var(--border-color);
 }
 
 @media screen and (max-width: 768px) and (orientation: portrait) {
@@ -3277,21 +3277,21 @@ body.dark-mode .dashboard-col-right .md3-card {
 }
 
 body.dark-mode .student-card-item {
-  background-color: #1a1b1e !important;
-  border-color: #27272a !important;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3) !important;
+  background-color: var(--bg-card) !important;
+  border-color: var(--border-subtle) !important;
+  box-shadow: 0 2px 6px rgba(7, 11, 20, 0.24) !important;
 }
 
 body.dark-mode .student-card-item:hover {
-  background-color: #27272a !important;
-  border-color: #52525b !important;
-  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.6) !important;
+  background-color: var(--bg-card-subtle) !important;
+  border-color: var(--border-color) !important;
+  box-shadow: 0 12px 24px rgba(7, 11, 20, 0.36) !important;
 }
 
 body.dark-mode .student-card-item.active {
-  background-color: #1a1b1e !important;
-  border-color: #60a5fa !important;
-  box-shadow: 0 0 0 1.5px #60a5fa !important;
+  background-color: #22304a !important;
+  border-color: var(--border-focus) !important;
+  box-shadow: 0 0 0 1.5px var(--border-focus) !important;
 }
 
 /* Deselect Button Style (Soft Tonal Red) */

@@ -13,6 +13,7 @@ import AulaAdaptativaSuite from '../components/aula-ia/AulaAdaptativaSuite';
 import ConfirmModal from '../components/ui/ConfirmModal';
 import StudentModal from '../components/layout/StudentModal';
 import TeacherList from '../components/admin/TeacherList';
+import { runViewTransition } from '../lib/motionCraft';
 
 const VALID_TABS = new Set([
   'tab-dashboard',
@@ -59,18 +60,31 @@ export default function AppPage() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(
     () => localStorage.getItem('piar_sidebar_collapsed') === 'true'
   );
+  const [darkMode, setDarkMode] = useState(() => {
+    try {
+      return localStorage.getItem('piar_dark_mode') === 'true';
+    } catch {
+      return false;
+    }
+  });
   const [showStudentModal, setShowStudentModal] = useState(false);
   const [confirmModal, setConfirmModal] = useState({ show: false, tabId: null });
   const [isSavingHeader, setIsSavingHeader] = useState(false);
 
   useEffect(() => {
-    document.body.classList.remove('dark-mode');
+    document.body.classList.toggle('dark-mode', darkMode);
     try {
-      localStorage.removeItem('piar_dark_mode');
+      localStorage.setItem('piar_dark_mode', darkMode ? 'true' : 'false');
     } catch {
       // Ignorar restricciones de almacenamiento
     }
-  }, []);
+  }, [darkMode]);
+
+  const handleToggleDarkMode = () => {
+    runViewTransition(() => {
+      setDarkMode((prev) => !prev);
+    });
+  };
 
   useEffect(() => {
     localStorage.setItem('piar_sidebar_collapsed', sidebarCollapsed ? 'true' : '');
@@ -201,6 +215,8 @@ export default function AppPage() {
         setActiveIaSubTab={setActiveIaSubTab}
         sidebarCollapsed={sidebarCollapsed}
         setSidebarCollapsed={setSidebarCollapsed}
+        darkMode={darkMode}
+        onToggleDarkMode={handleToggleDarkMode}
         isSuperAdmin={isSuperAdmin}
         onSignOut={signOut}
       />
@@ -217,6 +233,24 @@ export default function AppPage() {
           <span className="mobile-top-bar__subtitle">Gestor PIAR Suite</span>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <button
+            type="button"
+            className={`mobile-top-bar__theme mobile-theme-toggle-btn ${darkMode ? 'is-dark' : ''}`}
+            onClick={handleToggleDarkMode}
+            title={darkMode ? 'Cambiar a modo claro' : 'Cambiar a modo pizarra oscuro'}
+            aria-label={darkMode ? 'Cambiar a modo claro' : 'Cambiar a modo pizarra oscuro'}
+            aria-pressed={darkMode}
+          >
+            <span className="sidebar-theme-icon" aria-hidden="true">
+              <svg className="theme-svg-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="12" r="4" />
+                <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+              </svg>
+              <svg className="theme-svg-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+              </svg>
+            </span>
+          </button>
           <button
             className="mobile-top-bar__theme mobile-top-bar__logout"
             onClick={signOut}

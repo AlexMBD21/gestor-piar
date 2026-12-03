@@ -66,39 +66,41 @@ html:not(.icons-ready) .material-symbols-outlined {
 }
 
 /* =========================================
-   DARK MODE PALETTE - MD3 (Based on exact user image)
+   DARK MODE PALETTE - PIZARRA NOCTURNA (Soft Slate · Calm Dark)
    ========================================= */
 body.dark-mode {
-  --primary: #2b579a;
-  --primary-hover: #1f4074;
-  --primary-light: #162a4a;
-  --primary-rgb: 43, 87, 154;
+  --primary: #3d72c7;
+  --primary-hover: #4d82d6;
+  --primary-light: #203250;
+  --primary-rgb: 61, 114, 199;
 
   --secondary: #fb923c;
-  --tertiary: #10b981;
-  /* Oscurecido para contraste con texto blanco */
-  --success: #0d9488;
-  --success-hover: #0f766e;
-  --warning: #fb923c;
-  --danger: #f87171;
+  --tertiary: #2dd4bf;
+  --success: #14b8a6;
+  --success-hover: #0d9488;
+  --warning: #f59e0b;
+  --danger: #ef6b6b;
+  --danger-hover: #dc2626;
 
-  --bg-app: #09090b;
-  --bg-sidebar: #121214;
-  --bg-card: #18181b;
-  --bg-input: #27272a;
+  --bg-app: #151a24;
+  --bg-sidebar: #1a202c;
+  --bg-card: #1f2634;
+  --bg-card-subtle: #262f40;
+  --bg-input: #181e29;
 
-  --text-main: #fafafa;
-  --text-muted: #a1a1aa;
+  --text-main: #e6ecf5;
+  --text-muted: #9aa7bc;
   --text-on-primary: #ffffff;
 
-  --border-color: #27272a;
-  --border-focus: #4a7abf;
+  --border-color: #313c50;
+  --border-subtle: #273042;
+  --border-focus: #689bf0;
 
-  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.6);
-  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.7), 0 2px 4px -2px rgba(0, 0, 0, 0.7);
-  --shadow-lg: 0 10px 25px -3px rgba(0, 0, 0, 0.8), 0 4px 6px -4px rgba(0, 0, 0, 0.7);
+  --shadow-sm: 0 1px 3px 0 rgba(7, 11, 20, 0.28);
+  --shadow-md: 0 4px 12px -2px rgba(7, 11, 20, 0.34), 0 2px 4px -2px rgba(7, 11, 20, 0.24);
+  --shadow-lg: 0 12px 28px -4px rgba(7, 11, 20, 0.44), 0 4px 8px -4px rgba(7, 11, 20, 0.28);
 
-  --shadow-glow: 0 4px 14px 0 rgba(96, 165, 250, 0.15);
+  --shadow-glow: 0 4px 14px 0 rgba(104, 155, 240, 0.2);
 }
 
 /* ==========================================
@@ -1473,15 +1475,15 @@ body.dark-mode .custom-select-trigger:hover:not(:disabled) {
 }
 
 body.dark-mode .custom-select-container.open .custom-select-trigger {
-  border-color: #60a5fa;
-  box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.25);
-  background-color: #1a1c22;
+  border-color: var(--border-focus);
+  box-shadow: 0 0 0 3px rgba(104, 155, 240, 0.22);
+  background-color: var(--bg-input);
 }
 
 body.dark-mode .custom-select-dropdown {
-  background-color: #1a1c22;
-  border-color: rgba(255, 255, 255, 0.2);
-  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.6);
+  background-color: var(--bg-card);
+  border-color: var(--border-color);
+  box-shadow: 0 16px 36px rgba(7, 11, 20, 0.45);
 }
 
 body.dark-mode .custom-select-option {
@@ -1870,9 +1872,9 @@ body.dark-mode .student-card-item.active {
 }
 
 body.dark-mode .sc-grade-badge {
-  background: #27272a;
-  color: #f4f4f5;
-  border-color: #3f3f46;
+  background: var(--bg-card-subtle);
+  color: var(--text-main);
+  border-color: var(--border-color);
 }
 
 /* Row 2: Meta info */
@@ -2101,9 +2103,9 @@ body.dark-mode .sc-btn-more.active {
 }
 
 body.dark-mode .sc-dropdown {
-  background: #18181b;
-  border-color: rgba(255, 255, 255, 0.12);
-  box-shadow: 0 14px 32px -4px rgba(0, 0, 0, 0.7), 0 8px 16px -6px rgba(0, 0, 0, 0.5);
+  background: var(--bg-card);
+  border-color: var(--border-color);
+  box-shadow: 0 14px 32px -4px rgba(7, 11, 20, 0.48), 0 8px 16px -6px rgba(7, 11, 20, 0.34);
 }
 
 .sc-dropdown-item {
@@ -2385,12 +2387,12 @@ body:has(.modal-overlay.active) {
 }
 
 body.dark-mode .toast {
-  background: rgba(24, 24, 27, 0.92);
-  border-color: rgba(255, 255, 255, 0.1);
+  background: rgba(31, 38, 52, 0.94);
+  border-color: rgba(226, 236, 255, 0.12);
   box-shadow:
-    0 16px 36px -6px rgba(0, 0, 0, 0.55),
-    0 4px 12px rgba(0, 0, 0, 0.32),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    0 16px 36px -6px rgba(7, 11, 20, 0.42),
+    0 4px 12px rgba(7, 11, 20, 0.24),
+    inset 0 1px 0 rgba(226, 236, 255, 0.08);
 }
 
 .toast-content {
@@ -2587,7 +2589,7 @@ body.dark-mode .toast.danger .toast-icon-well {
 }
 
 body.dark-mode .signout-overlay {
-  background: rgba(9, 9, 11, 0.76);
+  background: rgba(21, 26, 36, 0.76);
 }
 
 .signout-card {

@@ -123,7 +123,7 @@ textarea {
 }
 
 body.dark-mode .student-summary-grid {
-  background: rgba(39, 39, 42, 0.55);
+  background: rgba(38, 47, 64, 0.62);
   border-color: var(--border-color);
 }
 
@@ -384,7 +384,7 @@ body.dark-mode .app-header-eyebrow {
 }
 
 body.dark-mode .header-wizard-stepper {
-  background: rgba(39, 39, 42, 0.7);
+  background: rgba(38, 47, 64, 0.72);
 }
 
 .header-step-chip {
@@ -593,7 +593,7 @@ body.dark-mode .dashboard-kpi-icon.kpi-warning {
 }
 
 body.dark-mode .dashboard-toolbar {
-  background: rgba(39, 39, 42, 0.5);
+  background: rgba(38, 47, 64, 0.58);
 }
 
 .dashboard-search-box {
@@ -1014,7 +1014,7 @@ body.dark-mode .ajuste-area-card {
 }
 
 body.dark-mode .ajuste-area-toolbar {
-  background: rgba(39, 39, 42, 0.45);
+  background: rgba(38, 47, 64, 0.54);
 }
 
 .ajuste-toolbar-left {
