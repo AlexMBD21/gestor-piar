@@ -1,5 +1,4 @@
 import { useState, useEffect, useRef } from 'react';
-import { createPortal } from 'react-dom';
 import {
   generateRandomPin,
   getStudentCredential,
@@ -7,7 +6,7 @@ import {
   normalizeStudentDoc,
   saveStudentCredential
 } from '../../../lib/studentAccessService';
-import { animateModalIn } from '../../../lib/motionCraft';
+import RightDrawer from '../../ui/RightDrawer';
 
 export default function StudentAccessModal({
   isOpen,
@@ -26,13 +25,7 @@ export default function StudentAccessModal({
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState(null);
   const [copied, setCopied] = useState(false);
-  const modalRef = useRef(null);
   const copyTimerRef = useRef(null);
-
-  useEffect(() => {
-    if (!isOpen || !modalRef.current) return undefined;
-    return animateModalIn(modalRef.current);
-  }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen || !studentPiar?.id) return undefined;
@@ -59,21 +52,19 @@ export default function StudentAccessModal({
       setLoading(false);
     });
 
-    const onKeyDown = (e) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
     return () => {
       active = false;
-      window.removeEventListener('keydown', onKeyDown);
       if (copyTimerRef.current) {
         clearTimeout(copyTimerRef.current);
         copyTimerRef.current = null;
       }
     };
-  }, [isOpen, studentPiar?.id, defaultDoc, onClose]);
+  }, [isOpen, studentPiar?.id, defaultDoc]);
 
-  if (!isOpen || !studentPiar) return null;
+  const studentName = profile?.nombreCompleto || studentPiar?.nombre || 'Estudiante';
+  const gradeLabel = profile?.isUniversity
+    ? profile?.grado || studentPiar?.grado || 'Universitario'
+    : `Grado ${profile?.grado || studentPiar?.grado || '—'}`;
 
   const handleCopyCredentials = async () => {
     if (!studentDoc || !accessPin) return;
@@ -102,6 +93,7 @@ export default function StudentAccessModal({
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!studentPiar?.id) return;
     setSaving(true);
     setFeedback(null);
 
@@ -110,7 +102,7 @@ export default function StudentAccessModal({
       studentDoc,
       accessPin,
       isActive,
-      studentName: profile?.nombreCompleto || studentPiar.nombre || 'Estudiante',
+      studentName,
       studentGrade: profile?.grado || studentPiar.grado || ''
     });
 
@@ -132,71 +124,56 @@ export default function StudentAccessModal({
     if (onSaved) onSaved(result.credential);
   };
 
-  return createPortal(
-    <div
-      className="aia-confirm-modal-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="aia-student-access-title"
-      onClick={onClose}
+  return (
+    <RightDrawer
+      isOpen={Boolean(isOpen && studentPiar)}
+      onClose={onClose}
+      titleId="aia-student-access-title"
+      eyebrow="PORTAL ESTUDIANTE · AULA IA"
+      title="Acceso al Aula"
+      icon="key"
+      width="430px"
+      busy={saving}
     >
-      <div
-        ref={modalRef}
-        className="aia-confirm-modal aia-access-modal"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="aia-access-modal-head">
-          <div className="aia-access-modal-title-wrap">
-            <div className="aia-access-modal-icon">
-              <span className="material-symbols-outlined">key</span>
-            </div>
-            <div>
-              <h3 id="aia-student-access-title">Acceso al Aula del Estudiante</h3>
-              <p className="aia-access-modal-sub">
-                <span>{profile?.nombreCompleto || studentPiar.nombre}</span>
-                <span className="aia-access-grade-badge">
-                  {profile?.isUniversity
-                    ? profile?.grado || studentPiar.grado || 'Universitario'
-                    : `Grado ${profile?.grado || studentPiar.grado || '—'}`}
-                </span>
-              </p>
+      {loading ? (
+        <div
+          className="student-drawer-body aia-skel-access-modal"
+          role="status"
+          aria-live="polite"
+          aria-label="Cargando configuración de acceso"
+        >
+          <span className="aia-skel" style={{ width: '100%', height: '58px', borderRadius: '12px' }} />
+          <div className="aia-skel-field">
+            <span className="aia-skel" style={{ width: '58%', height: '13px' }} />
+            <span className="aia-skel" style={{ width: '100%', height: '40px', borderRadius: '10px' }} />
+          </div>
+          <div className="aia-skel-field">
+            <span className="aia-skel" style={{ width: '46%', height: '13px' }} />
+            <div style={{ display: 'flex', gap: '10px' }}>
+              <span className="aia-skel" style={{ flex: 1, height: '40px', borderRadius: '10px' }} />
+              <span className="aia-skel" style={{ width: '116px', height: '40px', borderRadius: '10px' }} />
             </div>
           </div>
-
-          <button
-            type="button"
-            className="aia-welcome-collapse-btn"
-            onClick={onClose}
-            aria-label="Cerrar ventana"
-          >
-            <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
-              close
-            </span>
-          </button>
+          <span className="aia-skel" style={{ width: '100%', height: '56px', borderRadius: '12px' }} />
         </div>
-
-        {loading ? (
-          <div className="aia-skel-access-modal" role="status" aria-live="polite" aria-label="Cargando configuración de acceso">
-            <div className="aia-skel-field">
-              <span className="aia-skel" style={{ width: '58%', height: '13px' }} />
-              <span className="aia-skel" style={{ width: '100%', height: '42px', borderRadius: '10px' }} />
-            </div>
-            <div className="aia-skel-field">
-              <span className="aia-skel" style={{ width: '46%', height: '13px' }} />
-              <div style={{ display: 'flex', gap: '10px' }}>
-                <span className="aia-skel" style={{ flex: 1, height: '42px', borderRadius: '10px' }} />
-                <span className="aia-skel" style={{ width: '128px', height: '42px', borderRadius: '10px' }} />
+      ) : (
+        <form onSubmit={handleSubmit} className="student-drawer-form">
+          <div className="student-drawer-body" style={{ gap: '14px' }}>
+            {/* Resumen compacto del estudiante */}
+            <div className="student-drawer-preview student-drawer-stagger" style={{ '--stagger-i': 0 }}>
+              <span className="student-drawer-preview-avatar has-initials" aria-hidden="true">
+                {studentName.slice(0, 2).toUpperCase()}
+              </span>
+              <div className="student-drawer-preview-info">
+                <strong>{studentName}</strong>
+                <span className="student-drawer-preview-sub">
+                  {isActive ? 'Cuenta activa en el portal' : 'Acceso pausado'}
+                </span>
               </div>
+              <span className="student-drawer-preview-grade has-value">{gradeLabel}</span>
             </div>
-            <span className="aia-skel" style={{ width: '100%', height: '56px', borderRadius: '12px' }} />
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '4px' }}>
-              <span className="aia-skel" style={{ width: '96px', height: '38px', borderRadius: '10px' }} />
-              <span className="aia-skel" style={{ width: '148px', height: '38px', borderRadius: '10px' }} />
-            </div>
-          </div>
-        ) : (
-          <form onSubmit={handleSubmit} className="aia-access-form">
-            <div className="aia-access-field">
+
+            <div className="aia-access-field student-drawer-stagger" style={{ '--stagger-i': 1 }}>
               <label htmlFor="aia-access-doc">
                 {profile?.isUniversity
                   ? 'Documento del estudiante (CC / TI)'
@@ -219,7 +196,7 @@ export default function StudentAccessModal({
               <small>Usado para ingresar al Portal del Estudiante.</small>
             </div>
 
-            <div className="aia-access-field">
+            <div className="aia-access-field student-drawer-stagger" style={{ '--stagger-i': 2 }}>
               <label htmlFor="aia-access-pin">PIN de acceso (4 a 6 dígitos)</label>
               <div className="aia-access-pin-row">
                 <div className="aia-access-input-wrap aia-access-pin-wrap">
@@ -248,12 +225,15 @@ export default function StudentAccessModal({
                   <span className="material-symbols-outlined" style={{ fontSize: '17px' }}>
                     casino
                   </span>
-                  <span>Generar PIN</span>
+                  <span>Generar</span>
                 </button>
               </div>
             </div>
 
-            <label className={`aia-access-toggle-row ${isActive ? 'is-on' : ''}`}>
+            <label
+              className={`aia-access-toggle-row student-drawer-stagger ${isActive ? 'is-on' : ''}`}
+              style={{ '--stagger-i': 3 }}
+            >
               <span className="aia-access-toggle-copy">
                 <strong>Acceso activo</strong>
                 <small>
@@ -289,43 +269,38 @@ export default function StudentAccessModal({
             {feedback && (
               <div className={`aia-access-feedback ${feedback.type}`}>{feedback.text}</div>
             )}
+          </div>
 
-            <div className="aia-access-modal-footer">
-              <button
-                type="button"
-                className={`aia-btn-secondary aia-access-copy-btn ${copied ? 'is-copied' : ''}`}
-                onClick={handleCopyCredentials}
-                disabled={!studentDoc || !accessPin}
-                title="Copiar documento y PIN para compartir con la familia"
-              >
-                <span className="material-symbols-outlined" style={{ fontSize: '17px' }}>
-                  {copied ? 'check' : 'content_copy'}
-                </span>
-                <span>{copied ? '¡Copiado!' : 'Copiar acceso'}</span>
-              </button>
-              <button
-                type="submit"
-                className="aia-btn-success aia-btn-full"
-                disabled={saving}
-                aria-busy={saving}
-              >
-                <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
-                  {saving ? 'hourglass_top' : 'verified_user'}
-                </span>
-                <span>
-                  {saving
-                    ? 'Guardando acceso...'
-                    : hasExisting
-                      ? 'Guardar cambios'
-                      : 'Activar acceso'}
-                </span>
-              </button>
-            </div>
-          </form>
-        )}
-      </div>
-    </div>,
-    document.body
+          <div className="student-drawer-footer" style={{ gap: '10px' }}>
+            <button
+              type="button"
+              className={`aia-btn-secondary aia-access-copy-btn ${copied ? 'is-copied' : ''}`}
+              onClick={handleCopyCredentials}
+              disabled={!studentDoc || !accessPin}
+              title="Copiar documento y PIN para compartir con la familia"
+            >
+              <span className="material-symbols-outlined" style={{ fontSize: '17px' }}>
+                {copied ? 'check' : 'content_copy'}
+              </span>
+              <span>{copied ? 'Copiado' : 'Copiar'}</span>
+            </button>
+            <button
+              type="submit"
+              className="aia-btn-success"
+              disabled={saving}
+              aria-busy={saving}
+              style={{ flex: 1, justifyContent: 'center' }}
+            >
+              <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
+                {saving ? 'hourglass_top' : 'check'}
+              </span>
+              <span>
+                {saving ? 'Guardando...' : hasExisting ? 'Guardar' : 'Activar'}
+              </span>
+            </button>
+          </div>
+        </form>
+      )}
+    </RightDrawer>
   );
 }
-
