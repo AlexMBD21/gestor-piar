@@ -44,6 +44,42 @@ export default defineConfig({
   optimizeDeps: {
     include: ['pptxgenjs']
   },
+  build: {
+    chunkSizeWarningLimit: 1000,
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            {
+              name: 'vendor-react',
+              test: /[\\/]node_modules[\\/](react|react-dom|react-router|react-router-dom|scheduler)[\\/]/,
+              priority: 40
+            },
+            {
+              name: 'vendor-supabase',
+              test: /[\\/]node_modules[\\/]@supabase[\\/]/,
+              priority: 35
+            },
+            {
+              name: 'vendor-pdf',
+              test: /[\\/]node_modules[\\/](html2pdf\.js|jspdf|html2canvas|canvg|dompurify|fflate|core-js)[\\/]/,
+              priority: 30
+            },
+            {
+              name: 'vendor-motion',
+              test: /[\\/]node_modules[\\/](gsap|zod|localforage)[\\/]/,
+              priority: 25
+            },
+            {
+              name: 'aula-ia',
+              test: /[\\/]src[\\/]components[\\/]aula-ia[\\/]/,
+              priority: 15
+            }
+          ]
+        }
+      }
+    }
+  },
   plugins: [
     localYoutubeApiPlugin(),
     react(),

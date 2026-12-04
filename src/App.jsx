@@ -1,13 +1,31 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { PiarProvider } from './context/PiarContext';
 import { AulaIaProvider } from './context/AulaIaContext';
 import { ToastProvider } from './context/ToastContext';
 import ScrollToTop from './components/ui/ScrollToTop';
-import LoginPage from './pages/LoginPage';
-import AppPage from './pages/AppPage';
-import AdminPage from './pages/AdminPage';
-import StudentAulaPage from './pages/StudentAulaPage';
+
+const LoginPage = lazy(() => import('./pages/LoginPage'));
+const AppPage = lazy(() => import('./pages/AppPage'));
+const AdminPage = lazy(() => import('./pages/AdminPage'));
+const StudentAulaPage = lazy(() => import('./pages/StudentAulaPage'));
+
+function RouteLoadingFallback() {
+  return (
+    <div
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        minHeight: '100vh',
+        background: 'var(--bg-app)'
+      }}
+    >
+      <div className="login-spinner" style={{ width: 40, height: 40 }} />
+    </div>
+  );
+}
 
 function ProtectedRoute({ children }) {
   const { user, isStudent, loading } = useAuth();
@@ -119,33 +137,35 @@ export default function App() {
           <SignOutOverlay />
           <PiarProvider>
             <AulaIaProvider>
-              <Routes>
-                <Route
-                  path="/login"
-                  element={
-                    <PublicRoute>
-                      <LoginPage />
-                    </PublicRoute>
-                  }
-                />
-                <Route
-                  path="/admin"
-                  element={
-                    <AdminRoute>
-                      <AdminPage />
-                    </AdminRoute>
-                  }
-                />
-                <Route
-                  path="/"
-                  element={
-                    <ProtectedRoute>
-                      <AppPage />
-                    </ProtectedRoute>
-                  }
-                />
-                <Route path="*" element={<Navigate to="/" replace />} />
-              </Routes>
+              <Suspense fallback={<RouteLoadingFallback />}>
+                <Routes>
+                  <Route
+                    path="/login"
+                    element={
+                      <PublicRoute>
+                        <LoginPage />
+                      </PublicRoute>
+                    }
+                  />
+                  <Route
+                    path="/admin"
+                    element={
+                      <AdminRoute>
+                        <AdminPage />
+                      </AdminRoute>
+                    }
+                  />
+                  <Route
+                    path="/"
+                    element={
+                      <ProtectedRoute>
+                        <AppPage />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route path="*" element={<Navigate to="/" replace />} />
+                </Routes>
+              </Suspense>
               <ScrollToTop />
             </AulaIaProvider>
           </PiarProvider>
