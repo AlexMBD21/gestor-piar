@@ -4,6 +4,7 @@ import { usePiar } from '../context/PiarContext';
 import { useAulaIa } from '../context/AulaIaContext';
 import { useToast } from '../context/ToastContext';
 import Sidebar from '../components/layout/Sidebar';
+import MobileBottomNav from '../components/layout/MobileBottomNav';
 import Dashboard from '../components/layout/Dashboard';
 import Anexo1Form from '../components/anexos/anexo1/Anexo1Form';
 import Anexo2Form from '../components/anexos/anexo2/Anexo2Form';
@@ -193,15 +194,6 @@ export default function AppPage() {
       });
     }
   };
-
-  const mobileNavItems = [
-    { tab: 'tab-dashboard', icon: 'dashboard', label: 'Inicio' },
-    { tab: 'tab-anexo1', icon: 'description', label: 'Anexo 1' },
-    { tab: 'tab-anexo2', icon: 'assignment', label: 'Anexo 2' },
-    { tab: 'tab-anexo3', icon: 'handshake', label: 'Anexo 3' },
-    { tab: 'tab-aula-ia', icon: 'psychology', label: 'Aula IA' },
-    { tab: 'tab-preview', icon: 'visibility', label: 'Vista' }
-  ];
 
   return (
     <div className={`app-container ${sidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
@@ -393,32 +385,15 @@ export default function AppPage() {
         </div>
       </main>
 
-      {/* MOBILE: Bottom Navigation */}
-      <nav className="mobile-bottom-nav no-print">
-        {mobileNavItems.map((item) => (
-          <button
-            key={item.tab}
-            className={`mobile-bottom-nav__item ${activeTab === item.tab ? 'active' : ''}`}
-            onClick={() => switchTab(item.tab)}
-          >
-            <div className="mobile-bottom-nav__icon-box">
-              <span className="material-symbols-outlined">{item.icon}</span>
-            </div>
-            <span className="mobile-bottom-nav__label">{item.label}</span>
-          </button>
-        ))}
-        {isSuperAdmin && (
-          <button
-            className={`mobile-bottom-nav__item ${activeTab === 'tab-admin' ? 'active' : ''}`}
-            onClick={() => switchTab('tab-admin')}
-          >
-            <div className="mobile-bottom-nav__icon-box">
-              <span className="material-symbols-outlined">settings</span>
-            </div>
-            <span className="mobile-bottom-nav__label">Admin</span>
-          </button>
-        )}
-      </nav>
+      {/* MOBILE: Contextual Bottom Navigation + Dock Flotante de Anexos */}
+      <MobileBottomNav
+        activeTab={activeTab}
+        switchTab={switchTab}
+        activeIaSubTab={activeIaSubTab}
+        setActiveIaSubTab={setActiveIaSubTab}
+        onSwitchSuiteMode={handleSuiteSwitch}
+        isSuperAdmin={isSuperAdmin}
+      />
 
       <ConfirmModal
         isOpen={confirmModal.show}

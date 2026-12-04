@@ -6205,3 +6205,1124 @@ body.dark-mode .aia-confirm-modal-backdrop {
     padding: 12px 18px calc(14px + env(safe-area-inset-bottom, 0px));
   }
 }
+
+/* ==========================================================================
+   MOBILE S (320px - 375px) · CERO DESBORDAMIENTO + COMPACTACIÓN INTELIGENTE
+   (Excluye estrictamente PreviewTab.jsx y .preview-document)
+   ========================================================================== */
+@media (max-width: 375px) {
+  body,
+  .app-container,
+  .main-content,
+  .main-scroll-viewport {
+    max-width: 100vw;
+    overflow-x: clip;
+  }
+
+  /* 1. Barra superior móvil compacta para 320px */
+  .mobile-top-bar {
+    height: 54px;
+    padding: 0 10px !important;
+    gap: 8px !important;
+  }
+
+  .mobile-top-bar__avatar {
+    width: 32px !important;
+    height: 32px !important;
+    flex-shrink: 0;
+  }
+
+  .mobile-top-bar__titles {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .mobile-top-bar__title {
+    font-size: 0.85rem !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .mobile-top-bar__subtitle {
+    font-size: 0.65rem !important;
+  }
+
+  .mobile-top-bar__theme {
+    width: 34px !important;
+    height: 34px !important;
+    min-width: 34px !important;
+  }
+
+  /* 2. Barra inferior móvil: hasta 7 pestañas legibles en 320px sin solapamiento */
+  .mobile-bottom-nav {
+    padding: 4px 2px calc(4px + env(safe-area-inset-bottom, 0px)) !important;
+    gap: 0 !important;
+  }
+
+  .mobile-bottom-nav__item {
+    min-width: 0 !important;
+    flex: 1 1 0 !important;
+    padding: 3px 1px !important;
+    gap: 2px !important;
+  }
+
+  .mobile-bottom-nav__icon-box {
+    width: 32px !important;
+    height: 24px !important;
+    border-radius: 10px !important;
+  }
+
+  .mobile-bottom-nav__item .material-symbols-outlined {
+    font-size: 18px !important;
+  }
+
+  .mobile-bottom-nav__label {
+    font-size: 0.52rem !important;
+    letter-spacing: -0.02em;
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* 3. Área principal y tarjetas de Dashboard / Admin / Universitario */
+  .tab-content.active {
+    padding: 8px 8px 16px !important;
+  }
+
+  .dashboard-kpi-grid,
+  .aia-uni-kpi-grid {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 6px !important;
+  }
+
+  .dashboard-kpi-card,
+  .aia-uni-kpi-card {
+    padding: 9px 6px !important;
+    gap: 4px !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    text-align: center !important;
+    min-width: 0;
+  }
+
+  .dashboard-kpi-icon,
+  .aia-uni-kpi-icon {
+    width: 28px !important;
+    height: 28px !important;
+    border-radius: 8px !important;
+  }
+
+  .dashboard-kpi-icon .material-symbols-outlined,
+  .aia-uni-kpi-icon .material-symbols-outlined {
+    font-size: 16px !important;
+  }
+
+  .dashboard-kpi-info,
+  .aia-uni-kpi-info {
+    align-items: center !important;
+    min-width: 0;
+    width: 100%;
+  }
+
+  .dashboard-kpi-label,
+  .aia-uni-kpi-label {
+    font-size: 0.62rem !important;
+    line-height: 1.15;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+
+  .dashboard-kpi-value,
+  .aia-uni-kpi-value {
+    font-size: 1.05rem !important;
+  }
+
+  .aia-suite-container.aia-uni-dash {
+    gap: 10px !important;
+    padding: 0 !important;
+  }
+
+  .aia-uni-courses-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px !important;
+  }
+
+  .aia-uni-course-chip {
+    font-size: 0.67rem !important;
+    padding: 2px 7px !important;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .sc-row-status,
+  .sc-pills {
+    flex-wrap: wrap !important;
+    gap: 5px !important;
+  }
+
+  .sc-last-edit {
+    font-size: 0.7rem !important;
+  }
+
+  .aia-uni-dash .sc-actions {
+    width: 100%;
+    justify-content: space-between !important;
+    align-items: center !important;
+    margin-top: 2px;
+  }
+
+  .md3-card {
+    padding: 12px 10px !important;
+    border-radius: 14px !important;
+  }
+
+  .md3-card-header {
+    gap: 8px !important;
+    flex-wrap: wrap !important;
+  }
+
+  .md3-card-title-group h3 {
+    font-size: 0.92rem !important;
+  }
+
+  .md3-card-actions .btn-md3-filled,
+  .md3-card-actions .btn-md3-outlined {
+    height: 34px !important;
+    padding: 0 11px !important;
+    font-size: 0.78rem !important;
+  }
+
+  /* Buscador y pills de filtro sin desborde */
+  .dashboard-toolbar {
+    padding: 8px !important;
+    gap: 8px !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+  }
+
+  .dashboard-search-box {
+    flex: 1 1 auto !important;
+    width: 100% !important;
+  }
+
+  .dashboard-search-input {
+    height: 36px !important;
+    font-size: 0.8rem !important;
+  }
+
+  .dashboard-filter-pills {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    scrollbar-width: none;
+    gap: 5px !important;
+    width: 100% !important;
+    padding-bottom: 1px;
+  }
+
+  .dashboard-filter-pills::-webkit-scrollbar {
+    display: none;
+  }
+
+  .dashboard-filter-pill {
+    flex-shrink: 0 !important;
+    padding: 5px 9px !important;
+    font-size: 0.71rem !important;
+    white-space: nowrap !important;
+  }
+
+  /* Listado de estudiantes / profesores / universitarios */
+  .student-list-container {
+    padding: 8px !important;
+    gap: 10px !important;
+    border-radius: 12px !important;
+  }
+
+  .student-card-item {
+    padding: 11px 10px !important;
+    gap: 8px !important;
+  }
+
+  .sc-row-top,
+  .sc-row-meta,
+  .sc-row-bottom {
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+  }
+
+  .sc-name {
+    font-size: 0.88rem !important;
+    word-break: break-word;
+  }
+
+  .sc-meta-item {
+    font-size: 0.72rem !important;
+  }
+
+  .sc-btn-manage {
+    height: 32px !important;
+    padding: 0 10px !important;
+    font-size: 0.75rem !important;
+  }
+
+  .list-pagination {
+    flex-wrap: wrap !important;
+    justify-content: center !important;
+    gap: 6px !important;
+    padding: 8px 2px 2px !important;
+  }
+
+  /* 4. Anexos 1, 2 y 3: grillas en 1 columna y navegación rápida deslizable */
+  .form-grid-2,
+  .form-grid-3,
+  .form-grid-4,
+  .aia-uni-grid-2,
+  .aia-uni-grid-3 {
+    grid-template-columns: 1fr !important;
+    gap: 9px !important;
+  }
+
+  .aia-uni-span-2 {
+    grid-column: span 1 !important;
+  }
+
+  .anexo-quick-nav,
+  .anexo1-quick-nav,
+  .form-quick-nav {
+    overflow-x: auto !important;
+    flex-wrap: nowrap !important;
+    scrollbar-width: none;
+    max-width: 100%;
+  }
+
+  .anexo-quick-nav::-webkit-scrollbar,
+  .anexo1-quick-nav::-webkit-scrollbar,
+  .form-quick-nav::-webkit-scrollbar {
+    display: none;
+  }
+
+  .ajuste-area-toolbar {
+    padding: 8px 10px !important;
+    gap: 8px !important;
+  }
+
+  .trimestre-tabs-bar {
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+  }
+
+  /* 5. Aula Adaptativa IA a 320px */
+  .aia-topbar-suite-switcher {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  .aia-bento-card {
+    padding: 12px 10px !important;
+    border-radius: 14px !important;
+  }
+
+  .aia-packages-compact-list {
+    padding: 8px !important;
+    gap: 8px !important;
+  }
+
+  .aia-student-module-grid.aia-stepper-compact {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 6px !important;
+    padding: 6px !important;
+  }
+
+  .aia-module-nav-card {
+    padding: 8px 6px !important;
+    min-width: 0;
+  }
+
+  .aia-access-pin-row {
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+  }
+
+  .aia-access-pin-wrap {
+    flex: 1 1 140px !important;
+  }
+
+  .aia-access-gen-btn {
+    flex: 1 1 100% !important;
+    justify-content: center !important;
+  }
+
+  /* 6. RightDrawer (Bottom Sheet móvil) y ConfirmModal a 320px */
+  .student-drawer-sheet {
+    max-height: 90dvh !important;
+    border-radius: 20px 20px 0 0 !important;
+  }
+
+  .student-drawer-header {
+    padding: 10px 14px 12px !important;
+  }
+
+  .student-drawer-heading h3 {
+    font-size: 0.94rem !important;
+  }
+
+  .student-drawer-body {
+    padding: 12px 14px !important;
+    gap: 12px !important;
+  }
+
+  .student-drawer-footer {
+    padding: 10px 14px calc(12px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  .student-drawer-preview {
+    padding: 10px 11px !important;
+    gap: 9px !important;
+  }
+
+  .student-drawer-preview-grade {
+    display: none;
+  }
+
+  .aia-uni-drawer-steps-wrap {
+    padding: 8px 14px 0 !important;
+  }
+
+  .aia-uni-drawer-sheet .aia-uni-step-tab {
+    font-size: 0.71rem !important;
+    padding: 5px 6px !important;
+    gap: 4px !important;
+  }
+
+  .area-modal-form-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  .area-modal-asig-row {
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+  }
+
+  .area-modal-assoc-btn {
+    width: 100% !important;
+    justify-content: center !important;
+  }
+
+  .aia-confirm-modal {
+    max-width: calc(100vw - 20px) !important;
+    padding: 15px 16px !important;
+  }
+
+  .aia-confirm-modal-actions {
+    flex-wrap: wrap !important;
+  }
+
+  .aia-confirm-modal-actions button {
+    flex: 1 1 110px;
+    justify-content: center;
+  }
+
+  /* 7. Toasts sin tapar la barra inferior ni desbordar 320px */
+  .toast-container {
+    left: 8px !important;
+    right: 8px !important;
+    bottom: 70px !important;
+    max-width: none !important;
+    width: auto !important;
+  }
+
+  .toast {
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+}
+
+/* ==========================================================================
+   MOBILE BOTTOM NAV V2 · CONTEXTUAL (PIAR <-> AULA IA) + DOCK FLOTANTE ANEXOS
+   ========================================================================== */
+.mobile-anexo-backdrop,
+.mobile-anexo-popover {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .mobile-bottom-nav--v2 {
+    background: rgba(255, 255, 255, 0.94) !important;
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border-top: 1px solid var(--border-subtle) !important;
+    box-shadow: 0 -8px 24px -8px rgba(15, 23, 42, 0.1) !important;
+    padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px)) !important;
+    gap: 2px !important;
+    z-index: 1020 !important;
+  }
+
+  body.dark-mode .mobile-bottom-nav--v2 {
+    background: rgba(26, 32, 44, 0.94) !important;
+    border-top-color: var(--border-color) !important;
+    box-shadow: 0 -10px 28px -8px rgba(7, 11, 20, 0.5) !important;
+  }
+
+  /* Quitar la línea superior antigua ::before que sobresalía asimétricamente */
+  .mobile-bottom-nav--v2 .mobile-bottom-nav__item.active::before {
+    display: none !important;
+  }
+
+  .mobile-bottom-nav--v2 .mobile-bottom-nav__item {
+    position: relative;
+    flex: 1 1 0 !important;
+    min-width: 0 !important;
+    padding: 3px 2px !important;
+    gap: 3px !important;
+    transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .mobile-bottom-nav--v2 .mobile-bottom-nav__item:active {
+    transform: scale(0.93);
+  }
+
+  .mobile-bottom-nav--v2 .mobile-bottom-nav__icon-box {
+    position: relative;
+    width: 44px !important;
+    height: 30px !important;
+    border-radius: 999px !important;
+    transition:
+      background-color 200ms cubic-bezier(0.22, 1, 0.36, 1),
+      color 200ms ease,
+      transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .mobile-bottom-nav--v2 .mobile-bottom-nav__item.active .mobile-bottom-nav__icon-box {
+    background: var(--primary-light) !important;
+    color: var(--primary) !important;
+  }
+
+  body.dark-mode .mobile-bottom-nav--v2 .mobile-bottom-nav__item.active .mobile-bottom-nav__icon-box {
+    background: rgba(44, 86, 148, 0.36) !important;
+    color: #93c5fd !important;
+  }
+
+  .mobile-bottom-nav--v2 .mobile-bottom-nav__item.active .material-symbols-outlined,
+  .mobile-bottom-nav--v2 .mobile-bottom-nav__item.active .mobile-bottom-nav__label {
+    color: var(--primary) !important;
+    font-weight: 700 !important;
+  }
+
+  body.dark-mode .mobile-bottom-nav--v2 .mobile-bottom-nav__item.active .material-symbols-outlined,
+  body.dark-mode .mobile-bottom-nav--v2 .mobile-bottom-nav__item.active .mobile-bottom-nav__label {
+    color: #93c5fd !important;
+  }
+
+  /* Botón switch PIAR <-> Aula IA con tinte sutil diferenciador */
+  .mobile-bottom-nav--v2 .mobile-bottom-nav__item--suite .mobile-bottom-nav__icon-box {
+    background: rgba(20, 184, 166, 0.12) !important;
+    color: var(--success) !important;
+  }
+
+  .mobile-bottom-nav--v2 .mobile-bottom-nav__item--suite .material-symbols-outlined,
+  .mobile-bottom-nav--v2 .mobile-bottom-nav__item--suite .mobile-bottom-nav__label {
+    color: var(--success) !important;
+    font-weight: 600 !important;
+  }
+
+  body.dark-mode .mobile-bottom-nav--v2 .mobile-bottom-nav__item--suite .mobile-bottom-nav__icon-box {
+    background: rgba(20, 184, 166, 0.18) !important;
+    color: #2dd4bf !important;
+  }
+
+  body.dark-mode .mobile-bottom-nav--v2 .mobile-bottom-nav__item--suite .material-symbols-outlined,
+  body.dark-mode .mobile-bottom-nav--v2 .mobile-bottom-nav__item--suite .mobile-bottom-nav__label {
+    color: #2dd4bf !important;
+  }
+
+  .mobile-bottom-nav--v2 .mobile-bottom-nav__label {
+    font-size: 0.66rem !important;
+    letter-spacing: -0.01em;
+  }
+
+  /* Mini badge numérico (1/2/3) sobre el ícono de Anexos */
+  .mobile-anexo-mini-badge {
+    position: absolute;
+    top: -2px;
+    right: 4px;
+    min-width: 14px;
+    height: 14px;
+    padding: 0 3px;
+    border-radius: 999px;
+    background: var(--primary);
+    color: #ffffff;
+    font-size: 0.56rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 0 0 2px var(--bg-card);
+  }
+
+  /* Overlay transparente para cerrar al tocar fuera */
+  .mobile-anexo-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 1015;
+    background: rgba(15, 23, 42, 0.12);
+  }
+
+  body.dark-mode .mobile-anexo-backdrop {
+    background: rgba(7, 11, 20, 0.28);
+  }
+
+  /* Dock flotante elevado con los 3 Anexos — efecto rebote gelatina al entrar y salir */
+  @keyframes anexoJellyIn {
+    0% {
+      opacity: 0;
+      transform: translate3d(0, 22px, 0) scale(0.84, 0.72);
+    }
+
+    48% {
+      opacity: 1;
+      transform: translate3d(0, -6px, 0) scale(1.045, 1.07);
+    }
+
+    72% {
+      opacity: 1;
+      transform: translate3d(0, 2px, 0) scale(0.975, 0.96);
+    }
+
+    88% {
+      opacity: 1;
+      transform: translate3d(0, -1px, 0) scale(1.012, 1.016);
+    }
+
+    100% {
+      opacity: 1;
+      transform: translate3d(0, 0, 0) scale(1, 1);
+    }
+  }
+
+  @keyframes anexoJellyOut {
+    0% {
+      opacity: 1;
+      transform: translate3d(0, 0, 0) scale(1, 1);
+    }
+
+    28% {
+      opacity: 1;
+      transform: translate3d(0, -5px, 0) scale(1.035, 1.055);
+    }
+
+    100% {
+      opacity: 0;
+      transform: translate3d(0, 22px, 0) scale(0.82, 0.68);
+    }
+  }
+
+  @keyframes anexoPillPop {
+    0% {
+      opacity: 0;
+      transform: translate3d(0, 10px, 0) scale(0.88, 0.8);
+    }
+
+    62% {
+      opacity: 1;
+      transform: translate3d(0, -3px, 0) scale(1.03, 1.05);
+    }
+
+    100% {
+      opacity: 1;
+      transform: translate3d(0, 0, 0) scale(1, 1);
+    }
+  }
+
+  .mobile-anexo-backdrop {
+    transition: opacity 240ms ease;
+  }
+
+  .mobile-anexo-backdrop.is-closing {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .mobile-anexo-popover {
+    display: block;
+    position: fixed;
+    left: 10px;
+    right: 10px;
+    bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+    z-index: 1025;
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: 18px;
+    padding: 8px;
+    box-shadow:
+      0 18px 40px -8px rgba(15, 23, 42, 0.22),
+      0 4px 12px rgba(15, 23, 42, 0.08),
+      inset 0 1px 0 var(--neu-border-light);
+    opacity: 0;
+    pointer-events: none;
+    transform-origin: 28% bottom;
+    transform: translate3d(0, 22px, 0) scale(0.84, 0.72);
+    will-change: transform, opacity;
+  }
+
+  body.dark-mode .mobile-anexo-popover {
+    background: var(--bg-card);
+    border-color: var(--border-color);
+    box-shadow:
+      0 20px 44px -8px rgba(7, 11, 20, 0.62),
+      0 6px 16px rgba(7, 11, 20, 0.36),
+      inset 0 1px 0 rgba(226, 236, 255, 0.08);
+  }
+
+  .mobile-anexo-popover.is-open {
+    pointer-events: auto;
+    animation: anexoJellyIn 440ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+
+  .mobile-anexo-popover.is-open .mobile-anexo-pill {
+    animation: anexoPillPop 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-delay: calc(var(--pill-i, 0) * 45ms);
+  }
+
+  .mobile-anexo-popover.is-closing {
+    pointer-events: none;
+    animation: anexoJellyOut 300ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  }
+
+  .mobile-anexo-popover-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .mobile-anexo-pill {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    padding: 10px 9px;
+    border-radius: 12px;
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-card-subtle);
+    color: var(--text-main);
+    cursor: pointer;
+    text-align: left;
+    font-family: inherit;
+    min-width: 0;
+    transition:
+      background-color 160ms ease,
+      border-color 160ms ease,
+      transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .mobile-anexo-pill:active {
+    transform: scale(0.96);
+  }
+
+  .mobile-anexo-pill.active {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #ffffff;
+    box-shadow: var(--neu-btn-primary);
+  }
+
+  .mobile-anexo-pill-top {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 3px;
+  }
+
+  .mobile-anexo-pill-top .material-symbols-outlined {
+    font-size: 18px;
+    color: var(--primary);
+  }
+
+  body.dark-mode .mobile-anexo-pill-top .material-symbols-outlined {
+    color: #93c5fd;
+  }
+
+  .mobile-anexo-pill.active .mobile-anexo-pill-top .material-symbols-outlined {
+    color: #ffffff;
+  }
+
+  .mobile-anexo-pill-num {
+    font-size: 0.65rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    background: var(--bg-card);
+    padding: 1px 5px;
+    border-radius: 5px;
+  }
+
+  .mobile-anexo-pill.active .mobile-anexo-pill-num {
+    background: rgba(255, 255, 255, 0.2);
+    color: #ffffff;
+  }
+
+  .mobile-anexo-pill-title {
+    font-size: 0.78rem;
+    font-weight: 700;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+
+  .mobile-anexo-pill-sub {
+    font-size: 0.64rem;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+
+  .mobile-anexo-pill.active .mobile-anexo-pill-sub {
+    color: rgba(255, 255, 255, 0.85);
+  }
+
+  /* Botón ScrollToTop siempre visible encima del menú móvil */
+  .scroll-to-top {
+    bottom: calc(78px + env(safe-area-inset-bottom, 0px)) !important;
+    right: 14px !important;
+    width: 42px !important;
+    height: 42px !important;
+    z-index: 1010 !important;
+  }
+
+  /* ==========================================================================
+     ESTUDIO DOCENTE IA · RESPONSIVE MÓVIL (≤ 768px y 320px)
+     ========================================================================== */
+  .aia-suite-container {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    padding: 0 !important;
+    gap: 10px !important;
+  }
+
+  .aia-top-control-bar {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    justify-content: flex-start !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    height: auto !important;
+    min-height: 0 !important;
+    flex: 0 0 auto !important;
+    padding: 12px !important;
+    gap: 10px !important;
+    box-sizing: border-box !important;
+  }
+
+  .aia-student-context-selector {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    height: auto !important;
+    min-height: 0 !important;
+    flex: 0 0 auto !important;
+    align-items: flex-start !important;
+    gap: 10px !important;
+  }
+
+  .aia-context-fields {
+    flex: 0 0 auto !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    height: auto !important;
+  }
+
+  .aia-context-eyebrow {
+    font-size: 0.66rem !important;
+    line-height: 1.25 !important;
+    white-space: normal !important;
+    word-break: break-word;
+  }
+
+  .aia-context-row {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    justify-content: flex-start !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    height: auto !important;
+    flex: 0 0 auto !important;
+    gap: 8px !important;
+  }
+
+  .aia-student-custom-select {
+    flex: 0 0 auto !important;
+    flex-basis: auto !important;
+    height: auto !important;
+  }
+
+  .aia-student-custom-select,
+  .aia-student-custom-select .custom-select-trigger {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+  }
+
+  .aia-student-custom-select .custom-select-value,
+  .aia-student-custom-select .aia-select-opt-label {
+    min-width: 0 !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+  }
+
+  .aia-credential-btn {
+    width: 100% !important;
+    justify-content: center !important;
+    height: 36px !important;
+    font-size: 0.8rem !important;
+  }
+
+  .aia-studio-vertical-flow {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    gap: 10px !important;
+  }
+
+  /* Análisis Agente IA: botones en 1 sola línea limpia */
+  .aia-analysis-bar {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 8px !important;
+  }
+
+  .aia-analysis-bar-actions {
+    display: flex !important;
+    width: 100% !important;
+    gap: 8px !important;
+  }
+
+  .aia-analysis-bar-actions button {
+    flex: 1 1 0 !important;
+    white-space: nowrap !important;
+    justify-content: center !important;
+    padding: 7px 10px !important;
+    font-size: 0.76rem !important;
+    min-height: 34px !important;
+  }
+
+  /* Barra de generación sin huecos vacíos */
+  .aia-studio-generate-row {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    justify-content: flex-start !important;
+    gap: 10px !important;
+    height: auto !important;
+    min-height: 0 !important;
+    flex: 0 0 auto !important;
+    padding-top: 12px !important;
+    margin-top: 10px !important;
+  }
+
+  .aia-studio-generate-context {
+    flex: 0 0 auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    font-size: 0.78rem !important;
+    line-height: 1.4 !important;
+  }
+
+  .aia-studio-generate-btn {
+    width: 100% !important;
+    justify-content: center !important;
+    height: 40px !important;
+  }
+
+  /* Materiales generados: tarjetas compactas y contenido desplegado en 1 columna limpia */
+  .aia-collapsible-pkg-header {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 8px !important;
+    padding: 10px 11px !important;
+  }
+
+  .aia-collapsible-pkg-trigger {
+    width: 100% !important;
+    min-width: 0 !important;
+    align-items: flex-start !important;
+    gap: 8px !important;
+    padding: 0 !important;
+  }
+
+  .aia-collapsible-pkg-trigger:focus:not(:focus-visible) {
+    outline: none !important;
+    box-shadow: none !important;
+  }
+
+  .aia-collapsible-pkg-icon {
+    width: 26px !important;
+    height: 26px !important;
+    border-radius: 7px !important;
+    margin-top: 1px;
+  }
+
+  .aia-collapsible-pkg-title-wrap {
+    width: 100% !important;
+    min-width: 0 !important;
+    gap: 3px !important;
+  }
+
+  .aia-pkg-line-top {
+    flex-wrap: wrap !important;
+    gap: 4px 6px !important;
+  }
+
+  .aia-collapsible-pkg-subject {
+    white-space: normal !important;
+    word-break: break-word !important;
+    font-size: 0.87rem !important;
+    line-height: 1.25 !important;
+  }
+
+  /* Ocultar meta redundante ("Diapositivas · Video · Juegos · Examen") en móvil para compactar */
+  .aia-pkg-inline-meta {
+    display: none !important;
+  }
+
+  .aia-collapsible-pkg-topic {
+    white-space: normal !important;
+    font-size: 0.75rem !important;
+    line-height: 1.35 !important;
+    display: -webkit-box !important;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .aia-collapsible-pkg-card.expanded .aia-collapsible-pkg-topic {
+    -webkit-line-clamp: unset;
+  }
+
+  .aia-collapsible-pkg-actions {
+    width: 100% !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 8px !important;
+    padding-top: 8px !important;
+    border-top: 1px solid var(--border-subtle) !important;
+  }
+
+  .aia-collapsible-pkg-actions .aia-btn-primary,
+  .aia-collapsible-pkg-actions .aia-btn-secondary {
+    flex: 1 1 0 !important;
+    justify-content: center !important;
+    height: 33px !important;
+    font-size: 0.78rem !important;
+  }
+
+  /* Cuerpo desplegado del diagnóstico: sin indentación sobrante y 1 sola columna legible */
+  .aia-collapsible-pkg-body {
+    padding: 10px 11px 12px !important;
+    margin: 0 !important;
+  }
+
+  .aia-teacher-report-stack {
+    gap: 8px !important;
+  }
+
+  .aia-form-row-2,
+  .aia-report-two-cols {
+    display: grid !important;
+    grid-template-columns: 1fr !important;
+    gap: 8px !important;
+  }
+
+  .aia-report-block,
+  .aia-report-list-box {
+    padding: 10px 11px !important;
+    border-radius: 10px !important;
+  }
+
+  .aia-report-block-label {
+    font-size: 0.71rem !important;
+    line-height: 1.3 !important;
+    margin-bottom: 4px !important;
+  }
+
+  .aia-report-block-text,
+  .aia-report-list-box li {
+    font-size: 0.79rem !important;
+    line-height: 1.45 !important;
+  }
+
+  .aia-report-list-box strong {
+    font-size: 0.75rem !important;
+  }
+}
+
+@media (max-width: 420px) {
+  .aia-top-control-bar {
+    padding: 10px !important;
+  }
+
+  /* En pantallas muy estrechas (320px - 420px), liberar ancho completo para el selector */
+  .aia-context-avatar {
+    display: none !important;
+  }
+
+  .aia-student-custom-select .custom-select-trigger {
+    padding: 0 10px !important;
+    font-size: 0.8rem !important;
+    min-height: 38px !important;
+  }
+}
+
+@media (max-width: 375px) {
+  .mobile-bottom-nav--v2 .mobile-bottom-nav__icon-box {
+    width: 38px !important;
+    height: 27px !important;
+  }
+
+  .mobile-bottom-nav--v2 .mobile-bottom-nav__label {
+    font-size: 0.6rem !important;
+  }
+
+  .mobile-anexo-popover {
+    left: 8px;
+    right: 8px;
+    padding: 6px;
+  }
+
+  .mobile-anexo-pill {
+    padding: 8px 7px;
+  }
+
+  .mobile-anexo-pill-title {
+    font-size: 0.72rem;
+  }
+
+  .mobile-anexo-pill-sub {
+    font-size: 0.58rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mobile-anexo-popover,
+  .mobile-anexo-pill,
+  .mobile-bottom-nav--v2 .mobile-bottom-nav__item {
+    transition: none !important;
+  }
+}

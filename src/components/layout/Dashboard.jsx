@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import ConfirmModal from '../ui/ConfirmModal';
 import ListPagination from '../ui/ListPagination';
 import RightDrawer from '../ui/RightDrawer';
+import ActionMenu from '../ui/ActionMenu';
 import NewStudentDrawer from './NewStudentDrawer';
 import { isUniversityStudent } from '../../lib/universityStudentUtils';
 
@@ -393,48 +394,33 @@ export default function Dashboard({ switchTab, showToast }) {
                       </button>
                     )}
 
-                    <div className="sc-more-wrapper" style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-                      <button
-                        className={`sc-btn-more ${activeDropdownId === piar.id ? 'active' : ''}`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setActiveDropdownId(activeDropdownId === piar.id ? null : piar.id);
-                        }}
-                        title="Más acciones"
-                      >
-                        <span className="material-symbols-outlined" style={{ fontSize: '20px' }}>more_vert</span>
-                      </button>
-
-                      {activeDropdownId === piar.id && (
-                        <div className="sc-dropdown">
-                          {editLogs[piar.id]?.length > 0 && (
-                            <button
-                              className="sc-dropdown-item"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setHistoryModalPiar(piar);
-                                setActiveDropdownId(null);
-                              }}
-                            >
-                              <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>history</span>
-                              Ver Historial
-                            </button>
-                          )}
-
-                          <button
-                            className="sc-dropdown-item sc-dropdown-item-danger"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setDeleteModalPiar(piar);
-                              setActiveDropdownId(null);
-                            }}
-                          >
-                            <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>delete</span>
-                            Eliminar PIAR
-                          </button>
-                        </div>
-                      )}
-                    </div>
+                    <ActionMenu
+                      isOpen={activeDropdownId === piar.id}
+                      onToggle={() =>
+                        setActiveDropdownId(activeDropdownId === piar.id ? null : piar.id)
+                      }
+                      onClose={() => setActiveDropdownId(null)}
+                      ariaLabel={`Más acciones para ${piar.nombre}`}
+                      items={[
+                        ...(editLogs[piar.id]?.length > 0
+                          ? [
+                              {
+                                id: 'history',
+                                label: 'Ver Historial',
+                                icon: 'history',
+                                onClick: () => setHistoryModalPiar(piar)
+                              }
+                            ]
+                          : []),
+                        {
+                          id: 'delete',
+                          label: 'Eliminar PIAR',
+                          icon: 'delete',
+                          danger: true,
+                          onClick: () => setDeleteModalPiar(piar)
+                        }
+                      ]}
+                    />
                   </div>
 
                 </div>

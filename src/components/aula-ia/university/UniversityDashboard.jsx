@@ -1,6 +1,7 @@
 import { useState, useMemo, useRef, useEffect } from 'react';
 import { animateStaggerIn } from '../../../lib/motionCraft';
 import ListPagination from '../../ui/ListPagination';
+import ActionMenu from '../../ui/ActionMenu';
 
 const UNIVERSITY_STUDENTS_PER_PAGE = 8;
 
@@ -399,75 +400,35 @@ export default function UniversityDashboard({
                       <span>Abrir Estudio</span>
                     </button>
 
-                    <div
-                      className="sc-more-wrapper"
-                      style={{ position: 'relative', display: 'flex', alignItems: 'center' }}
-                    >
-                      <button
-                        type="button"
-                        className={`sc-btn-more ${activeDropdownId === student.id ? 'active' : ''}`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setActiveDropdownId(activeDropdownId === student.id ? null : student.id);
-                        }}
-                        title="Más acciones"
-                        aria-label={`Más acciones para ${student.nombre}`}
-                        aria-expanded={activeDropdownId === student.id}
-                      >
-                        <span className="material-symbols-outlined" style={{ fontSize: '20px' }}>
-                          more_vert
-                        </span>
-                      </button>
-
-                      {activeDropdownId === student.id && (
-                        <div className="sc-dropdown">
-                          <button
-                            type="button"
-                            className="sc-dropdown-item"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setActiveDropdownId(null);
-                              onOpenEdit(student, 1);
-                            }}
-                          >
-                            <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>
-                              edit
-                            </span>
-                            Editar perfil
-                          </button>
-
-                          <button
-                            type="button"
-                            className="sc-dropdown-item"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setActiveDropdownId(null);
-                              onOpenEdit(student, 2);
-                            }}
-                          >
-                            <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>
-                              menu_book
-                            </span>
-                            Editar cursos
-                          </button>
-
-                          <button
-                            type="button"
-                            className="sc-dropdown-item sc-dropdown-item-danger"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setActiveDropdownId(null);
-                              onRequestDelete(student);
-                            }}
-                          >
-                            <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>
-                              delete
-                            </span>
-                            Eliminar
-                          </button>
-                        </div>
-                      )}
-                    </div>
+                    <ActionMenu
+                      isOpen={activeDropdownId === student.id}
+                      onToggle={() =>
+                        setActiveDropdownId(activeDropdownId === student.id ? null : student.id)
+                      }
+                      onClose={() => setActiveDropdownId(null)}
+                      ariaLabel={`Más acciones para ${student.nombre}`}
+                      items={[
+                        {
+                          id: 'edit-profile',
+                          label: 'Editar perfil',
+                          icon: 'edit',
+                          onClick: () => onOpenEdit(student, 1)
+                        },
+                        {
+                          id: 'edit-courses',
+                          label: 'Editar cursos',
+                          icon: 'menu_book',
+                          onClick: () => onOpenEdit(student, 2)
+                        },
+                        {
+                          id: 'delete',
+                          label: 'Eliminar',
+                          icon: 'delete',
+                          danger: true,
+                          onClick: () => onRequestDelete(student)
+                        }
+                      ]}
+                    />
                   </div>
                 </div>
               );

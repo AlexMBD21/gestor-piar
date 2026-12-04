@@ -24,6 +24,7 @@ export default function RightDrawer({
 }) {
   const [mounted, setMounted] = useState(false);
   const [visible, setVisible] = useState(false);
+  const sheetRef = useRef(null);
   const closeTimerRef = useRef(null);
   const isClosingRef = useRef(false);
   const onAfterOpenRef = useRef(onAfterOpen);
@@ -32,6 +33,7 @@ export default function RightDrawer({
     onAfterOpenRef.current = onAfterOpen;
   }, [onAfterOpen]);
 
+  // 1. Controlar montaje/desmontaje al cambiar `isOpen`
   useEffect(() => {
     if (isOpen) {
       if (closeTimerRef.current) {
@@ -40,26 +42,10 @@ export default function RightDrawer({
       }
       isClosingRef.current = false;
       setMounted(true);
-
-      let raf2 = 0;
-      const raf1 = requestAnimationFrame(() => {
-        raf2 = requestAnimationFrame(() => {
-          setVisible(true);
-        });
-      });
-
-      const afterOpenTimer = setTimeout(() => {
-        onAfterOpenRef.current?.();
-      }, 220);
-
-      return () => {
-        cancelAnimationFrame(raf1);
-        cancelAnimationFrame(raf2);
-        clearTimeout(afterOpenTimer);
-      };
+      return undefined;
     }
 
-    if (mounted && !isClosingRef.current) {
+    if (!isClosingRef.current) {
       setVisible(false);
       closeTimerRef.current = setTimeout(() => {
         setMounted(false);
@@ -67,7 +53,32 @@ export default function RightDrawer({
     }
 
     return undefined;
-  }, [isOpen, mounted]);
+  }, [isOpen]);
+
+  // 2. Una vez montado en el DOM, forzar reflow del estado inicial y disparar la traslación
+  useEffect(() => {
+    if (!mounted || !isOpen) return undefined;
+
+    let raf2 = 0;
+    const raf1 = requestAnimationFrame(() => {
+      if (sheetRef.current) {
+        void sheetRef.current.getBoundingClientRect();
+      }
+      raf2 = requestAnimationFrame(() => {
+        setVisible(true);
+      });
+    });
+
+    const afterOpenTimer = setTimeout(() => {
+      onAfterOpenRef.current?.();
+    }, 240);
+
+    return () => {
+      cancelAnimationFrame(raf1);
+      cancelAnimationFrame(raf2);
+      clearTimeout(afterOpenTimer);
+    };
+  }, [mounted, isOpen]);
 
   useEffect(() => {
     return () => {
@@ -109,6 +120,7 @@ export default function RightDrawer({
       aria-labelledby={titleId}
     >
       <aside
+        ref={sheetRef}
         className={`student-drawer-sheet ${sheetClassName}`.trim()}
         style={{ '--drawer-width': width }}
       >

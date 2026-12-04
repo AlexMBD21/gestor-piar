@@ -931,21 +931,43 @@ body.dark-mode .section-target-highlight {
   .anexo1-quick-nav,
   .anexo-quick-nav,
   .form-quick-nav {
-    top: 56px;
-    padding: 4px 10px !important;
-    gap: 5px;
-    overflow-x: auto;
-    flex-wrap: nowrap;
+    position: sticky !important;
+    top: 0 !important;
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    width: 100% !important;
+    margin: 0 0 12px 0 !important;
+    padding: 5px 6px !important;
+    gap: 5px !important;
+    border-radius: 12px !important;
+    border: 1px solid var(--border-subtle) !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
+  }
+
+  .anexo-quick-nav-indicator {
+    top: 5px !important;
+    height: 32px !important;
+    border-radius: 8px !important;
   }
 
   .anexo1-quick-nav-btn,
   .anexo-quick-nav-btn,
   .form-quick-nav-btn {
-    flex: 0 0 auto;
-    max-width: none;
-    padding: 0 10px;
+    flex: 0 0 auto !important;
+    width: auto !important;
+    min-width: max-content !important;
+    max-width: none !important;
+    height: 32px !important;
+    padding: 0 10px !important;
+    gap: 5px !important;
+    font-size: 0.76rem !important;
+    white-space: nowrap !important;
   }
 
   .anexo1-quick-nav::-webkit-scrollbar,
@@ -957,7 +979,7 @@ body.dark-mode .section-target-highlight {
   .anexo1-section-anchor,
   .anexo-section-anchor,
   .form-section-anchor {
-    scroll-margin-top: 104px;
+    scroll-margin-top: 64px;
   }
 }
 

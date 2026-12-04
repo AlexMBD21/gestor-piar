@@ -1,12 +1,32 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { prefersReducedMotion } from '../../lib/motionCraft';
+
+const IDLE_HIDE_MS = 1800;
 
 export default function ScrollToTop() {
   const { pathname } = useLocation();
   const [isVisible, setIsVisible] = useState(false);
+  const hideTimerRef = useRef(null);
+  const isInteractingRef = useRef(false);
 
   useEffect(() => {
+    const clearHideTimer = () => {
+      if (hideTimerRef.current) {
+        clearTimeout(hideTimerRef.current);
+        hideTimerRef.current = null;
+      }
+    };
+
+    const scheduleAutoHide = () => {
+      clearHideTimer();
+      hideTimerRef.current = setTimeout(() => {
+        if (!isInteractingRef.current) {
+          setIsVisible(false);
+        }
+      }, IDLE_HIDE_MS);
+    };
+
     const getCurrentScrollTop = () => {
       const viewport = document.querySelector(
         '.main-scroll-viewport, .aia-student-scroll-viewport'
@@ -16,17 +36,42 @@ export default function ScrollToTop() {
       return Math.max(vpScroll, winScroll);
     };
 
-    const toggleVisibility = () => {
-      setIsVisible(getCurrentScrollTop() > 260);
+    const handleScroll = () => {
+      if (getCurrentScrollTop() > 260) {
+        setIsVisible(true);
+        scheduleAutoHide();
+      } else {
+        clearHideTimer();
+        setIsVisible(false);
+      }
     };
 
-    toggleVisibility();
-    window.addEventListener('scroll', toggleVisibility, { passive: true, capture: true });
+    setIsVisible(false);
+    window.addEventListener('scroll', handleScroll, { passive: true, capture: true });
 
     return () => {
-      window.removeEventListener('scroll', toggleVisibility, { capture: true });
+      clearHideTimer();
+      window.removeEventListener('scroll', handleScroll, { capture: true });
     };
   }, [pathname]);
+
+  const handleInteractionStart = () => {
+    isInteractingRef.current = true;
+    if (hideTimerRef.current) {
+      clearTimeout(hideTimerRef.current);
+      hideTimerRef.current = null;
+    }
+  };
+
+  const handleInteractionEnd = () => {
+    isInteractingRef.current = false;
+    if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
+    hideTimerRef.current = setTimeout(() => {
+      if (!isInteractingRef.current) {
+        setIsVisible(false);
+      }
+    }, IDLE_HIDE_MS);
+  };
 
   const scrollToTop = () => {
     const behavior = prefersReducedMotion() ? 'auto' : 'smooth';
@@ -49,6 +94,10 @@ export default function ScrollToTop() {
     <button
       type="button"
       onClick={scrollToTop}
+      onMouseEnter={handleInteractionStart}
+      onMouseLeave={handleInteractionEnd}
+      onFocus={handleInteractionStart}
+      onBlur={handleInteractionEnd}
       className={`scroll-to-top no-print ${isVisible ? 'is-visible' : ''}`}
       title="Subir al inicio"
       aria-label="Subir al inicio"
