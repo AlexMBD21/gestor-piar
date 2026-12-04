@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useAulaIa } from '../../../context/AulaIaContext';
 import { exportAdaptivePackageToPptx } from '../../../lib/exportPiarPptx';
 import { speakTextSequence, stopSpeaking } from '../../../lib/speechHelper';
+import { smoothScrollToElement } from '../../../lib/motionCraft';
 
 const VISUAL_THEMES = {
   concept: {
@@ -183,6 +184,11 @@ export default function AdaptiveSlidesViewer({
 
   const countdownTimerRef = useRef(null);
   const pendingAutoSpeakRef = useRef(false);
+  const shellRef = useRef(null);
+  const sidebarRef = useRef(null);
+  const isProgrammaticSidebarScrollRef = useRef(false);
+  const sidebarProgrammaticTimerRef = useRef(null);
+  const sidebarSnapTimerRef = useRef(null);
 
   const safeIndex = Math.min(Math.max(0, currentIndex), Math.max(0, slides.length - 1));
   const currentSlide = slides[safeIndex] || slides[0];
@@ -311,9 +317,31 @@ export default function AdaptiveSlidesViewer({
   useEffect(() => {
     return () => {
       if (countdownTimerRef.current) clearInterval(countdownTimerRef.current);
+      if (sidebarProgrammaticTimerRef.current) clearTimeout(sidebarProgrammaticTimerRef.current);
+      if (sidebarSnapTimerRef.current) clearTimeout(sidebarSnapTimerRef.current);
       stopSpeaking();
     };
   }, []);
+
+  // Alinear la lámina activa exactamente al borde izquierdo del carrusel horizontal en móvil
+  useEffect(() => {
+    const sidebarEl = sidebarRef.current;
+    if (!sidebarEl || typeof window === 'undefined' || window.innerWidth > 768) return;
+    const activeChapter = sidebarEl.querySelector('.aia-ppt-chapter.current');
+    if (!activeChapter) return;
+    const sidebarRect = sidebarEl.getBoundingClientRect();
+    const chapterRect = activeChapter.getBoundingClientRect();
+    const padLeft = parseFloat(window.getComputedStyle(sidebarEl).paddingLeft) || 4;
+    const targetLeft = sidebarEl.scrollLeft + (chapterRect.left - sidebarRect.left) - padLeft;
+    if (Math.abs(sidebarEl.scrollLeft - targetLeft) < 3) return;
+
+    isProgrammaticSidebarScrollRef.current = true;
+    if (sidebarProgrammaticTimerRef.current) clearTimeout(sidebarProgrammaticTimerRef.current);
+    sidebarEl.scrollTo({ left: Math.max(0, targetLeft), behavior: 'smooth' });
+    sidebarProgrammaticTimerRef.current = setTimeout(() => {
+      isProgrammaticSidebarScrollRef.current = false;
+    }, 440);
+  }, [safeIndex]);
 
   if (slides.length === 0) return null;
 
@@ -329,19 +357,79 @@ export default function AdaptiveSlidesViewer({
     return masteryByStep[key] === 'review';
   }).length;
 
-  const selectSlide = (idx) => {
+  const scrollShellIntoView = () => {
+    if (!shellRef.current || typeof window === 'undefined') return;
+    const isMobile = window.innerWidth <= 768;
+    const isStandaloneStudent = Boolean(shellRef.current.closest('.aia-student-scroll-viewport'));
+    const mobileHeader = isMobile && !isStandaloneStudent ? document.querySelector('.mobile-top-bar') : null;
+    const headerBottom = mobileHeader ? mobileHeader.getBoundingClientRect().bottom : 56;
+    const desiredOffset = isStandaloneStudent
+      ? 10
+      : isMobile
+        ? Math.max(66, Math.round(headerBottom) + 10)
+        : 14;
+    const rect = shellRef.current.getBoundingClientRect();
+
+    if (isMobile || rect.top < desiredOffset || rect.top > window.innerHeight * 0.45) {
+      smoothScrollToElement(shellRef.current, {
+        offset: desiredOffset,
+        duration: 0.34
+      });
+    }
+  };
+
+  const handleSidebarScroll = () => {
+    if (
+      isProgrammaticSidebarScrollRef.current ||
+      typeof window === 'undefined' ||
+      window.innerWidth > 768
+    ) {
+      return;
+    }
+    if (sidebarSnapTimerRef.current) clearTimeout(sidebarSnapTimerRef.current);
+    sidebarSnapTimerRef.current = setTimeout(() => {
+      const sidebarEl = sidebarRef.current;
+      if (!sidebarEl || isProgrammaticSidebarScrollRef.current) return;
+      const chapters = sidebarEl.querySelectorAll('.aia-ppt-chapter');
+      if (!chapters.length) return;
+      const sidebarRect = sidebarEl.getBoundingClientRect();
+      const padLeft = parseFloat(window.getComputedStyle(sidebarEl).paddingLeft) || 4;
+      const anchorLeft = sidebarRect.left + padLeft;
+
+      let closestIdx = safeIndex;
+      let minDist = Infinity;
+      chapters.forEach((ch, idx) => {
+        const dist = Math.abs(ch.getBoundingClientRect().left - anchorLeft);
+        if (dist < minDist) {
+          minDist = dist;
+          closestIdx = idx;
+        }
+      });
+
+      if (closestIdx !== safeIndex) {
+        selectSlide(closestIdx);
+      }
+    }, 130);
+  };
+
+  const selectSlide = (idx, { scrollToTopOfShell = false } = {}) => {
     if (idx < 0 || idx >= slides.length) return;
     stopSpeech();
     setActiveStepIdx(0);
     setCurrentIndex(idx);
+    if (scrollToTopOfShell) {
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => scrollShellIntoView());
+      });
+    }
   };
 
-  const goPrev = () => selectSlide(safeIndex - 1);
+  const goPrev = () => selectSlide(safeIndex - 1, { scrollToTopOfShell: true });
 
   const goNext = () => {
     stopSpeech();
     if (safeIndex < slides.length - 1) {
-      selectSlide(safeIndex + 1);
+      selectSlide(safeIndex + 1, { scrollToTopOfShell: true });
     } else if (onCompleteSlides) {
       onCompleteSlides();
     }
@@ -416,6 +504,7 @@ export default function AdaptiveSlidesViewer({
 
   return (
     <div
+      ref={shellRef}
       tabIndex={0}
       onKeyDown={handleKeyDown}
       className="aia-media-surface aia-ppt-shell"
@@ -510,11 +599,15 @@ export default function AdaptiveSlidesViewer({
               {isSpeaking || autoNextCountdown !== null ? 'stop_circle' : 'volume_up'}
             </span>
             <span>
-              {isSpeaking
-                ? 'Detener voz'
-                : autoNextCountdown !== null
-                  ? `Siguiente en ${autoNextCountdown}s`
-                  : 'Escuchar lámina'}
+              {isSpeaking ? (
+                'Detener'
+              ) : autoNextCountdown !== null ? (
+                `Sig. ${autoNextCountdown}s`
+              ) : (
+                <>
+                  Escuchar<span className="aia-hide-mobile-s"> lámina</span>
+                </>
+              )}
             </span>
           </button>
 
@@ -528,7 +621,15 @@ export default function AdaptiveSlidesViewer({
             <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>
               {isExportingPptx ? 'hourglass_top' : 'download'}
             </span>
-            <span>{isExportingPptx ? 'Generando .pptx...' : 'Descargar PowerPoint'}</span>
+            <span>
+              {isExportingPptx ? (
+                'Generando...'
+              ) : (
+                <>
+                  <span className="aia-hide-mobile-s">Descargar </span>PowerPoint
+                </>
+              )}
+            </span>
           </button>
 
           {fullscreenButton}
@@ -580,7 +681,12 @@ export default function AdaptiveSlidesViewer({
       {/* Lienzo Educativo Limpio */}
       <div className="aia-ppt-workspace aia-stage-scroll-body">
         {/* Índice lateral limpio de capítulos */}
-        <aside className="aia-ppt-sidebar" aria-label="Índice de láminas">
+        <aside
+          ref={sidebarRef}
+          className="aia-ppt-sidebar"
+          aria-label="Índice de láminas"
+          onScroll={handleSidebarScroll}
+        >
           {slides.map((s, idx) => {
             const vType = resolveVisualType(s, idx);
             const vTheme = VISUAL_THEMES[vType] || VISUAL_THEMES.concept;

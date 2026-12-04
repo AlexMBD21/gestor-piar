@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { computePackageMetrics } from '../../../lib/aulaProgress';
 import { hydrateCoherentPackage } from '../../../lib/piarAiEngine';
-import { runViewTransition } from '../../../lib/motionCraft';
+import { runViewTransition, smoothScrollToElement } from '../../../lib/motionCraft';
 import { useFullscreenToggle } from '../shared/useFullscreenToggle';
 import AdaptiveSlidesViewer from './AdaptiveSlidesViewer';
 import AdaptiveVideoGuide from './AdaptiveVideoGuide';
@@ -49,6 +49,7 @@ export default function StudentAdaptivePortal({
   const [showGuide, setShowGuide] = useState(false);
   const [highlightGuide, setHighlightGuide] = useState(true);
   const portalContainerRef = useRef(null);
+  const stageContainerRef = useRef(null);
   const prevPkgIdRef = useRef(pkg?.id || null);
   const { isFullscreen, toggleFullscreen: handleToggleFullscreen } = useFullscreenToggle(
     portalContainerRef
@@ -115,6 +116,19 @@ export default function StudentAdaptivePortal({
 
   const switchModule = (nextModule) => {
     runViewTransition(() => setActiveModule(nextModule));
+    if (typeof window !== 'undefined' && window.innerWidth <= 768) {
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          const targetEl = stageContainerRef.current;
+          if (!targetEl) return;
+          const isStandaloneStudent = Boolean(targetEl.closest('.aia-student-scroll-viewport'));
+          const mobileHeader = !isStandaloneStudent ? document.querySelector('.mobile-top-bar') : null;
+          const headerBottom = mobileHeader ? mobileHeader.getBoundingClientRect().bottom : 56;
+          const desiredOffset = isStandaloneStudent ? 10 : Math.max(66, Math.round(headerBottom) + 10);
+          smoothScrollToElement(targetEl, { offset: desiredOffset, duration: 0.34 });
+        });
+      });
+    }
   };
 
   const handleNavigateFromQuiz = (targetModule, context = null) => {
@@ -434,7 +448,7 @@ export default function StudentAdaptivePortal({
       </div>
 
       {/* Escenario Activo */}
-      <div className="aia-student-stage-container">
+      <div ref={stageContainerRef} className="aia-student-stage-container">
         {activeModule === 'slides' && (
           <AdaptiveSlidesViewer
             pkg={pkg}

@@ -4,7 +4,11 @@ import gsap from 'gsap';
 import { useAulaIa } from '../../../context/AulaIaContext';
 import { speakTextSequence, stopSpeaking } from '../../../lib/speechHelper';
 import { getScoreTone } from '../../../lib/aulaProgress';
-import { prefersReducedMotion, runViewTransition } from '../../../lib/motionCraft';
+import {
+  prefersReducedMotion,
+  runViewTransition,
+  smoothScrollToElement
+} from '../../../lib/motionCraft';
 import { buildStudentQuizFeedback } from '../../../lib/quizFeedbackMessages';
 import { enrichQuizQuestionsWithImages } from '../../../lib/quizImageResolver';
 
@@ -160,39 +164,6 @@ function QuizRevealEmblem({ phase, tier }) {
     <div className={`aia-reveal-medallion ${tier}`} aria-hidden="true">
       <span className="aia-reveal-medallion-pulse" />
       <span className="material-symbols-outlined aia-reveal-medallion-icon">{iconName}</span>
-      {/* Visor ampliado de la imagen de apoyo de la pregunta (accesibilidad DUA / baja visión) */}
-      {zoomedImage &&
-        typeof document !== 'undefined' &&
-        createPortal(
-          <div
-            className="aia-question-zoom-backdrop"
-            role="dialog"
-            aria-modal="true"
-            aria-label={zoomedImage.alt}
-            onClick={(event) => {
-              if (event.target === event.currentTarget) setZoomedImage(null);
-            }}
-          >
-            <div className="aia-question-zoom-card">
-              <button
-                type="button"
-                className="aia-question-zoom-close"
-                onClick={() => setZoomedImage(null)}
-                aria-label="Cerrar imagen ampliada"
-              >
-                <span className="material-symbols-outlined aia-icon-18" aria-hidden="true">
-                  close
-                </span>
-              </button>
-              <img src={zoomedImage.url} alt={zoomedImage.alt} />
-              <div className="aia-question-zoom-meta">
-                <strong>{zoomedImage.alt}</strong>
-                <span>Fuente: {zoomedImage.source}</span>
-              </div>
-            </div>
-          </div>,
-          document.body
-        )}
     </div>
   );
 }
@@ -241,6 +212,7 @@ export default function AdaptiveQuizMultiAttempt({
   const [brokenImageUrls, setBrokenImageUrls] = useState({});
   const [zoomedImage, setZoomedImage] = useState(null);
   const revealModalRef = useRef(null);
+  const shellRef = useRef(null);
   const confettiCanvasRef = useRef(null);
   const revealCloseRingRef = useRef(null);
   const revealTimerTweenRef = useRef(null);
@@ -297,15 +269,14 @@ export default function AdaptiveQuizMultiAttempt({
   const displayedPct = displayedAttempt?.percentage ?? 0;
 
   // Abre por defecto solo la primera pregunta por reforzar (enfoque paso a paso DUA)
+  const displayedAttemptNumber = displayedAttempt?.attemptNumber ?? null;
+
   useEffect(() => {
-    if (!isInReviewMode || !displayedAttempt) return;
+    if (!isInReviewMode || displayedAttemptNumber === null) return;
     setReviewFilter('all');
     setExpandAllReview(false);
-    const firstFailedIdx = questions.findIndex(
-      (q, idx) => displayedAttempt.answers?.[idx] !== q.correctIndex
-    );
-    setExpandedReviewMap(firstFailedIdx >= 0 ? { [firstFailedIdx]: true } : {});
-  }, [isInReviewMode, displayedAttempt?.attemptNumber, pkg?.id, questions.length]); // eslint-disable-line react-hooks/exhaustive-deps
+    setExpandedReviewMap({});
+  }, [isInReviewMode, displayedAttemptNumber, pkg?.id, questions.length]);
 
   // Animación serena GSAP del porcentaje y trazo SVG sincronizados
   useEffect(() => {
@@ -345,7 +316,24 @@ export default function AdaptiveQuizMultiAttempt({
       return;
     }
 
-    // Salida estilo ventana de Mac hacia abajo (dock minimize)
+    const isMobileViewport = typeof window !== 'undefined' && window.innerWidth <= 768;
+
+    if (isMobileViewport) {
+      // Salida tipo Bottom Sheet hacia abajo en móvil
+      gsap.to(modalEl, {
+        yPercent: 105,
+        duration: 0.3,
+        ease: 'power3.in',
+        onComplete: () => {
+          isClosingRevealRef.current = false;
+          setIsRevealAutoPressing(false);
+          setRevealPhase('closed');
+        }
+      });
+      return;
+    }
+
+    // Salida estilo ventana de Mac hacia abajo (dock minimize) en escritorio
     gsap.to(modalEl, {
       y: 120,
       scaleX: 0.72,
@@ -362,7 +350,7 @@ export default function AdaptiveQuizMultiAttempt({
     });
   };
 
-  // Entrada estilo ventana de Mac desde abajo + anillo temporizador en X + confeti en Canvas al ganar
+  // Entrada estilo Bottom Sheet en móvil / ventana Mac en escritorio + anillo temporizador + confeti al llegar
   useEffect(() => {
     if (revealPhase === 'closed' || !revealModalRef.current) return undefined;
     isClosingRevealRef.current = false;
@@ -375,9 +363,46 @@ export default function AdaptiveQuizMultiAttempt({
     };
     window.addEventListener('keydown', handleKeyDown);
 
+    const isMobileViewport = typeof window !== 'undefined' && window.innerWidth <= 768;
     let pressTimeoutId = null;
+    let stopConfetti = null;
+    let confettiDelayId = null;
+
+    const triggerConfetti = () => {
+      if (revealPhase !== 'reveal' || displayedPct < 60 || !confettiCanvasRef.current) return;
+      const rect = revealModalRef.current?.getBoundingClientRect() || null;
+      stopConfetti = launchCanvasConfetti(confettiCanvasRef.current, rect);
+    };
+
     const ctx = gsap.context(() => {
-      if (revealPhase === 'grading') {
+      if (isMobileViewport) {
+        if (revealPhase === 'grading') {
+          // Desplegable Bottom Sheet desde abajo
+          gsap.fromTo(
+            revealModalRef.current,
+            { yPercent: 105 },
+            {
+              yPercent: 0,
+              duration: 0.42,
+              ease: 'power3.out',
+              clearProps: 'transform'
+            }
+          );
+        } else {
+          // Impulso final de llegada arriba y disparo de confetis justo al asentarse
+          gsap.fromTo(
+            revealModalRef.current,
+            { yPercent: 22 },
+            {
+              yPercent: 0,
+              duration: 0.36,
+              ease: 'power3.out',
+              clearProps: 'transform',
+              onComplete: triggerConfetti
+            }
+          );
+        }
+      } else if (revealPhase === 'grading') {
         // Entrada desde abajo estilo ventana de Mac (emerge y despliega hacia arriba)
         gsap.fromTo(
           revealModalRef.current,
@@ -422,7 +447,7 @@ export default function AdaptiveQuizMultiAttempt({
           strokeDashoffset: 0,
           duration: REVEAL_AUTO_CLOSE_SEC,
           ease: 'none',
-          delay: 0.35,
+          delay: 0.38,
           onComplete: () => {
             setIsRevealAutoPressing(true);
             pressTimeoutId = window.setTimeout(() => {
@@ -433,15 +458,9 @@ export default function AdaptiveQuizMultiAttempt({
       }
     }, revealModalRef);
 
-    // Disparo de confeti en Canvas 60fps desde la posición exacta del banner cuando gana (>= 60%)
-    let stopConfetti = null;
-    let confettiDelayId = null;
-    if (revealPhase === 'reveal' && displayedPct >= 60) {
-      confettiDelayId = window.setTimeout(() => {
-        if (!confettiCanvasRef.current) return;
-        const rect = revealModalRef.current?.getBoundingClientRect() || null;
-        stopConfetti = launchCanvasConfetti(confettiCanvasRef.current, rect);
-      }, 60);
+    // En escritorio dispara tras breve pausa; en móvil se dispara en onComplete al llegar arriba
+    if (!isMobileViewport && revealPhase === 'reveal' && displayedPct >= 60) {
+      confettiDelayId = window.setTimeout(triggerConfetti, 60);
     }
 
     return () => {
@@ -537,10 +556,36 @@ export default function AdaptiveQuizMultiAttempt({
     setSelectedAnswers((prev) => ({ ...prev, [qIdx]: optIdx }));
   };
 
-  const handleJumpQuestion = (idx) => {
+  const scrollQuizIntoView = () => {
+    if (!shellRef.current || typeof window === 'undefined') return;
+    const isMobile = window.innerWidth <= 768;
+    const isStandaloneStudent = Boolean(shellRef.current.closest('.aia-student-scroll-viewport'));
+    const mobileHeader = isMobile && !isStandaloneStudent ? document.querySelector('.mobile-top-bar') : null;
+    const headerBottom = mobileHeader ? mobileHeader.getBoundingClientRect().bottom : 56;
+    const desiredOffset = isStandaloneStudent
+      ? 10
+      : isMobile
+        ? Math.max(66, Math.round(headerBottom) + 10)
+        : 14;
+    const rect = shellRef.current.getBoundingClientRect();
+
+    if (isMobile || rect.top < desiredOffset || rect.top > window.innerHeight * 0.45) {
+      smoothScrollToElement(shellRef.current, {
+        offset: desiredOffset,
+        duration: 0.34
+      });
+    }
+  };
+
+  const handleJumpQuestion = (idx, { scrollToTopOfShell = false } = {}) => {
     if (idx < 0 || idx >= questions.length) return;
     stopSpeech();
     setCurrentQIdx(idx);
+    if (scrollToTopOfShell) {
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => scrollQuizIntoView());
+      });
+    }
   };
 
   const handleStartNewAttempt = () => {
@@ -553,6 +598,9 @@ export default function AdaptiveQuizMultiAttempt({
     setCurrentQIdx(0);
     startTimeRef.current = Date.now();
     setIsTakingNewAttempt(true);
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => scrollQuizIntoView());
+    });
   };
 
   const handleBackToResults = () => {
@@ -561,6 +609,9 @@ export default function AdaptiveQuizMultiAttempt({
     userStartedAttemptRef.current = false;
     setLastSubmittedAttempt(attempts[attempts.length - 1]);
     setIsTakingNewAttempt(false);
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => scrollQuizIntoView());
+    });
   };
 
   const handleToggleSpeakQuestion = () => {
@@ -659,7 +710,7 @@ export default function AdaptiveQuizMultiAttempt({
     expandAllReview ? expandedReviewMap[qIdx] !== false : Boolean(expandedReviewMap[qIdx]);
 
   return (
-    <div className="aia-media-surface">
+    <div ref={shellRef} className="aia-media-surface">
       {/* Cabecera de intentos y mejor puntaje (o modo vista previa no evaluativo para el docente) */}
       <div className="aia-media-header">
         <div className="aia-media-title-group">
@@ -872,7 +923,7 @@ export default function AdaptiveQuizMultiAttempt({
             <button
               type="button"
               className="aia-btn-secondary"
-              onClick={() => handleJumpQuestion(safeQIdx - 1)}
+              onClick={() => handleJumpQuestion(safeQIdx - 1, { scrollToTopOfShell: true })}
               disabled={safeQIdx === 0}
             >
               <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
@@ -893,7 +944,7 @@ export default function AdaptiveQuizMultiAttempt({
               <button
                 type="button"
                 className="aia-btn-primary"
-                onClick={() => handleJumpQuestion(safeQIdx + 1)}
+                onClick={() => handleJumpQuestion(safeQIdx + 1, { scrollToTopOfShell: true })}
               >
                 <span>Siguiente pregunta</span>
                 <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
@@ -915,7 +966,7 @@ export default function AdaptiveQuizMultiAttempt({
               <button
                 type="button"
                 className="aia-btn-secondary"
-                onClick={() => handleJumpQuestion(0)}
+                onClick={() => handleJumpQuestion(0, { scrollToTopOfShell: true })}
               >
                 <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
                   first_page
