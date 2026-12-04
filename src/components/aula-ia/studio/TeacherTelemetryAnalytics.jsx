@@ -545,10 +545,17 @@ export default function TeacherTelemetryAnalytics({ pkg, activity, studentPiar }
                         onClick={() => handleSelectAttempt(att.attemptNumber)}
                         className={`aia-attempt-segment aia-tabular ${isActive ? 'is-active' : ''}`}
                       >
-                        <span className={`aia-attempt-dot ${tone}`} aria-hidden="true" />
-                        <span className="aia-attempt-seg-title">Intento #{att.attemptNumber}</span>
+                        <span className="aia-attempt-seg-top">
+                          <span className={`aia-attempt-dot ${tone}`} aria-hidden="true" />
+                          <span className="aia-attempt-seg-title">
+                            <span className="aia-hide-mobile-s">Intento </span>#{att.attemptNumber}
+                          </span>
+                        </span>
                         <span className={`aia-attempt-seg-score ${tone}`}>
-                          {att.score}/{att.totalQuestions} · {att.percentage}%
+                          <span className="aia-hide-mobile-s">
+                            {att.score}/{att.totalQuestions} ·{' '}
+                          </span>
+                          {att.percentage}%
                         </span>
                       </button>
                     );
