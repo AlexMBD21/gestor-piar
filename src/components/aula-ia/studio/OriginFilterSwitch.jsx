@@ -32,6 +32,7 @@ export default function OriginFilterSwitch({
     if (!track || !activeBtn) return;
     const trackRect = track.getBoundingClientRect();
     const btnRect = activeBtn.getBoundingClientRect();
+    if (trackRect.width <= 0 || btnRect.width <= 0) return;
     setIndicator({
       left: Math.round(btnRect.left - trackRect.left),
       width: Math.round(btnRect.width),
@@ -43,7 +44,25 @@ export default function OriginFilterSwitch({
     measure();
     const handleResize = () => measure();
     window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
+
+    let observer = null;
+    if (typeof ResizeObserver !== 'undefined' && trackRef.current) {
+      observer = new ResizeObserver(() => measure());
+      observer.observe(trackRef.current);
+    }
+
+    let cancelled = false;
+    if (typeof document !== 'undefined' && document.fonts?.ready) {
+      document.fonts.ready.then(() => {
+        if (!cancelled) measure();
+      });
+    }
+
+    return () => {
+      cancelled = true;
+      window.removeEventListener('resize', handleResize);
+      if (observer) observer.disconnect();
+    };
   }, [measure, schoolCount, universityCount]);
 
   useEffect(() => {

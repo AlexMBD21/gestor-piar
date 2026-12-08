@@ -80,7 +80,7 @@ export function PiarProvider({ children }) {
       const studentsRes = await supabase
         .from('students')
         .select('*')
-        .order('created_at', { ascending: true });
+        .order('created_at', { ascending: false });
       studentsData = studentsRes?.data || null;
       studentsError = studentsRes?.error || null;
     } catch (err) {
@@ -90,7 +90,7 @@ export function PiarProvider({ children }) {
     let { data: piarsData, error } = await supabase
       .from('piars')
       .select('*')
-      .order('created_at', { ascending: true });
+      .order('created_at', { ascending: false });
 
     // Handle potential race condition immediately after login where JWT isn't fully propagated yet
     if (error || !piarsData) {
@@ -99,7 +99,7 @@ export function PiarProvider({ children }) {
       const retryResult = await supabase
         .from('piars')
         .select('*')
-        .order('created_at', { ascending: true });
+        .order('created_at', { ascending: false });
       piarsData = retryResult.data;
       error = retryResult.error;
 
@@ -108,7 +108,7 @@ export function PiarProvider({ children }) {
           const retryStudents = await supabase
             .from('students')
             .select('*')
-            .order('created_at', { ascending: true });
+            .order('created_at', { ascending: false });
           studentsData = retryStudents?.data || null;
           studentsError = retryStudents?.error || null;
         } catch (err) {
@@ -282,7 +282,7 @@ export function PiarProvider({ children }) {
           );
         } else if (payload.eventType === 'INSERT') {
           if (payload.new?.id !== 'blanco-temp' && payload.new?.data?.id !== 'blanco-temp') {
-            setPiars((prev) => (prev.some((p) => p.id === payload.new.id) ? prev : [...prev, payload.new]));
+            setPiars((prev) => (prev.some((p) => p.id === payload.new.id) ? prev : [payload.new, ...prev]));
           }
         } else if (payload.eventType === 'DELETE') {
           setPiars((prev) => prev.filter((p) => p.id !== payload.old.id));
@@ -294,7 +294,7 @@ export function PiarProvider({ children }) {
             prev.map((s) => (s.id === payload.new.id ? { ...s, ...payload.new } : s))
           );
         } else if (payload.eventType === 'INSERT') {
-          setStudents((prev) => (prev.some((s) => s.id === payload.new.id) ? prev : [...prev, payload.new]));
+          setStudents((prev) => (prev.some((s) => s.id === payload.new.id) ? prev : [payload.new, ...prev]));
         } else if (payload.eventType === 'DELETE') {
           setStudents((prev) => prev.filter((s) => s.id !== payload.old.id));
         }
@@ -613,7 +613,7 @@ export function PiarProvider({ children }) {
         owner_email: profile?.email || user.email || 'Docente'
       };
       setStudents((prev) => {
-        const next = prev.some((s) => s.id === enriched.id) ? prev : [...prev, enriched];
+        const next = prev.some((s) => s.id === enriched.id) ? prev : [enriched, ...prev];
         studentsRef.current = next;
         return next;
       });
@@ -830,7 +830,7 @@ export function PiarProvider({ children }) {
             : prev;
         const next = updatedPrev.some((p) => p.id === enriched.id)
           ? updatedPrev
-          : [...updatedPrev, enriched];
+          : [enriched, ...updatedPrev];
         piarsRef.current = next;
         return next;
       });
@@ -886,7 +886,7 @@ export function PiarProvider({ children }) {
     }
     if (data) {
       setPiars((prev) => {
-        const next = [...prev, data];
+        const next = [data, ...prev];
         piarsRef.current = next;
         return next;
       });
@@ -919,7 +919,7 @@ export function PiarProvider({ children }) {
     const { data, error } = await supabase.from('piars').insert(row).select().single();
     if (!error && data) {
       setPiars((prev) => {
-        const next = [...prev, data];
+        const next = [data, ...prev];
         piarsRef.current = next;
         return next;
       });

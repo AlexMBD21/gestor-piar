@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { usePiar } from '../../context/PiarContext';
 import { useAuth } from '../../context/AuthContext';
 import ConfirmModal from '../ui/ConfirmModal';
@@ -9,7 +9,7 @@ import CreatePiarDrawer from './CreatePiarDrawer';
 import StudentPiarHistoryDrawer from './StudentPiarHistoryDrawer';
 import OriginFilterSwitch from '../aula-ia/studio/OriginFilterSwitch';
 import { STUDENT_AREAS, getStudentArea } from '../../lib/studentUtils';
-import { runViewTransition } from '../../lib/motionCraft';
+import { animateDirectionalSwitch } from '../../lib/motionCraft';
 
 const STUDENTS_PER_PAGE = 8;
 
@@ -174,13 +174,57 @@ export default function Dashboard({ switchTab, showToast }) {
 
   const handleSwitchScope = (nextScope) => {
     if (nextScope === activeScope) return;
-    runViewTransition(() => {
-      setActiveScope(nextScope);
-      setStatusFilter('all');
-      setSearchQuery('');
-      setCurrentPage(1);
-    });
+    setActiveScope(nextScope);
+    setStatusFilter('all');
+    setSearchQuery('');
+    setCurrentPage(1);
   };
+
+  const dashboardRef = useRef(null);
+  const prevScopeRef = useRef(activeScope);
+
+  useLayoutEffect(() => {
+    if (prevScopeRef.current === activeScope) return undefined;
+    const direction = activeScope === STUDENT_AREAS.UNIVERSITY ? 1 : -1;
+    prevScopeRef.current = activeScope;
+
+    return animateDirectionalSwitch(
+      dashboardRef.current,
+      [
+        {
+          selector: '.aia-students-area-bar-sub',
+          x: 16,
+          duration: 0.24,
+          at: 0
+        },
+        {
+          selector: '.dashboard-kpi-card',
+          x: 28,
+          y: 4,
+          scale: 0.985,
+          duration: 0.34,
+          stagger: 0.045,
+          directionalStagger: true,
+          at: 0.02
+        },
+        {
+          selector: '.md3-card-title-group',
+          x: 18,
+          duration: 0.26,
+          at: 0.04
+        },
+        {
+          selector: '.student-card-item, .empty-state-compact',
+          x: 32,
+          y: 4,
+          duration: 0.36,
+          stagger: 0.038,
+          at: 0.06
+        }
+      ],
+      direction
+    );
+  }, [activeScope]);
 
   const handleManage = (piar) => {
     setActiveStudentId(piar.id);
@@ -226,8 +270,8 @@ export default function Dashboard({ switchTab, showToast }) {
     : [];
 
   return (
-    <div className="dashboard-layout">
-      {/* Barra superior unificada con Aula IA: Expedientes PIAR Colegio | Universitario */}
+    <div ref={dashboardRef} className="dashboard-layout">
+      {/* Barra superior unificada con Aula IA: Expedientes PIAR Colegio | Universidad */}
       <div className="aia-students-area-bar no-print">
         <div className="aia-students-area-bar-copy">
           <span className="aia-context-eyebrow">EXPEDIENTES PIAR · GESTIÓN ACADÉMICA</span>
@@ -241,10 +285,6 @@ export default function Dashboard({ switchTab, showToast }) {
           value={activeScope}
           onChange={handleSwitchScope}
           counts={{ school: schoolPiarsCount, university: universityPiarsCount }}
-          labels={{
-            [STUDENT_AREAS.SCHOOL]: 'PIAR Colegio',
-            [STUDENT_AREAS.UNIVERSITY]: 'PIAR Universitario'
-          }}
           ariaLabel="Ámbito de expedientes PIAR"
           showEyebrow={false}
         />

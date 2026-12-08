@@ -396,6 +396,11 @@ export default function AulaAdaptativaSuite({
   }, [activeStudent, hydrateFromPiarRecord]);
 
   useEffect(() => {
+    window.scrollTo(0, 0);
+    document.querySelector('.main-scroll-viewport')?.scrollTo(0, 0);
+  }, [activeSubTab]);
+
+  useEffect(() => {
     if (activeSubTab !== 'ia-studio' || !studioFlowRef.current) return undefined;
     return animateStaggerIn(
       studioFlowRef.current,
