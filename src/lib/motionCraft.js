@@ -208,3 +208,68 @@ export function animateModalIn(modalEl) {
 
   return () => ctx.revert();
 }
+
+/**
+ * Coreografía direccional horizontal para cambios de contexto/área
+ * (ej. Colegio <-> Universidad). GPU-composited (transform + opacity),
+ * interrumpible y con limpieza automática vía gsap.context().
+ *
+ * @param {HTMLElement | null} containerEl
+ * @param {Array<{
+ *   selector: string,
+ *   x?: number,
+ *   y?: number,
+ *   scale?: number,
+ *   duration?: number,
+ *   stagger?: number,
+ *   directionalStagger?: boolean,
+ *   at?: number
+ * }>} groups
+ * @param {1 | -1} direction 1 = avanza (entra desde derecha), -1 = retrocede (entra desde izquierda)
+ * @returns {() => void} Función de limpieza para useLayoutEffect / useEffect.
+ */
+export function animateDirectionalSwitch(containerEl, groups = [], direction = 1) {
+  if (!containerEl || !Array.isArray(groups) || groups.length === 0 || prefersReducedMotion()) {
+    return () => {};
+  }
+
+  const dir = direction >= 0 ? 1 : -1;
+
+  const ctx = gsap.context(() => {
+    const tl = gsap.timeline();
+
+    groups.forEach((group) => {
+      const targets = containerEl.querySelectorAll(group.selector);
+      if (!targets || targets.length === 0) return;
+
+      const xOffset = (group.x ?? 24) * dir;
+      const yOffset = group.y ?? 0;
+      const fromVars = { opacity: 0, x: xOffset };
+      const toVars = {
+        opacity: 1,
+        x: 0,
+        duration: group.duration ?? 0.32,
+        ease: 'power3.out',
+        clearProps: 'transform,opacity'
+      };
+
+      if (yOffset !== 0) {
+        fromVars.y = yOffset;
+        toVars.y = 0;
+      }
+      if (typeof group.scale === 'number' && group.scale !== 1) {
+        fromVars.scale = group.scale;
+        toVars.scale = 1;
+      }
+      if (group.stagger) {
+        toVars.stagger = group.directionalStagger
+          ? { each: group.stagger, from: dir > 0 ? 'start' : 'end' }
+          : group.stagger;
+      }
+
+      tl.fromTo(targets, fromVars, toVars, group.at ?? 0);
+    });
+  }, containerEl);
+
+  return () => ctx.revert();
+}

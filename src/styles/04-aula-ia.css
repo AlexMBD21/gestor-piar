@@ -183,6 +183,167 @@
   box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
 }
 
+.aia-top-bar-actions {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.aia-back-directory-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 9px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-app);
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.aia-back-directory-btn .material-symbols-outlined {
+  font-size: 16px;
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.aia-back-directory-btn:hover {
+  color: var(--text-main);
+  background: var(--bg-card);
+  border-color: rgba(var(--primary-rgb), 0.35);
+}
+
+.aia-back-directory-btn:hover .material-symbols-outlined {
+  transform: translateX(-2px);
+}
+
+.aia-back-directory-btn:active {
+  transform: scale(0.97);
+}
+
+.aia-back-directory-btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* Pill interactiva de Acceso en la fila de estado de cada tarjeta */
+.sc-pill-access-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: inherit;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition:
+    background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sc-pill-access-icon {
+  font-size: 13px;
+  line-height: 1;
+}
+
+.sc-pill-access-btn.is-unassigned {
+  color: var(--primary);
+  background: rgba(var(--primary-rgb), 0.06);
+  border-color: rgba(var(--primary-rgb), 0.24);
+}
+
+.sc-pill-access-btn.is-unassigned:hover {
+  background: rgba(var(--primary-rgb), 0.13);
+  border-color: rgba(var(--primary-rgb), 0.42);
+  transform: translateY(-1px);
+}
+
+.sc-pill-access-btn.is-active {
+  color: #047857;
+  background: rgba(16, 185, 129, 0.12);
+  border-color: rgba(16, 185, 129, 0.32);
+}
+
+.sc-pill-access-btn.is-active:hover {
+  background: rgba(16, 185, 129, 0.19);
+  border-color: rgba(16, 185, 129, 0.48);
+  transform: translateY(-1px);
+}
+
+.sc-pill-access-btn.is-paused {
+  color: #b45309;
+  background: rgba(245, 158, 11, 0.12);
+  border-color: rgba(245, 158, 11, 0.34);
+}
+
+.sc-pill-access-btn.is-paused:hover {
+  background: rgba(245, 158, 11, 0.2);
+  border-color: rgba(245, 158, 11, 0.5);
+  transform: translateY(-1px);
+}
+
+.sc-pill-access-btn:active {
+  transform: scale(0.97);
+}
+
+.sc-pill-access-btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+body.dark-mode .sc-pill-access-btn.is-unassigned {
+  color: #93c5fd;
+  background: rgba(59, 130, 246, 0.14);
+  border-color: rgba(96, 165, 250, 0.3);
+}
+
+body.dark-mode .sc-pill-access-btn.is-active {
+  color: #6ee7b7;
+  background: rgba(16, 185, 129, 0.16);
+  border-color: rgba(52, 211, 153, 0.34);
+}
+
+body.dark-mode .sc-pill-access-btn.is-paused {
+  color: #fcd34d;
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(251, 191, 36, 0.34);
+}
+
+@media (max-width: 768px) {
+  .aia-top-bar-actions {
+    width: 100%;
+    margin-left: 0;
+    justify-content: stretch;
+  }
+
+  .aia-top-bar-actions > .aia-credential-btn,
+  .aia-top-bar-actions > .aia-back-directory-btn {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aia-back-directory-btn,
+  .aia-back-directory-btn .material-symbols-outlined,
+  .sc-pill-access-btn {
+    transition: none;
+  }
+}
+
 .aia-student-context-selector {
   display: flex;
   align-items: center;
@@ -10204,6 +10365,7 @@ body.dark-mode .aia-uni-modal-icon {
   max-width: 1200px;
   margin: 0 auto;
   width: 100%;
+  overflow-x: clip;
 }
 
 .aia-uni-kpi-grid {
@@ -10619,10 +10781,13 @@ body.dark-mode .aia-uni-active-badge {
   z-index: 0;
   pointer-events: none;
   will-change: transform, width;
+}
+
+.aia-origin-seg-indicator.is-animated {
   transition:
-    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
-    width 240ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 200ms cubic-bezier(0.22, 1, 0.36, 1);
+    transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    width 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .aia-origin-seg-indicator.is-piar {
@@ -10703,10 +10868,14 @@ body.dark-mode .aia-origin-seg-btn.active.is-uni {
 .aia-origin-seg-icon {
   font-size: 15px;
   opacity: 0.85;
+  transition:
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .aia-origin-seg-btn.active .aia-origin-seg-icon {
   opacity: 1;
+  transform: scale(1.08);
 }
 
 .aia-origin-seg-count {
@@ -10870,8 +11039,14 @@ body.dark-mode .custom-select-badge.is-piar {
 @media (prefers-reduced-motion: reduce) {
   .aia-origin-seg-btn,
   .aia-origin-seg-indicator,
+  .aia-origin-seg-indicator.is-animated,
+  .aia-origin-seg-icon,
   .aia-origin-seg-count {
     transition: none;
+  }
+
+  .aia-origin-seg-btn.active .aia-origin-seg-icon {
+    transform: none;
   }
 }
 

@@ -1172,12 +1172,34 @@ body.dark-mode .student-list-container {
 }
 
 .student-card-item.active {
-  background: #f3f7ff !important;
-  border-color: rgba(43, 87, 154, 0.24) !important;
+  background: #f0f6ff !important;
+  border-color: rgba(43, 87, 154, 0.58) !important;
   box-shadow:
-    8px 9px 18px rgba(43, 87, 154, 0.14),
-    -6px -6px 14px #ffffff,
-    inset 0 1px 0 rgba(255, 255, 255, 0.96);
+    inset 4px 0 0 var(--primary),
+    0 0 0 2px rgba(43, 87, 154, 0.14),
+    8px 10px 22px rgba(43, 87, 154, 0.16),
+    -4px -4px 12px #ffffff !important;
+}
+
+.student-card-item.active:hover {
+  background: #ebf3ff !important;
+  border-color: rgba(43, 87, 154, 0.72) !important;
+}
+
+.student-card-item.active .sc-name {
+  color: var(--primary);
+}
+
+.student-card-item.active .sc-pill-active {
+  background: var(--primary);
+  color: #ffffff;
+  border-color: transparent;
+  box-shadow: 0 2px 6px rgba(43, 87, 154, 0.28);
+}
+
+.student-card-item.active .sc-pill-active .sc-pill-dot {
+  background: #ffffff;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.32);
 }
 
 body.dark-mode .student-card-item {
@@ -1197,11 +1219,21 @@ body.dark-mode .student-card-item:hover {
 }
 
 body.dark-mode .student-card-item.active {
-  background: #22304a !important;
-  border-color: rgba(96, 165, 250, 0.42) !important;
+  background: #1d2c47 !important;
+  border-color: rgba(96, 165, 250, 0.68) !important;
   box-shadow:
-    7px 8px 18px rgba(0, 0, 0, 0.52),
-    -4px -4px 10px rgba(96, 165, 250, 0.06);
+    inset 4px 0 0 #60a5fa,
+    0 0 0 2px rgba(96, 165, 250, 0.18),
+    7px 10px 22px rgba(0, 0, 0, 0.56) !important;
+}
+
+body.dark-mode .student-card-item.active .sc-name {
+  color: #bfdbfe;
+}
+
+body.dark-mode .student-card-item.active .sc-pill-active {
+  background: #2563eb;
+  color: #ffffff;
 }
 
 /* Paginación compacta Neumorfismo 2.0 (PIAR, Aula Universitaria y Administración) */

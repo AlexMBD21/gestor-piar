@@ -1,5 +1,5 @@
-import { useState, useMemo, useRef, useEffect } from 'react';
-import { animateStaggerIn } from '../../../lib/motionCraft';
+import { useState, useMemo, useRef, useEffect, useLayoutEffect } from 'react';
+import { animateStaggerIn, animateDirectionalSwitch } from '../../../lib/motionCraft';
 import { STUDENT_AREAS, buildAcademicLabel } from '../../../lib/studentUtils';
 import OriginFilterSwitch from '../studio/OriginFilterSwitch';
 import ListPagination from '../../ui/ListPagination';
@@ -27,18 +27,24 @@ export default function AulaStudentsDashboard({
   areaCounts = { school: 0, university: 0 },
   activeStudentId = null,
   packagesByStudent = {},
+  accessByStudent = {},
   getPiarsForStudent = null,
   onOpenCreate,
   onOpenEdit,
+  onOpenAccess = null,
   onRequestDelete,
-  onSelectForStudio
+  onSelectForStudio,
+  onDeselectStudent = null
 }) {
   const isUniversity = activeArea === STUDENT_AREAS.UNIVERSITY;
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'with-material' | 'pending'
   const [currentPage, setCurrentPage] = useState(1);
   const [activeDropdownId, setActiveDropdownId] = useState(null);
+  const dashboardRef = useRef(null);
   const listRef = useRef(null);
+  const prevAreaRef = useRef(activeArea);
+  const skipNextListStaggerRef = useRef(false);
 
   useEffect(() => {
     const handleOutsideClick = () => setActiveDropdownId(null);
@@ -142,7 +148,55 @@ export default function AulaStudentsDashboard({
     setCurrentPage(1);
   }, [searchQuery, statusFilter]);
 
+  useLayoutEffect(() => {
+    if (prevAreaRef.current === activeArea) return undefined;
+    const direction = activeArea === STUDENT_AREAS.UNIVERSITY ? 1 : -1;
+    prevAreaRef.current = activeArea;
+    skipNextListStaggerRef.current = true;
+
+    return animateDirectionalSwitch(
+      dashboardRef.current,
+      [
+        {
+          selector: '.aia-students-area-bar-sub',
+          x: 16,
+          duration: 0.24,
+          at: 0
+        },
+        {
+          selector: '.aia-uni-kpi-card',
+          x: 28,
+          y: 4,
+          scale: 0.985,
+          duration: 0.34,
+          stagger: 0.045,
+          directionalStagger: true,
+          at: 0.02
+        },
+        {
+          selector: '.md3-card-title-group',
+          x: 18,
+          duration: 0.26,
+          at: 0.04
+        },
+        {
+          selector: '.student-card-item, .aia-uni-dash-empty',
+          x: 32,
+          y: 4,
+          duration: 0.36,
+          stagger: 0.038,
+          at: 0.06
+        }
+      ],
+      direction
+    );
+  }, [activeArea]);
+
   useEffect(() => {
+    if (skipNextListStaggerRef.current) {
+      skipNextListStaggerRef.current = false;
+      return undefined;
+    }
     if (!listRef.current || paginatedStudents.length === 0) return undefined;
     return animateStaggerIn(listRef.current, '.student-card-item', {
       y: 8,
@@ -152,7 +206,7 @@ export default function AulaStudentsDashboard({
   }, [paginatedStudents.length, statusFilter, safePage, activeArea]);
 
   return (
-    <div className="aia-suite-container aia-uni-dash">
+    <div ref={dashboardRef} className="aia-suite-container aia-uni-dash">
       {/* Barra superior con selector estricto Colegio | Universidad */}
       <div className="aia-students-area-bar">
         <div className="aia-students-area-bar-copy">
@@ -573,6 +627,45 @@ export default function AulaStudentsDashboard({
                         ) : (
                           <span className="sc-pill sc-pill-inactive">Inactivo</span>
                         )}
+
+                        {typeof onOpenAccess === 'function' && (() => {
+                          const accessMeta = accessByStudent[student.id] || null;
+                          const isAccessActive = Boolean(accessMeta?.isActive);
+                          const isAccessPaused = Boolean(accessMeta && !accessMeta.isActive);
+                          return (
+                            <button
+                              type="button"
+                              className={`sc-pill sc-pill-access-btn ${
+                                isAccessActive
+                                  ? 'is-active'
+                                  : isAccessPaused
+                                    ? 'is-paused'
+                                    : 'is-unassigned'
+                              }`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onOpenAccess(student);
+                              }}
+                              title={
+                                accessMeta?.studentDoc
+                                  ? `Gestionar acceso de ${displayName} (Doc: ${accessMeta.studentDoc})`
+                                  : `Asignar documento y PIN de acceso al portal para ${displayName}`
+                              }
+                              aria-haspopup="dialog"
+                            >
+                              <span className="material-symbols-outlined sc-pill-access-icon" aria-hidden="true">
+                                key
+                              </span>
+                              <span>
+                                {isAccessActive
+                                  ? 'Acceso Activo'
+                                  : isAccessPaused
+                                    ? 'Acceso Pausado'
+                                    : 'Asignar acceso'}
+                              </span>
+                            </button>
+                          );
+                        })()}
                       </div>
                       {formattedDate && (
                         <span className="sc-last-edit">U. Edición: {formattedDate}</span>
@@ -582,20 +675,37 @@ export default function AulaStudentsDashboard({
 
                   {/* Área de acciones derecha */}
                   <div className="sc-actions no-print" onClick={(e) => e.stopPropagation()}>
-                    <button
-                      type="button"
-                      className="sc-btn-manage"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onSelectForStudio(student);
-                      }}
-                      title="Seleccionar este estudiante y abrir su Estudio Docente IA"
-                    >
-                      <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
-                        auto_awesome
-                      </span>
-                      <span>Abrir Estudio</span>
-                    </button>
+                    {isSelected && typeof onDeselectStudent === 'function' ? (
+                      <button
+                        type="button"
+                        className="sc-btn-deselect"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onDeselectStudent(student);
+                        }}
+                        title="Quitar selección del estudiante en Aula IA"
+                      >
+                        <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
+                          close
+                        </span>
+                        <span>Deseleccionar</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className="sc-btn-manage"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onSelectForStudio(student);
+                        }}
+                        title="Seleccionar este estudiante y abrir su Estudio Docente IA"
+                      >
+                        <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
+                          auto_awesome
+                        </span>
+                        <span>Abrir Estudio</span>
+                      </button>
+                    )}
 
                     <ActionMenu
                       isOpen={activeDropdownId === student.id}
@@ -617,6 +727,16 @@ export default function AulaStudentsDashboard({
                           icon: 'menu_book',
                           onClick: () => onOpenEdit(student, 2)
                         },
+                        ...(typeof onOpenAccess === 'function'
+                          ? [
+                              {
+                                id: 'manage-access',
+                                label: 'Gestionar acceso',
+                                icon: 'key',
+                                onClick: () => onOpenAccess(student)
+                              }
+                            ]
+                          : []),
                         {
                           id: 'delete',
                           label: 'Eliminar',

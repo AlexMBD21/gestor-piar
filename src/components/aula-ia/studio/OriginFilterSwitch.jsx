@@ -1,4 +1,4 @@
-import { useRef, useLayoutEffect, useState, useCallback } from 'react';
+import { useRef, useLayoutEffect, useEffect, useState, useCallback } from 'react';
 import { STUDENT_AREAS } from '../../../lib/studentUtils';
 
 const AREA_OPTIONS = [
@@ -18,6 +18,7 @@ export default function OriginFilterSwitch({
   const trackRef = useRef(null);
   const btnRefs = useRef({});
   const [indicator, setIndicator] = useState({ left: 0, width: 0, ready: false });
+  const [canAnimate, setCanAnimate] = useState(false);
 
   const normalizedValue =
     value === STUDENT_AREAS.UNIVERSITY ? STUDENT_AREAS.UNIVERSITY : STUDENT_AREAS.SCHOOL;
@@ -45,6 +46,12 @@ export default function OriginFilterSwitch({
     return () => window.removeEventListener('resize', handleResize);
   }, [measure, schoolCount, universityCount]);
 
+  useEffect(() => {
+    if (!indicator.ready || canAnimate) return undefined;
+    const rafId = window.requestAnimationFrame(() => setCanAnimate(true));
+    return () => window.cancelAnimationFrame(rafId);
+  }, [indicator.ready, canAnimate]);
+
   const activeTone =
     AREA_OPTIONS.find((opt) => opt.id === normalizedValue)?.tone || 'is-piar';
 
@@ -61,7 +68,7 @@ export default function OriginFilterSwitch({
       >
         {indicator.ready && (
           <span
-            className={`aia-origin-seg-indicator ${activeTone}`}
+            className={`aia-origin-seg-indicator ${activeTone} ${canAnimate ? 'is-animated' : ''}`}
             style={{
               width: `${indicator.width}px`,
               transform: `translate3d(${indicator.left}px, 0, 0)`

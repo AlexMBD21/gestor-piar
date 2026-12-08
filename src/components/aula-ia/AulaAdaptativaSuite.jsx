@@ -16,20 +16,14 @@ import SubjectDock from './studio/SubjectDock';
 import ConfirmModal from '../ui/ConfirmModal';
 import AulaStudentModal from './students/AulaStudentModal';
 import AulaStudentsDashboard from './students/AulaStudentsDashboard';
-import OriginFilterSwitch from './studio/OriginFilterSwitch';
 import {
   AulaMirrorSkeleton,
   AulaAnalyticsSkeleton,
   AulaStudioSkeleton
 } from './shared/AulaSkeletons';
-import CustomSelect from '../ui/CustomSelect';
-import { getStudentCredential } from '../../lib/studentAccessService';
+import { LOCAL_CREDS_KEY } from '../../lib/studentAccessService';
 import { runViewTransition, animateStaggerIn } from '../../lib/motionCraft';
-import {
-  STUDENT_AREAS,
-  getStudentArea,
-  buildStudentSelectOption
-} from '../../lib/studentUtils';
+import { STUDENT_AREAS, getStudentArea } from '../../lib/studentUtils';
 import { buildCourseDocKey } from '../../lib/studyDocumentUtils';
 
 const AULA_ACTIVE_AREA_STORAGE_KEY = 'aula_ia_active_area';
@@ -55,6 +49,17 @@ function getLatestPiarForStudent(piarsList) {
     const tsB = Date.parse(b.updated_at || b.created_at || '') || 0;
     return tsB - tsA;
   })[0];
+}
+
+function loadLocalAccessSnapshot() {
+  try {
+    const raw = window.localStorage.getItem(LOCAL_CREDS_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
 }
 
 export default function AulaAdaptativaSuite({
@@ -156,37 +161,53 @@ export default function AulaAdaptativaSuite({
   const [expandedPkgId, setExpandedPkgId] = useState(null);
   const [pendingDeletePkg, setPendingDeletePkg] = useState(null);
   const [pendingDeleteStudent, setPendingDeleteStudent] = useState(null);
-  const [showAccessModal, setShowAccessModal] = useState(false);
+  const [accessModalStudent, setAccessModalStudent] = useState(null);
+  const [accessByStudent, setAccessByStudent] = useState(loadLocalAccessSnapshot);
   const [studentModalState, setStudentModalState] = useState({
     isOpen: false,
     initialArea: STUDENT_AREAS.SCHOOL,
     editingStudent: null,
     initialStep: 1
   });
-  const [studentAccessMeta, setStudentAccessMeta] = useState(null);
-  const [isLoadingAccess, setIsLoadingAccess] = useState(false);
 
-  const studentSelectOptions = useMemo(
-    () => areaStudents.map((s) => buildStudentSelectOption(s, { includeGroup: false })).filter(Boolean),
-    [areaStudents]
-  );
+  const handleOpenStudentAccess = (targetStudent) => {
+    if (!targetStudent?.id) return;
+    setAccessModalStudent(targetStudent);
+  };
+
+  const handleGoToDirectory = () => {
+    runViewTransition(() => setActiveSubTab('ia-university'));
+  };
+
+  const handleDeselectStudent = () => {
+    setAulaStudentId(null);
+    if (showToast) {
+      showToast('Se quitó la selección del estudiante en Aula IA.');
+    }
+  };
+
+  const accessModalProfile = useMemo(() => {
+    if (!accessModalStudent) return null;
+    const linked = getPiarsForStudent(accessModalStudent.id)[0] || null;
+    return extractStudentPedagogicalProfile(accessModalStudent, linked);
+  }, [accessModalStudent, getPiarsForStudent]);
 
   const handleChangeActiveArea = (nextArea) => {
     const normalized =
       nextArea === STUDENT_AREAS.UNIVERSITY ? STUDENT_AREAS.UNIVERSITY : STUDENT_AREAS.SCHOOL;
     if (normalized === activeArea) return;
 
-    runViewTransition(() => {
-      setActiveArea(normalized);
-      const nextList = normalized === STUDENT_AREAS.UNIVERSITY ? universityStudents : schoolStudents;
-      if (nextList.length > 0) {
-        if (!activeAulaStudent || getStudentArea(activeAulaStudent) !== normalized) {
-          setAulaStudentId(nextList[0].id);
-        }
-      } else {
-        setAulaStudentId(null);
+    // Sin document.startViewTransition aquí para permitir que el indicador deslizante
+    // de OriginFilterSwitch y la coreografía direccional GSAP se ejecuten en vivo sin crossfade estático.
+    setActiveArea(normalized);
+    const nextList = normalized === STUDENT_AREAS.UNIVERSITY ? universityStudents : schoolStudents;
+    if (nextList.length > 0) {
+      if (!activeAulaStudent || getStudentArea(activeAulaStudent) !== normalized) {
+        setAulaStudentId(nextList[0].id);
       }
-    });
+    } else {
+      setAulaStudentId(null);
+    }
   };
 
   const openCreateStudentModal = (areaForModal = activeArea) => {
@@ -368,25 +389,10 @@ export default function AulaAdaptativaSuite({
     setSelectedAreaIndex(0);
     setExpandedPkgId(null);
     setPendingDeletePkg(null);
-    setShowAccessModal(false);
-    let mounted = true;
+    setAccessModalStudent(null);
     if (activeStudent) {
       hydrateFromPiarRecord(activeStudent);
-      setIsLoadingAccess(true);
-      getStudentCredential(activeStudent.id)
-        .then((cred) => {
-          if (mounted) setStudentAccessMeta(cred);
-        })
-        .finally(() => {
-          if (mounted) setIsLoadingAccess(false);
-        });
-    } else {
-      setStudentAccessMeta(null);
-      setIsLoadingAccess(false);
     }
-    return () => {
-      mounted = false;
-    };
   }, [activeStudent, hydrateFromPiarRecord]);
 
   useEffect(() => {
@@ -467,6 +473,30 @@ export default function AulaAdaptativaSuite({
     ? (packagesByStudent[pendingDeleteStudent.id] || []).length
     : 0;
 
+  const accessModalNode = (
+    <StudentAccessModal
+      isOpen={Boolean(accessModalStudent)}
+      onClose={() => setAccessModalStudent(null)}
+      student={accessModalStudent}
+      studentPiar={accessModalStudent}
+      profile={accessModalProfile}
+      onSaved={(cred) => {
+        const targetId = accessModalStudent?.id;
+        if (targetId) {
+          setAccessByStudent((prev) => ({ ...prev, [targetId]: cred }));
+        }
+        if (showToast) {
+          const firstName = accessModalProfile?.primerNombre || accessModalStudent?.full_name || 'el estudiante';
+          showToast(
+            cred.isActive
+              ? `Acceso activado para ${firstName} (Doc: ${cred.studentDoc} · PIN: ${cred.accessPin}).`
+              : `Acceso pausado para ${firstName}.`
+          );
+        }
+      }}
+    />
+  );
+
   // SUB-VISTA 0: DIRECTORIO DE ESTUDIANTES (COLEGIO | UNIVERSIDAD)
   if (activeSubTab === 'ia-university') {
     return (
@@ -478,12 +508,17 @@ export default function AulaAdaptativaSuite({
           areaCounts={areaCounts}
           activeStudentId={activeStudent?.id || null}
           packagesByStudent={packagesByStudent}
+          accessByStudent={accessByStudent}
           getPiarsForStudent={getPiarsForStudent}
           onOpenCreate={openCreateStudentModal}
           onOpenEdit={(student, step = 1) => openEditStudentModal(student, step)}
+          onOpenAccess={handleOpenStudentAccess}
           onRequestDelete={setPendingDeleteStudent}
           onSelectForStudio={handleOpenStudentInStudio}
+          onDeselectStudent={handleDeselectStudent}
         />
+
+        {accessModalNode}
 
         <AulaStudentModal
           isOpen={studentModalState.isOpen}
@@ -538,30 +573,6 @@ export default function AulaAdaptativaSuite({
   if (areaStudents.length === 0) {
     return (
       <div className="aia-suite-container">
-        <div className="aia-top-control-bar">
-          <div className="aia-student-context-selector">
-            <div className={`aia-context-avatar ${isUniversityArea ? 'is-university' : ''}`}>
-              <span className="material-symbols-outlined">
-                {isUniversityArea ? 'school' : 'domain'}
-              </span>
-            </div>
-            <div className="aia-context-fields">
-              <span className="aia-context-eyebrow">
-                AULA ADAPTATIVA IA · ÁREA {areaLabel.toUpperCase()}
-              </span>
-              <span style={{ fontSize: '0.84rem', color: 'var(--text-muted)' }}>
-                Sin estudiantes registrados en {areaLabel}
-              </span>
-            </div>
-          </div>
-
-          <OriginFilterSwitch
-            value={activeArea}
-            onChange={handleChangeActiveArea}
-            counts={areaCounts}
-          />
-        </div>
-
         <div className="aia-bento-card" style={{ textAlign: 'center', padding: '48px 24px' }}>
           <span
             className="material-symbols-outlined"
@@ -587,6 +598,16 @@ export default function AulaAdaptativaSuite({
               </span>
               <span>Registrar primer estudiante de {areaLabel}</span>
             </button>
+            <button
+              type="button"
+              className="aia-back-directory-btn"
+              onClick={handleGoToDirectory}
+            >
+              <span className="material-symbols-outlined" aria-hidden="true">
+                arrow_back
+              </span>
+              <span>Ir al Directorio</span>
+            </button>
           </div>
         </div>
 
@@ -605,37 +626,6 @@ export default function AulaAdaptativaSuite({
   if (!activeStudent || !profile) {
     return (
       <div className="aia-suite-container">
-        <div className="aia-top-control-bar">
-          <div className="aia-student-context-selector">
-            <div className={`aia-context-avatar ${isUniversityArea ? 'is-university' : ''}`}>
-              <span className="material-symbols-outlined">
-                {isUniversityArea ? 'school' : 'domain'}
-              </span>
-            </div>
-            <div className="aia-context-fields">
-              <label htmlFor="aia-student-select" className="aia-context-eyebrow">
-                ESTUDIANTE EN AULA IA · {areaLabel.toUpperCase()}
-              </label>
-              <div className="aia-context-row">
-                <CustomSelect
-                  id="aia-student-select"
-                  className="aia-student-custom-select"
-                  value=""
-                  onChange={(val) => setAulaStudentId(val || null)}
-                  options={studentSelectOptions}
-                  placeholder={`Seleccionar estudiante de ${areaLabel}...`}
-                />
-              </div>
-            </div>
-          </div>
-
-          <OriginFilterSwitch
-            value={activeArea}
-            onChange={handleChangeActiveArea}
-            counts={areaCounts}
-          />
-        </div>
-
         <div className="aia-bento-card" style={{ textAlign: 'center', padding: '44px 24px' }}>
           <span
             className="material-symbols-outlined"
@@ -646,10 +636,22 @@ export default function AulaAdaptativaSuite({
           <h3 style={{ marginTop: '12px', marginBottom: '6px' }}>
             Elige un estudiante de {areaLabel} para abrir su Aula IA
           </h3>
-          <p style={{ color: 'var(--text-muted)', maxWidth: '500px', margin: '0 auto' }}>
-            Selecciona cualquier estudiante del listado superior o administra el directorio desde{' '}
-            <strong>Estudiantes</strong> en el menú lateral.
+          <p style={{ color: 'var(--text-muted)', maxWidth: '500px', margin: '0 auto 20px' }}>
+            Selecciona cualquier estudiante desde el <strong>Directorio de Estudiantes</strong> y
+            pulsa <strong>Abrir Estudio</strong>.
           </p>
+          <div className="aia-empty-actions-row">
+            <button
+              type="button"
+              className="aia-btn-primary"
+              onClick={handleGoToDirectory}
+            >
+              <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
+                groups
+              </span>
+              <span>Ir al Directorio de Estudiantes</span>
+            </button>
+          </div>
         </div>
       </div>
     );
@@ -796,90 +798,6 @@ export default function AulaAdaptativaSuite({
 
   return (
     <div className="aia-suite-container">
-      {/* BARRA SUPERIOR DEL ESTUDIO / ESPEJO / TELEMETRÍA: Selector de Estudiante + Switch Colegio|Universidad */}
-      <div className="aia-top-control-bar">
-        <div className="aia-student-context-selector">
-          <div className={`aia-context-avatar ${profile.isUniversity ? 'is-university' : ''}`}>
-            <span className="material-symbols-outlined">
-              {profile.isUniversity ? 'school' : 'domain'}
-            </span>
-          </div>
-          <div className="aia-context-fields">
-            <label htmlFor="aia-student-select" className="aia-context-eyebrow">
-              {profile.isUniversity
-                ? 'ESTUDIANTE ACTIVO · UNIVERSIDAD (AULA IA)'
-                : 'ESTUDIANTE ACTIVO · COLEGIO (AULA IA)'}
-            </label>
-            <div className="aia-context-row">
-              <CustomSelect
-                id="aia-student-select"
-                className="aia-student-custom-select"
-                value={activeStudent.id}
-                onChange={(val) => runViewTransition(() => setAulaStudentId(val || null))}
-                options={studentSelectOptions}
-                placeholder={`Seleccionar estudiante de ${areaLabel}...`}
-              />
-
-              {activeSubTab === 'ia-studio' &&
-                (isLoadingAccess ? (
-                  <span
-                    className="aia-skel aia-skel-access-pill"
-                    role="status"
-                    aria-label="Cargando estado de acceso del estudiante"
-                  />
-                ) : (
-                  <button
-                    type="button"
-                    className={`aia-credential-btn ${
-                      studentAccessMeta?.isActive
-                        ? 'is-active'
-                        : studentAccessMeta
-                          ? 'is-paused'
-                          : 'is-unassigned'
-                    }`}
-                    onClick={() => setShowAccessModal(true)}
-                    title={
-                      studentAccessMeta?.studentDoc
-                        ? `Gestionar acceso del estudiante (Doc: ${studentAccessMeta.studentDoc})`
-                        : 'Abrir modal para asignar o gestionar el documento y PIN de acceso del estudiante'
-                    }
-                    aria-haspopup="dialog"
-                  >
-                    {studentAccessMeta?.isActive ? (
-                      <span className="aia-credential-dot is-active" aria-hidden="true" />
-                    ) : studentAccessMeta ? (
-                      <span className="aia-credential-dot is-paused" aria-hidden="true" />
-                    ) : (
-                      <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>
-                        key
-                      </span>
-                    )}
-                    <span>
-                      {studentAccessMeta?.isActive
-                        ? 'Acceso Activo'
-                        : studentAccessMeta
-                          ? 'Acceso Pausado'
-                          : 'Asignar Acceso'}
-                    </span>
-                    <span
-                      className="material-symbols-outlined aia-credential-btn-launch"
-                      aria-hidden="true"
-                    >
-                      open_in_new
-                    </span>
-                  </button>
-                ))}
-            </div>
-          </div>
-        </div>
-
-        <OriginFilterSwitch
-          value={activeArea}
-          onChange={handleChangeActiveArea}
-          counts={areaCounts}
-        />
-      </div>
-
       {/* SUB-VISTA 1: ESTUDIO DOCENTE — 100% AUTOMATIZADO Y CONTRAÍBLE POR ÁREA */}
       {activeSubTab === 'ia-studio' && (
         <div ref={studioFlowRef} className="aia-studio-vertical-flow">
@@ -1076,22 +994,7 @@ export default function AulaAdaptativaSuite({
         ))}
 
       {/* Modal de gestión de cuenta estudiantil (Documento + PIN) */}
-      <StudentAccessModal
-        isOpen={showAccessModal}
-        onClose={() => setShowAccessModal(false)}
-        studentPiar={activeStudent}
-        profile={profile}
-        onSaved={(cred) => {
-          setStudentAccessMeta(cred);
-          if (showToast) {
-            showToast(
-              cred.isActive
-                ? `Acceso activado para ${profile.primerNombre} (Doc: ${cred.studentDoc} · PIN: ${cred.accessPin}).`
-                : `Acceso pausado para ${profile.primerNombre}.`
-            );
-          }
-        }}
-      />
+      {accessModalNode}
 
       {/* Modal de edición rápida de materias / cursos o perfil desde Estudio Docente */}
       <AulaStudentModal
