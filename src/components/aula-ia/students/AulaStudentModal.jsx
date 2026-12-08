@@ -11,7 +11,9 @@ import {
   extractStudentFormState,
   createEmptySubject,
   getStudentArea,
-  findDuplicateStudent
+  findDuplicateStudent,
+  normalizeStudentNameForCompare,
+  normalizeStudentDocumentForCompare
 } from '../../../lib/studentUtils';
 import { prefersReducedMotion, runViewTransition } from '../../../lib/motionCraft';
 
@@ -182,6 +184,21 @@ export default function AulaStudentModal({
       return false;
     }
 
+    const candidateDoc = normalizeStudentDocumentForCompare(form.numeroIdentificacion);
+    const candidateName = normalizeStudentNameForCompare(`${form.nombres} ${form.apellidos}`);
+    const origDoc = isEditing
+      ? normalizeStudentDocumentForCompare(
+          editingStudent?.document_number ?? editingStudent?.profile_data?.numeroIdentificacion ?? ''
+        )
+      : '';
+    const origName = isEditing
+      ? normalizeStudentNameForCompare(
+          editingStudent?.full_name ||
+            editingStudent?.nombre ||
+            `${editingStudent?.profile_data?.nombres || ''} ${editingStudent?.profile_data?.apellidos || ''}`
+        )
+      : '';
+
     const duplicate = findDuplicateStudent(
       existingStudents,
       {
@@ -189,7 +206,11 @@ export default function AulaStudentModal({
         apellidos: form.apellidos,
         numeroIdentificacion: form.numeroIdentificacion
       },
-      { excludeId: editingStudent?.id || null }
+      {
+        excludeId: editingStudent?.id || null,
+        checkDocument: !isEditing || candidateDoc !== origDoc,
+        checkName: !isEditing || candidateName !== origName
+      }
     );
     if (duplicate) {
       setErrorMsg(duplicate.message);

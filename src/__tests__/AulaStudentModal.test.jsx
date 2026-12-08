@@ -226,4 +226,57 @@ describe('AulaStudentModal', () => {
       })
     ).toBeNull();
   });
+
+  it('permite editar otros campos de un estudiante existente aunque haya un registro legado con el mismo nombre en otra área', async () => {
+    const onSave = vi.fn().mockResolvedValue({ id: 'stu-uni-1', area: 'university', full_name: 'alex miguel bello doria' });
+    const editingStudent = {
+      id: 'stu-uni-1',
+      area: 'university',
+      full_name: 'alex miguel bello doria',
+      document_number: '123456789',
+      profile_data: {
+        nombres: 'alex miguel',
+        apellidos: 'bello doria',
+        numeroIdentificacion: '123456789',
+        edad: '30',
+        universidad: 'cartagena',
+        facultad: 'ingenieria',
+        programaAcademico: 'ingenieria de software',
+        semestre: '6° Semestre',
+        modalidad: 'Virtual',
+        materias: [{ id: 'm1', asignatura: 'ciencia de datos 2', objetivos: '', barreras: '', ajustes: '', evaluacion: '' }]
+      }
+    };
+    const existingStudents = [
+      editingStudent,
+      {
+        id: 'stu-col-legacy',
+        area: 'school',
+        full_name: 'alex miguel bello doria',
+        document_number: ''
+      }
+    ];
+
+    render(
+      <AulaStudentModal
+        isOpen={true}
+        onClose={vi.fn()}
+        editingStudent={editingStudent}
+        existingStudents={existingStudents}
+        onSave={onSave}
+      />
+    );
+
+    fireEvent.change(screen.getByLabelText(/Edad/i), { target: { value: '31' } });
+    fireEvent.click(screen.getByRole('button', { name: /Siguiente/i }));
+
+    // Debe avanzar al Paso 2 sin marcar falso duplicado
+    expect(screen.queryByText(/ya está registrado/i)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Guardar Cambios/i }));
+
+    await waitFor(() => {
+      expect(onSave).toHaveBeenCalledTimes(1);
+    });
+    expect(onSave.mock.calls[0][1]).toEqual(editingStudent);
+  });
 });

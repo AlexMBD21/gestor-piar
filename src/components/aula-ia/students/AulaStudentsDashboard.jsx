@@ -721,12 +721,16 @@ export default function AulaStudentsDashboard({
                           icon: 'edit',
                           onClick: () => onOpenEdit(student, 1)
                         },
-                        {
-                          id: 'edit-subjects',
-                          label: isUniversity ? 'Editar cursos' : 'Perfil de aprendizaje',
-                          icon: isUniversity ? 'menu_book' : 'psychology',
-                          onClick: () => onOpenEdit(student, 2)
-                        },
+                        ...(isUniversity
+                          ? [
+                              {
+                                id: 'edit-subjects',
+                                label: 'Editar cursos',
+                                icon: 'menu_book',
+                                onClick: () => onOpenEdit(student, 2)
+                              }
+                            ]
+                          : []),
                         ...(typeof onOpenAccess === 'function'
                           ? [
                               {

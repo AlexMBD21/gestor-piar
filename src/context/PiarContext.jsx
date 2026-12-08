@@ -9,7 +9,9 @@ import {
   buildStudentPayload,
   getStudentArea,
   buildDefaultPeriodLabel,
-  findDuplicateStudent
+  findDuplicateStudent,
+  normalizeStudentNameForCompare,
+  normalizeStudentDocumentForCompare
 } from '../lib/studentUtils';
 import {
   createPiarFromStudent,
@@ -632,7 +634,22 @@ export function PiarProvider({ children }) {
     const preservedArea = existingStudent ? getStudentArea(existingStudent) : getStudentArea(formState);
     const payload = buildStudentPayload(preservedArea, formState, existingStudent);
 
-    const duplicate = findDuplicateStudent(studentsRef.current, payload, { excludeId: studentId });
+    const origDoc = existingStudent
+      ? normalizeStudentDocumentForCompare(
+          existingStudent.document_number ?? existingStudent.profile_data?.numeroIdentificacion ?? ''
+        )
+      : '';
+    const origName = existingStudent
+      ? normalizeStudentNameForCompare(existingStudent.full_name || existingStudent.nombre || '')
+      : '';
+    const nextDoc = normalizeStudentDocumentForCompare(payload.document_number);
+    const nextName = normalizeStudentNameForCompare(payload.full_name);
+
+    const duplicate = findDuplicateStudent(studentsRef.current, payload, {
+      excludeId: studentId,
+      checkDocument: nextDoc !== origDoc,
+      checkName: nextName !== origName
+    });
     if (duplicate) {
       return {
         error: {

@@ -368,7 +368,11 @@ export function normalizeStudentDocumentForCompare(rawDoc = '') {
  * @param {{ excludeId?: string | null }} [options]
  * @returns {{ reason: 'document' | 'name', existing: object, message: string } | null}
  */
-export function findDuplicateStudent(existingStudents = [], candidate = {}, { excludeId = null } = {}) {
+export function findDuplicateStudent(
+  existingStudents = [],
+  candidate = {},
+  { excludeId = null, checkDocument = true, checkName = true } = {}
+) {
   if (!Array.isArray(existingStudents) || existingStudents.length === 0 || !candidate) {
     return null;
   }
@@ -386,7 +390,7 @@ export function findDuplicateStudent(existingStudents = [], candidate = {}, { ex
   const candidateName = normalizeStudentNameForCompare(candidateRawName);
 
   // 1. Coincidencia exacta por documento (prioridad alta, aplica en Colegio y Universidad)
-  if (candidateDoc) {
+  if (checkDocument && candidateDoc) {
     const byDoc = existingStudents.find((s) => {
       if (!s || (excludeId && s.id === excludeId)) return false;
       const existingDoc = normalizeStudentDocumentForCompare(
@@ -407,7 +411,7 @@ export function findDuplicateStudent(existingStudents = [], candidate = {}, { ex
   }
 
   // 2. Coincidencia por nombre completo normalizado (salvo que ambos tengan documentos distintos verificados)
-  if (candidateName) {
+  if (checkName && candidateName) {
     const byName = existingStudents.find((s) => {
       if (!s || (excludeId && s.id === excludeId)) return false;
       const existingName = normalizeStudentNameForCompare(
