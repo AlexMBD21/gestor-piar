@@ -31,13 +31,13 @@ function loadSavedTab(isSuperAdmin) {
   try {
     const saved = window.sessionStorage.getItem('piar_active_tab');
     if (saved && VALID_TABS.has(saved)) {
-      if (saved === 'tab-admin' && !isSuperAdmin) return 'tab-dashboard';
+      if (saved === 'tab-admin' && !isSuperAdmin) return 'tab-aula-ia';
       return saved;
     }
   } catch {
     // Ignorar restricciones de almacenamiento
   }
-  return 'tab-dashboard';
+  return 'tab-aula-ia';
 }
 
 function loadSavedIaSubTab() {
@@ -47,7 +47,7 @@ function loadSavedIaSubTab() {
   } catch {
     // Ignorar restricciones de almacenamiento
   }
-  return 'ia-studio';
+  return 'ia-university';
 }
 
 export default function AppPage() {

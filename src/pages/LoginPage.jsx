@@ -44,6 +44,8 @@ export default function LoginPage() {
       const savedDark = localStorage.getItem('piar_dark_mode') === 'true';
       document.body.classList.toggle('dark-mode', savedDark);
       sessionStorage.removeItem('piar_student_logout_reason');
+      sessionStorage.removeItem('piar_active_tab');
+      sessionStorage.removeItem('piar_active_ia_subtab');
     } catch {
       // Ignorar restricciones de almacenamiento
     }
