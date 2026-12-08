@@ -198,18 +198,35 @@ export default function StudentAccessModal({
       ) : (
         <form onSubmit={handleSubmit} className="student-drawer-form">
           <div className="student-drawer-body" style={{ gap: '14px' }}>
-            {/* Resumen compacto del estudiante */}
-            <div className="student-drawer-preview student-drawer-stagger" style={{ '--stagger-i': 0 }}>
-              <span className="student-drawer-preview-avatar has-initials" aria-hidden="true">
-                {studentName.slice(0, 2).toUpperCase()}
-              </span>
-              <div className="student-drawer-preview-info">
-                <strong>{studentName}</strong>
-                <span className="student-drawer-preview-sub">
-                  {isActive ? 'Cuenta activa en el portal' : 'Acceso pausado'}
+            {/* Ficha editorial del estudiante (sin ícono redundante, nombre completo y estado claro) */}
+            <div className="aia-access-student-card student-drawer-stagger" style={{ '--stagger-i': 0 }}>
+              <div className="aia-access-student-card-top">
+                <span className="aia-access-student-area">
+                  {isUniversity ? 'Estudiante · Universidad' : 'Estudiante · Colegio'}
+                </span>
+                <span
+                  className={`aia-access-status-pill ${
+                    !hasExisting
+                      ? 'is-unassigned'
+                      : isActive
+                        ? 'is-active'
+                        : 'is-paused'
+                  }`}
+                >
+                  <span className="aia-access-status-dot" aria-hidden="true" />
+                  <span>
+                    {!hasExisting
+                      ? 'Sin acceso'
+                      : isActive
+                        ? 'Cuenta activa'
+                        : 'Acceso pausado'}
+                  </span>
                 </span>
               </div>
-              <span className="student-drawer-preview-grade has-value">{gradeLabel}</span>
+              <strong className="aia-access-student-name">{studentName}</strong>
+              {gradeLabel && (
+                <div className="aia-access-student-meta">{gradeLabel}</div>
+              )}
             </div>
 
             <div className="aia-access-field student-drawer-stagger" style={{ '--stagger-i': 1 }}>
