@@ -261,27 +261,76 @@ export function buildDefaultYoutubeVideo(subject = '', topic = '') {
 }
 
 /**
- * Extrae el perfil psicopedagógico en modo 100% SOLO LECTURA desde el expediente PIAR
- * o desde el perfil Universitario registrado en Aula IA. Nunca muta el objeto original.
+ * Lee un campo de un ajuste razonable (objetivos, barreras, ajustes, evaluacion, trimestre)
+ * desde el nivel superior y, si está vacío, concatena los valores no vacíos de `trimestres[]`.
  */
-export function extractStudentPedagogicalProfile(piar) {
+function readAjusteField(ajusteItem, fieldName) {
+  if (!ajusteItem || typeof ajusteItem !== 'object') return '';
+  const directRaw =
+    fieldName === 'barreras'
+      ? ajusteItem.barreras ?? ajusteItem.bareras
+      : ajusteItem[fieldName];
+  const direct = typeof directRaw === 'string' ? directRaw.trim() : '';
+  if (direct) return direct;
+
+  if (Array.isArray(ajusteItem.trimestres) && ajusteItem.trimestres.length > 0) {
+    return ajusteItem.trimestres
+      .map((t) => {
+        if (!t || typeof t !== 'object') return '';
+        const val = fieldName === 'barreras' ? t.barreras ?? t.bareras : t[fieldName];
+        return typeof val === 'string' ? val.trim() : '';
+      })
+      .filter(Boolean)
+      .join(' | ');
+  }
+
+  return '';
+}
+
+/**
+ * Extrae el perfil psicopedagógico en modo 100% SOLO LECTURA desde un registro de `public.students`
+ * (opcionalmente enriquecido con su último PIAR activo) o desde un registro legado de `public.piars`.
+ * Nunca muta los objetos originales.
+ */
+export function extractStudentPedagogicalProfile(studentOrRecord, latestPiar = null) {
+  const piar = studentOrRecord || {};
   const data = piar?.data || {};
+  const latestPiarData = latestPiar?.data || {};
 
   if (isUniversityStudent(piar)) {
-    const up = data.universityProfile || {};
+    const up =
+      (piar?.profile_data && typeof piar.profile_data === 'object' ? piar.profile_data : null) ||
+      data.universityProfile ||
+      {};
+    const piarAnexo1 = latestPiarData?.anexo1 || data?.anexo1 || {};
+    const piarAnexo2 = latestPiarData?.anexo2 || data?.anexo2 || {};
+    const piarAnexo3 = latestPiarData?.anexo3 || data?.anexo3 || {};
+
     const nombreCompleto =
+      piar?.full_name ||
       piar?.nombre ||
       data?.estudianteNombre ||
       `${up.nombres || ''} ${up.apellidos || ''}`.trim() ||
       'Estudiante Universitario';
-    const edad = up.edad || '20';
-    const facultad = up.facultad?.trim() || '';
+    const edad = up.edad || piarAnexo1?.estudiante?.edad || '20';
+    const facultad = up.facultad?.trim() || piarAnexo2?.general?.sede?.trim() || '';
     const programaAcademico = up.programaAcademico?.trim() || 'Programa Universitario';
     const semestre = up.semestre?.trim() || '1° Semestre';
-    const modalidad = up.modalidad?.trim() || 'Presencial';
-    const grado = piar?.grado || buildUniversityGradeLabel(semestre, programaAcademico);
-    const numeroIdentificacion = up.numeroIdentificacion || '';
-    const institucionEducativa = up.universidad?.trim() || 'Institución de Educación Superior';
+    const modalidad = up.modalidad?.trim() || piarAnexo2?.general?.jornada?.trim() || 'Presencial';
+    const grado =
+      piar?.academic_label ||
+      piar?.grado ||
+      buildUniversityGradeLabel(semestre, programaAcademico);
+    const numeroIdentificacion =
+      piar?.document_number ||
+      up.numeroIdentificacion ||
+      piarAnexo1?.estudiante?.numeroIdentificacion ||
+      '';
+    const institucionEducativa =
+      up.universidad?.trim() ||
+      piarAnexo1?.institucion?.nombreIE?.trim() ||
+      piarAnexo2?.general?.institucion?.trim() ||
+      'Institución de Educación Superior';
 
     const estiloAprendizaje =
       up.estiloAprendizaje?.trim() ||
@@ -292,69 +341,99 @@ export function extractStudentPedagogicalProfile(piar) {
       up.necesidadesApoyo?.trim() ||
       'Requiere estructuración clara de contenidos densos, ejemplos aplicados y retroalimentación oportuna.';
     const compromisosAula =
+      piarAnexo3?.compromisosAula?.trim() ||
       up.acuerdosAcompanamiento?.trim() ||
       'Acompañamiento docente con rúbricas claras, recursos multimedia y evaluación formativa.';
 
+    const piarCaracteristicas = piarAnexo2?.caracteristicasEstudiante?.trim() || '';
     const caracteristicas = [
       `Programa: ${programaAcademico} (${semestre} · ${modalidad}).`,
       up.estiloAprendizaje?.trim() ? `Estilo de aprendizaje: ${up.estiloAprendizaje.trim()}.` : '',
       up.fortalezas?.trim() ? `Fortalezas: ${up.fortalezas.trim()}.` : '',
-      up.necesidadesApoyo?.trim() ? `Necesidades de apoyo: ${up.necesidadesApoyo.trim()}.` : ''
+      up.necesidadesApoyo?.trim() ? `Necesidades de apoyo: ${up.necesidadesApoyo.trim()}.` : '',
+      piarCaracteristicas
     ]
       .filter(Boolean)
       .join(' ');
 
-    const ajustesPorArea = Array.isArray(up.materias)
-      ? up.materias
-          .filter((m) => m?.asignatura?.trim())
-          .map((m) => {
-            const asignaturaName = m.asignatura.trim();
-            const objetivosText =
-              m.objetivos?.trim() ||
-              `Dominar los conceptos fundamentales y aplicaciones prácticas de ${asignaturaName}.`;
-            const barrerasText =
-              m.barreras?.trim() ||
-              necesidadesApoyo;
-            const ajustesText =
-              m.ajustes?.trim() ||
-              'Síntesis conceptual estructurada, cápsulas de audio y casos prácticos guiados (DUA universitario).';
-            const evaluacionText =
-              m.evaluacion?.trim() ||
-              'Evaluación formativa por casos aplicados con retroalimentación argumentada.';
+    const rawSubjects =
+      Array.isArray(up.materias) && up.materias.some((m) => m?.asignatura?.trim())
+        ? up.materias
+        : Array.isArray(piarAnexo2?.ajustesRazonables)
+          ? piarAnexo2.ajustesRazonables.map((a) => ({
+              asignatura: a?.asignatura || a?.area || '',
+              objetivos: readAjusteField(a, 'objetivos'),
+              barreras: readAjusteField(a, 'barreras'),
+              ajustes: readAjusteField(a, 'ajustes'),
+              evaluacion: readAjusteField(a, 'evaluacion')
+            }))
+          : [];
 
-            const lowerB = `${barrerasText} ${necesidadesApoyo} ${estiloAprendizaje}`.toLowerCase();
-            let carenciaInferida = 'Organización Conceptual y Aplicación Práctica (Perfil Universitario)';
-            if (lowerB.includes('atención') || lowerB.includes('tdah') || lowerB.includes('concentra') || lowerB.includes('distra')) {
-              carenciaInferida = 'Atención Sostenida y Gestión de Carga Cognitiva (Perfil Universitario)';
-            } else if (lowerB.includes('lect') || lowerB.includes('escri') || lowerB.includes('redac') || lowerB.includes('text')) {
-              carenciaInferida = 'Comprensión de Lectura Académica y Síntesis (Perfil Universitario)';
-            } else if (lowerB.includes('matem') || lowerB.includes('cálcul') || lowerB.includes('algorit') || lowerB.includes('lógic')) {
-              carenciaInferida = 'Razonamiento Formal y Secuenciación de Procedimientos (Perfil Universitario)';
-            }
+    const ajustesPorArea = rawSubjects
+      .filter((m) => m?.asignatura?.trim())
+      .map((m) => {
+        const asignaturaName = m.asignatura.trim();
+        const objetivosText =
+          m.objetivos?.trim() ||
+          `Dominar los conceptos fundamentales y aplicaciones prácticas de ${asignaturaName}.`;
+        const barrerasText = m.barreras?.trim() || necesidadesApoyo;
+        const ajustesText =
+          m.ajustes?.trim() ||
+          'Síntesis conceptual estructurada, cápsulas de audio y casos prácticos guiados (DUA universitario).';
+        const evaluacionText =
+          m.evaluacion?.trim() ||
+          'Evaluación formativa por casos aplicados con retroalimentación argumentada.';
 
-            return {
-              area: asignaturaName,
-              asignatura: asignaturaName,
-              trimestre: semestre,
-              docente: 'Docente Universitario',
-              objetivos: objetivosText,
-              barreras: barrerasText,
-              ajustes: ajustesText,
-              evaluacion: evaluacionText,
-              carenciaDetectadaPorIa: carenciaInferida,
-              temaExtraidoPorIa: objetivosText.replace(/\.$/, '')
-            };
-          })
+        const lowerB = `${barrerasText} ${necesidadesApoyo} ${estiloAprendizaje}`.toLowerCase();
+        let carenciaInferida = 'Organización Conceptual y Aplicación Práctica (Perfil Universitario)';
+        if (lowerB.includes('atención') || lowerB.includes('tdah') || lowerB.includes('concentra') || lowerB.includes('distra')) {
+          carenciaInferida = 'Atención Sostenida y Gestión de Carga Cognitiva (Perfil Universitario)';
+        } else if (lowerB.includes('lect') || lowerB.includes('escri') || lowerB.includes('redac') || lowerB.includes('text')) {
+          carenciaInferida = 'Comprensión de Lectura Académica y Síntesis (Perfil Universitario)';
+        } else if (lowerB.includes('matem') || lowerB.includes('cálcul') || lowerB.includes('algorit') || lowerB.includes('lógic')) {
+          carenciaInferida = 'Razonamiento Formal y Secuenciación de Procedimientos (Perfil Universitario)';
+        }
+
+        return {
+          area: asignaturaName,
+          asignatura: asignaturaName,
+          trimestre: semestre,
+          docente: 'Docente Universitario',
+          objetivos: objetivosText,
+          barreras: barrerasText,
+          ajustes: ajustesText,
+          evaluacion: evaluacionText,
+          carenciaDetectadaPorIa: carenciaInferida,
+          temaExtraidoPorIa: objetivosText.replace(/\.$/, '')
+        };
+      });
+
+    const pmiRecomendaciones = Array.isArray(piarAnexo2?.pmiRecomendaciones)
+      ? piarAnexo2.pmiRecomendaciones
+          .filter((r) => r?.acciones?.trim() || r?.estrategias?.trim())
+          .map((r) => ({
+            actor: r.actor || 'Actor Universitario',
+            acciones: r.acciones?.trim() || '',
+            estrategias: r.estrategias?.trim() || ''
+          }))
       : [];
 
+    const saludUni = piarAnexo1?.salud || {};
+    const diagnosticoSalud =
+      saludUni.diagnosticoMedico === 'SI' && saludUni.diagnosticoCual
+        ? saludUni.diagnosticoCual
+        : necesidadesApoyo;
+
     let filledSignals = 0;
-    const hasIdentity = Boolean(up.nombres?.trim() || up.apellidos?.trim() || up.numeroIdentificacion?.trim());
+    const hasIdentity = Boolean(
+      up.nombres?.trim() || up.apellidos?.trim() || numeroIdentificacion?.trim()
+    );
     const hasAcademic = Boolean(up.programaAcademico?.trim() && up.semestre?.trim());
     const hasInstitution = Boolean(up.universidad?.trim());
-    const hasLearningProfile = Boolean(up.estiloAprendizaje?.trim() || up.fortalezas?.trim());
-    const hasSupportNeeds = Boolean(up.necesidadesApoyo?.trim());
+    const hasLearningProfile = Boolean(up.estiloAprendizaje?.trim() || up.fortalezas?.trim() || piarCaracteristicas);
+    const hasSupportNeeds = Boolean(up.necesidadesApoyo?.trim() || (saludUni.diagnosticoMedico === 'SI' && saludUni.diagnosticoCual));
     const hasAreas = ajustesPorArea.length > 0;
-    const hasAgreements = Boolean(up.acuerdosAcompanamiento?.trim());
+    const hasAgreements = Boolean(up.acuerdosAcompanamiento?.trim() || piarAnexo3?.compromisosAula?.trim());
 
     if (hasIdentity) filledSignals += 2;
     if (hasAcademic) filledSignals += 2;
@@ -368,6 +447,8 @@ export function extractStudentPedagogicalProfile(piar) {
 
     return {
       piarId: piar?.id || 'uni-demo',
+      studentId: piar?.id || null,
+      studentArea: 'university',
       isUniversity: true,
       studentOrigin: 'university',
       nombreCompleto,
@@ -380,8 +461,8 @@ export function extractStudentPedagogicalProfile(piar) {
       modalidad,
       numeroIdentificacion,
       institucionEducativa,
-      docentesEquipo: 'Docente Universitario · Aula IA',
-      diagnosticoSalud: necesidadesApoyo,
+      docentesEquipo: piarAnexo2?.general?.docentesElaboran || 'Docente Universitario · Aula IA',
+      diagnosticoSalud,
       tratamientoMedico: 'No aplica (Perfil Universitario)',
       terapiasActivas: [],
       productosApoyo: estiloAprendizaje,
@@ -393,7 +474,7 @@ export function extractStudentPedagogicalProfile(piar) {
       necesidadesApoyo,
       caracteristicas,
       ajustesPorArea,
-      pmiRecomendaciones: [],
+      pmiRecomendaciones,
       compromisosAula,
       actividadesHogar: [],
       contextCompleteness,
@@ -404,35 +485,51 @@ export function extractStudentPedagogicalProfile(piar) {
         hasFamilyOrHistory: hasAcademic,
         hasCharacteristics: hasLearningProfile || hasSupportNeeds,
         hasAreas,
-        hasPmi: false,
+        hasPmi: pmiRecomendaciones.length > 0,
         hasAgreements
       }
     };
   }
 
-  const gen1 = data?.anexo1?.general || {};
-  const est = data?.anexo1?.estudiante || {};
-  const salud = data?.anexo1?.salud || {};
-  const hogar = data?.anexo1?.hogar || {};
-  const trayectoria = data?.anexo1?.trayectoria || {};
-  const inst1 = data?.anexo1?.institucion || {};
-  const anexo2 = data?.anexo2 || {};
-  const anexo3 = data?.anexo3 || {};
+  const profileData =
+    piar?.profile_data && typeof piar.profile_data === 'object' ? piar.profile_data : {};
+  const sourcePiarData = latestPiar?.data || data || {};
+
+  const gen1 = sourcePiarData?.anexo1?.general || {};
+  const est = sourcePiarData?.anexo1?.estudiante || {};
+  const salud = sourcePiarData?.anexo1?.salud || {};
+  const hogar = sourcePiarData?.anexo1?.hogar || {};
+  const trayectoria = sourcePiarData?.anexo1?.trayectoria || {};
+  const inst1 = sourcePiarData?.anexo1?.institucion || {};
+  const anexo2 = sourcePiarData?.anexo2 || {};
+  const anexo3 = sourcePiarData?.anexo3 || {};
 
   const nombreCompleto =
+    piar?.full_name ||
     piar?.nombre ||
     data?.estudianteNombre ||
-    `${est.nombres || ''} ${est.apellidos || ''}`.trim() ||
+    `${profileData.nombres || est.nombres || ''} ${profileData.apellidos || est.apellidos || ''}`.trim() ||
     'Estudiante';
 
-  const edad = est.edad || '12';
-  const grado = piar?.grado || est.gradoAspirado || anexo2?.general?.grado || 'Secundaria';
-  const numeroIdentificacion = est.numeroIdentificacion || '1000000000';
+  const edad = est.edad || profileData.edad || '12';
+  const grado =
+    piar?.academic_label ||
+    piar?.grado ||
+    profileData.grado ||
+    est.gradoAspirado ||
+    anexo2?.general?.grado ||
+    'Secundaria';
+  const numeroIdentificacion =
+    piar?.document_number ||
+    est.numeroIdentificacion ||
+    profileData.numeroIdentificacion ||
+    '1000000000';
 
   const diagnosticoSalud =
     salud.diagnosticoMedico === 'SI' && salud.diagnosticoCual
       ? salud.diagnosticoCual
-      : 'Ritmo y estilo de aprendizaje particular en observación pedagógica';
+      : profileData.necesidadesApoyo?.trim() ||
+        'Ritmo y estilo de aprendizaje particular en observación pedagógica';
 
   const tratamientoMedico =
     salud.tratamientoMedico === 'SI' && salud.tratamientoCual
@@ -446,58 +543,91 @@ export function extractStudentPedagogicalProfile(piar) {
   const productosApoyo =
     salud.productosApoyo === 'SI' && salud.productosApoyoCuales
       ? salud.productosApoyoCuales
-      : 'Apoyos visuales y tecnológicos en aula';
+      : profileData.estiloAprendizaje?.trim() || 'Apoyos visuales y tecnológicos en aula';
+
+  const profileCharacteristics = [
+    profileData.estiloAprendizaje?.trim() ? `Estilo de aprendizaje: ${profileData.estiloAprendizaje.trim()}.` : '',
+    profileData.fortalezas?.trim() ? `Fortalezas: ${profileData.fortalezas.trim()}.` : '',
+    profileData.necesidadesApoyo?.trim() ? `Necesidades de apoyo: ${profileData.necesidadesApoyo.trim()}.` : ''
+  ]
+    .filter(Boolean)
+    .join(' ');
 
   const caracteristicas =
     anexo2.caracteristicasEstudiante?.trim() ||
+    profileCharacteristics ||
     'Estudiante receptivo a explicaciones visuales y ejemplos concretos conectados con su cotidianidad. Requiere fragmentación de instrucciones extensas en pasos cortos y verificables.';
 
-  const ajustesPorArea = Array.isArray(anexo2.ajustesRazonables)
-    ? anexo2.ajustesRazonables
-        .filter((a) => a?.area || a?.barreras || a?.ajustes || a?.objetivos)
-        .map((a) => {
-          const areaName = a.area || 'General';
-          const asignaturaName = a.asignatura || areaName;
-          const trimestreName = a.trimestre || 'Primer Trimestre';
-          const docenteArea = a.docente || anexo2?.general?.docentesElaboran || 'Docente de Área';
-          const objetivosText =
-            a.objetivos?.trim() ||
-            `Alcanzar los desempeños esenciales de ${asignaturaName} con andamiaje visual y secuencial.`;
-          const barrerasText =
-            a.barreras?.trim() ||
-            'Sobrecarga en textos densos o instrucciones múltiples simultáneas.';
-          const ajustesText =
-            a.ajustes?.trim() ||
-            'Uso de organizadores gráficos, cápsulas de audio y evaluación segmentada.';
-          const evaluacionText =
-            a.evaluacion?.trim() ||
-            'Evaluación formativa por micro-retos con retroalimentación inmediata.';
+  const hasSchoolAjusteSignal = (a) =>
+    Boolean(
+      a?.area ||
+        a?.asignatura ||
+        readAjusteField(a, 'barreras') ||
+        readAjusteField(a, 'ajustes') ||
+        readAjusteField(a, 'objetivos') ||
+        readAjusteField(a, 'evaluacion')
+    );
 
-          // El Agente IA deduce automáticamente el tipo de carencia a partir de las barreras y características del PIAR
-          const lowerB = `${barrerasText} ${caracteristicas} ${diagnosticoSalud}`.toLowerCase();
-          let carenciaInferida = 'Metodológica (Secuenciación de pasos y organización ejecutiva)';
-          if (lowerB.includes('atención') || lowerB.includes('tdah') || lowerB.includes('distra') || lowerB.includes('larg')) {
-            carenciaInferida = 'Atención Sostenida y Memoria de Trabajo (Detectada en Anexo 1 y 2)';
-          } else if (lowerB.includes('escri') || lowerB.includes('lect') || lowerB.includes('text') || lowerB.includes('idea')) {
-            carenciaInferida = 'Procesamiento Lector y Estructuración de Ideas (Detectada en Anexo 2)';
-          } else if (lowerB.includes('impulsiv') || lowerB.includes('regla') || lowerB.includes('motiv')) {
-            carenciaInferida = 'Autorregulación y Control Ejecutivo Paso a Paso (Detectada en Anexo 2)';
-          }
+  const rawSchoolAjustes =
+    Array.isArray(anexo2.ajustesRazonables) &&
+    anexo2.ajustesRazonables.some(hasSchoolAjusteSignal)
+      ? anexo2.ajustesRazonables
+      : Array.isArray(profileData.materias)
+        ? profileData.materias.map((m) => ({
+            area: m?.asignatura || '',
+            asignatura: m?.asignatura || '',
+            objetivos: m?.objetivos || '',
+            barreras: m?.barreras || '',
+            ajustes: m?.ajustes || '',
+            evaluacion: m?.evaluacion || ''
+          }))
+        : [];
 
-          return {
-            area: areaName,
-            asignatura: asignaturaName,
-            trimestre: trimestreName,
-            docente: docenteArea,
-            objetivos: objetivosText,
-            barreras: barrerasText,
-            ajustes: ajustesText,
-            evaluacion: evaluacionText,
-            carenciaDetectadaPorIa: carenciaInferida,
-            temaExtraidoPorIa: objetivosText.replace(/\.$/, '')
-          };
-        })
-    : [];
+  const ajustesPorArea = rawSchoolAjustes
+    .filter(hasSchoolAjusteSignal)
+    .map((a) => {
+      const areaName = a.area || a.asignatura || 'General';
+      const asignaturaName = a.asignatura || areaName;
+      const trimestreName =
+        readAjusteField(a, 'trimestre') || 'Primer Trimestre';
+      const docenteArea = a.docente || anexo2?.general?.docentesElaboran || 'Docente de Área';
+      const objetivosText =
+        readAjusteField(a, 'objetivos') ||
+        `Alcanzar los desempeños esenciales de ${asignaturaName} con andamiaje visual y secuencial.`;
+      const barrerasText =
+        readAjusteField(a, 'barreras') ||
+        'Sobrecarga en textos densos o instrucciones múltiples simultáneas.';
+      const ajustesText =
+        readAjusteField(a, 'ajustes') ||
+        'Uso de organizadores gráficos, cápsulas de audio y evaluación segmentada.';
+      const evaluacionText =
+        readAjusteField(a, 'evaluacion') ||
+        'Evaluación formativa por micro-retos con retroalimentación inmediata.';
+
+      // El Agente IA deduce automáticamente el tipo de carencia a partir de las barreras y características del PIAR
+      const lowerB = `${barrerasText} ${caracteristicas} ${diagnosticoSalud}`.toLowerCase();
+      let carenciaInferida = 'Metodológica (Secuenciación de pasos y organización ejecutiva)';
+      if (lowerB.includes('atención') || lowerB.includes('tdah') || lowerB.includes('distra') || lowerB.includes('larg')) {
+        carenciaInferida = 'Atención Sostenida y Memoria de Trabajo (Detectada en Anexo 1 y 2)';
+      } else if (lowerB.includes('escri') || lowerB.includes('lect') || lowerB.includes('text') || lowerB.includes('idea')) {
+        carenciaInferida = 'Procesamiento Lector y Estructuración de Ideas (Detectada en Anexo 2)';
+      } else if (lowerB.includes('impulsiv') || lowerB.includes('regla') || lowerB.includes('motiv')) {
+        carenciaInferida = 'Autorregulación y Control Ejecutivo Paso a Paso (Detectada en Anexo 2)';
+      }
+
+      return {
+        area: areaName,
+        asignatura: asignaturaName,
+        trimestre: trimestreName,
+        docente: docenteArea,
+        objetivos: objetivosText,
+        barreras: barrerasText,
+        ajustes: ajustesText,
+        evaluacion: evaluacionText,
+        carenciaDetectadaPorIa: carenciaInferida,
+        temaExtraidoPorIa: objetivosText.replace(/\.$/, '')
+      };
+    });
 
   const pmiRecomendaciones = Array.isArray(anexo2.pmiRecomendaciones)
     ? anexo2.pmiRecomendaciones
@@ -511,6 +641,7 @@ export function extractStudentPedagogicalProfile(piar) {
 
   const compromisosAula =
     anexo3.compromisosAula?.trim() ||
+    profileData.acuerdosAcompanamiento?.trim() ||
     'Brindar instrucciones paso a paso, verificar comprensión y permitir apoyos multisensoriales.';
 
   const actividadesHogar = Array.isArray(anexo3.actividadesHogar)
@@ -518,28 +649,38 @@ export function extractStudentPedagogicalProfile(piar) {
     : [];
 
   const institucionEducativa =
-    inst1.nombreIE || anexo2?.general?.institucion || anexo3?.general?.institucionSede || 'Institución Educativa';
+    inst1.nombreIE ||
+    anexo2?.general?.institucion ||
+    anexo3?.general?.institucionSede ||
+    profileData.institucion ||
+    'Institución Educativa';
 
   const docentesEquipo =
     anexo2?.general?.docentesElaboran || anexo3?.general?.docentesEquipo || gen1.nombreDiligencia || 'Equipo Docente PIAR';
 
-  // Calcular nivel de mapeo de los 3 Anexos del PIAR
+  // Calcular nivel de mapeo de los 3 Anexos del PIAR / perfil escolar
   let filledSignals = 0;
-  const hasIdentity = Boolean(est.nombres || est.edad || est.numeroIdentificacion);
+  const hasIdentity = Boolean(
+    est.nombres || est.edad || est.numeroIdentificacion || profileData.nombres || piar?.full_name
+  );
   const hasHealthInfo = Boolean(
     (salud.diagnosticoMedico === 'SI' && salud.diagnosticoCual?.trim()) ||
       terapiasActivas.length > 0 ||
-      (salud.productosApoyo === 'SI' && salud.productosApoyoCuales?.trim())
+      (salud.productosApoyo === 'SI' && salud.productosApoyoCuales?.trim()) ||
+      profileData.necesidadesApoyo?.trim()
   );
   const hasFamilyOrHistory = Boolean(
     hogar.nombreCuidador?.trim() ||
       hogar.personasConQuienVive?.trim() ||
-      trayectoria.observaciones?.trim()
+      trayectoria.observaciones?.trim() ||
+      profileData.institucion?.trim()
   );
-  const hasCharacteristics = Boolean(anexo2.caracteristicasEstudiante?.trim());
+  const hasCharacteristics = Boolean(anexo2.caracteristicasEstudiante?.trim() || profileCharacteristics);
   const hasAreas = ajustesPorArea.length > 0;
   const hasPmi = pmiRecomendaciones.length > 0;
-  const hasAgreements = Boolean(anexo3.compromisosAula?.trim() || actividadesHogar.length > 0);
+  const hasAgreements = Boolean(
+    anexo3.compromisosAula?.trim() || actividadesHogar.length > 0 || profileData.acuerdosAcompanamiento?.trim()
+  );
 
   if (hasIdentity) filledSignals += 2;
   if (hasHealthInfo) filledSignals += 1;
@@ -553,6 +694,8 @@ export function extractStudentPedagogicalProfile(piar) {
 
   return {
     piarId: piar?.id || 'demo',
+    studentId: piar?.id || null,
+    studentArea: 'school',
     isUniversity: false,
     studentOrigin: 'piar',
     nombreCompleto,
@@ -595,15 +738,18 @@ export function extractStudentPedagogicalProfile(piar) {
  * Construye el prompt estructurado para Gemini API cruzando el perfil del PIAR con la evidencia de clase.
  */
 
-export function computePiarAnalysisFingerprint(piar) {
+export function computePiarAnalysisFingerprint(studentOrRecord, latestPiar = null) {
+  const piar = studentOrRecord || {};
   const data = piar?.data || {};
+  const latestData = latestPiar?.data || {};
   const payload = JSON.stringify({
-    studentOrigin: data?.studentOrigin || 'piar',
-    nombre: piar?.nombre || data?.estudianteNombre || '',
-    grado: piar?.grado || data?.grado || '',
-    anexo1: data?.anexo1 || null,
-    anexo2: data?.anexo2 || null,
-    anexo3: data?.anexo3 || null,
+    area: piar?.area || piar?.piar_type || data?.studentOrigin || 'piar',
+    nombre: piar?.full_name || piar?.nombre || data?.estudianteNombre || '',
+    grado: piar?.academic_label || piar?.grado || data?.grado || '',
+    profile_data: piar?.profile_data || null,
+    anexo1: latestData?.anexo1 || data?.anexo1 || null,
+    anexo2: latestData?.anexo2 || data?.anexo2 || null,
+    anexo3: latestData?.anexo3 || data?.anexo3 || null,
     universityProfile: data?.universityProfile || null
   });
   let hash = 2166136261;

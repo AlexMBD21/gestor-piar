@@ -1,3 +1,11 @@
+import {
+  STUDENT_AREAS,
+  getStudentArea,
+  buildAcademicLabel,
+  buildDefaultPeriodLabel,
+  extractStudentFormState
+} from './studentUtils';
+
 // Estructuras de datos para el formato PIAR
 export const PLantillasPIAR = {
   // Plantilla en blanco
@@ -357,4 +365,218 @@ export function escHtml(str) {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
+}
+
+const UNIVERSITY_PMI_ACTORS = [
+  'ESTUDIANTE (Autonomía y autorregulación)',
+  'DOCENTES',
+  'COORDINACIÓN DE PROGRAMA',
+  'BIENESTAR UNIVERSITARIO',
+  'PARES (Sus compañeros)'
+];
+
+function deepMergePlain(base, override) {
+  if (!override || typeof override !== 'object' || Array.isArray(override)) {
+    return base;
+  }
+  const result = { ...base };
+  Object.keys(override).forEach((key) => {
+    const baseVal = base[key];
+    const overVal = override[key];
+    if (overVal === undefined || overVal === null) {
+      return;
+    }
+    if (Array.isArray(overVal)) {
+      result[key] = JSON.parse(JSON.stringify(overVal));
+    } else if (
+      typeof overVal === 'object' &&
+      baseVal &&
+      typeof baseVal === 'object' &&
+      !Array.isArray(baseVal)
+    ) {
+      result[key] = deepMergePlain(baseVal, overVal);
+    } else {
+      result[key] = overVal;
+    }
+  });
+  return result;
+}
+
+/**
+ * Crea un nuevo expediente PIAR (Colegio o Universitario) a partir de un estudiante de `public.students`.
+ * Garantiza todas las claves base requeridas por PreviewTab.jsx (anexo1, anexo2, anexo3).
+ */
+export function createPiarFromStudent(student, { periodLabel } = {}) {
+  const area = getStudentArea(student);
+  const isUniversity = area === STUDENT_AREAS.UNIVERSITY;
+  const form = extractStudentFormState(student);
+  const today = new Date().toISOString().split('T')[0];
+
+  const fullName =
+    String(student?.full_name || student?.nombre || `${form.nombres} ${form.apellidos}`)
+      .replace(/\s+/g, ' ')
+      .trim() || (isUniversity ? 'Estudiante Universitario' : 'Estudiante');
+
+  const academicLabel =
+    String(student?.academic_label || '').trim() || buildAcademicLabel(area, form);
+
+  const resolvedPeriodLabel =
+    String(periodLabel || '').trim() || buildDefaultPeriodLabel(student);
+
+  const data = createBlankPiar(form.nombres || fullName, form.apellidos || '', academicLabel);
+  data.estudianteNombre = fullName;
+  data.grado = academicLabel;
+  data.sectionMetadata = {};
+
+  data.anexo1.general.fechaDiligenciamiento = today;
+  data.anexo1.estudiante.nombres = form.nombres || '';
+  data.anexo1.estudiante.apellidos = form.apellidos || '';
+  data.anexo1.estudiante.numeroIdentificacion = form.numeroIdentificacion || '';
+  data.anexo1.estudiante.edad = form.edad || '';
+  data.anexo1.estudiante.gradoAspirado = academicLabel;
+
+  data.anexo2.general.fechaElaboracion = today;
+  data.anexo2.general.grado = academicLabel;
+
+  data.anexo3.general.fecha = today;
+  data.anexo3.firmas.estudiante = fullName;
+
+  const profileNotes = [
+    form.estiloAprendizaje ? `Estilo de aprendizaje: ${form.estiloAprendizaje}.` : '',
+    form.fortalezas ? `Fortalezas: ${form.fortalezas}.` : '',
+    form.necesidadesApoyo ? `Necesidades de apoyo: ${form.necesidadesApoyo}.` : ''
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+  if (profileNotes) {
+    data.anexo2.caracteristicasEstudiante = profileNotes;
+  }
+  if (form.acuerdosAcompanamiento) {
+    data.anexo3.compromisosAula = form.acuerdosAcompanamiento;
+  }
+
+  const validMaterias = Array.isArray(form.materias)
+    ? form.materias.filter((m) => String(m?.asignatura || '').trim().length > 0)
+    : [];
+
+  if (isUniversity) {
+    data.anexo1.estudiante.tipoIdentificacion = 'CC';
+    data.anexo1.institucion.nombreIE = form.universidad || '';
+    data.anexo1.institucion.sede = form.facultad || '';
+    data.anexo2.general.institucion = form.universidad || '';
+    data.anexo2.general.sede = form.facultad || '';
+    data.anexo2.general.jornada = form.modalidad || 'Presencial';
+    data.anexo2.general.grado = academicLabel;
+    data.anexo3.general.institucionSede = [form.universidad, form.facultad]
+      .filter(Boolean)
+      .join(' - ');
+
+    data.anexo2.pmiRecomendaciones = UNIVERSITY_PMI_ACTORS.map((actor) => ({
+      actor,
+      acciones: '',
+      estrategias: ''
+    }));
+
+    if (validMaterias.length > 0) {
+      data.anexo2.ajustesRazonables = validMaterias.map((m, idx) => ({
+        id: m.id || `ar-uni-${idx + 1}`,
+        area: m.asignatura,
+        asignatura: m.asignatura,
+        trimestre: '1er Corte',
+        docente: '',
+        objetivos: m.objetivos || '',
+        barreras: m.barreras || '',
+        ajustes: m.ajustes || '',
+        evaluacion: m.evaluacion || ''
+      }));
+    }
+
+    data.universityContext = {
+      universidad: form.universidad || '',
+      facultad: form.facultad || '',
+      programaAcademico: form.programaAcademico || '',
+      semestre: form.semestre || '1° Semestre',
+      modalidad: form.modalidad || 'Presencial'
+    };
+  } else {
+    data.anexo1.institucion.nombreIE = form.institucion || '';
+    data.anexo1.institucion.sede = form.sede || '';
+    data.anexo2.general.institucion = form.institucion || '';
+    data.anexo2.general.sede = form.sede || '';
+    data.anexo2.general.jornada = form.jornada || 'Mañana';
+    data.anexo3.general.institucionSede = [form.institucion, form.sede]
+      .filter(Boolean)
+      .join(' - ');
+
+    if (validMaterias.length > 0) {
+      data.anexo2.ajustesRazonables = validMaterias.map((m, idx) => ({
+        id: m.id || `ar-sch-${idx + 1}`,
+        area: m.asignatura,
+        asignatura: m.asignatura,
+        trimestre: 'Primer Trimestre',
+        docente: '',
+        objetivos: m.objetivos || '',
+        barreras: m.barreras || '',
+        ajustes: m.ajustes || '',
+        evaluacion: m.evaluacion || ''
+      }));
+    }
+  }
+
+  return {
+    student_id: student?.id || null,
+    piar_type: area,
+    period_label: resolvedPeriodLabel,
+    status: 'active',
+    nombre: fullName,
+    grado: academicLabel,
+    diligenciado: false,
+    data
+  };
+}
+
+/**
+ * Clona un expediente PIAR previo para un nuevo periodo sin mutar `sourcePiar`,
+ * reiniciando `sectionMetadata`, actualizando fechas y preservando las claves base de PreviewTab.jsx.
+ */
+export function clonePiarForNewPeriod(sourcePiar, student, { periodLabel } = {}) {
+  const basePiar = createPiarFromStudent(student || sourcePiar, { periodLabel });
+  const sourceData = sourcePiar?.data && typeof sourcePiar.data === 'object' ? sourcePiar.data : {};
+  const today = new Date().toISOString().split('T')[0];
+
+  const clonedData = {
+    ...basePiar.data,
+    anexo1: deepMergePlain(basePiar.data.anexo1, sourceData.anexo1),
+    anexo2: deepMergePlain(basePiar.data.anexo2, sourceData.anexo2),
+    anexo3: deepMergePlain(basePiar.data.anexo3, sourceData.anexo3),
+    sectionMetadata: {}
+  };
+
+  if (sourceData.universityContext && typeof sourceData.universityContext === 'object') {
+    clonedData.universityContext = JSON.parse(JSON.stringify(sourceData.universityContext));
+  }
+
+  clonedData.id = `student-${Date.now()}`;
+  clonedData.estudianteNombre = basePiar.nombre;
+  clonedData.grado = basePiar.grado || sourcePiar?.grado || clonedData.grado || '';
+  clonedData.anexo1.general.fechaDiligenciamiento = today;
+  clonedData.anexo2.general.fechaElaboracion = today;
+  clonedData.anexo3.general.fecha = today;
+
+  // Asegurar que no se dupliquen llaves legadas de Aula IA en el nuevo PIAR
+  delete clonedData.aula_ia_packages;
+  delete clonedData.aula_ia_activity;
+  delete clonedData.aula_ia_piar_analysis;
+
+  return {
+    student_id: student?.id || sourcePiar?.student_id || null,
+    piar_type: getStudentArea(student || sourcePiar),
+    period_label: basePiar.period_label,
+    status: 'active',
+    nombre: basePiar.nombre,
+    grado: clonedData.grado,
+    diligenciado: false,
+    data: clonedData
+  };
 }

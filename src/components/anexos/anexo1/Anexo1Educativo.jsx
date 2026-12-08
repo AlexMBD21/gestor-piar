@@ -1,16 +1,35 @@
 import SignaturePad from '../../ui/SignaturePad';
+import CustomSelect from '../../ui/CustomSelect';
+import { usePiar } from '../../../context/PiarContext';
+import { isUniversityRecord, UNIVERSITY_MODALITIES } from '../../../lib/studentUtils';
 
-export default function Anexo1Educativo({ trayectoria, institucion, firmas, handleChange, handleFirmaChange }) {
+export default function Anexo1Educativo({
+  trayectoria,
+  institucion,
+  firmas,
+  handleChange,
+  handleFirmaChange,
+  isUniversityPiar
+}) {
+  const piarCtx = usePiar();
+  const activeStudent = piarCtx?.getActiveStudent?.() || null;
+  const isUniversity =
+    typeof isUniversityPiar === 'boolean'
+      ? isUniversityPiar
+      : activeStudent?.piar_type === 'university' || isUniversityRecord(activeStudent);
+
   return (
     <div className="card print-page">
       <div className="card-title-container">
         <h3 className="card-title">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M22 10v6M2 10l10-5 10 5-10 5z"></path><path d="M6 12v5c0 2 2 3 6 3s6-1 6-3v-5"></path></svg>
-          4. Entorno Educativo
+          {isUniversity ? '4. Entorno Universitario' : '4. Entorno Educativo'}
         </h3>
       </div>
 
-      <h5 className="section-subtitle" style={{ fontSize: '0.95rem' }}>Trayectoria Educativa</h5>
+      <h5 className="section-subtitle" style={{ fontSize: '0.95rem' }}>
+        {isUniversity ? 'Trayectoria Académica' : 'Trayectoria Educativa'}
+      </h5>
       
       <div className="form-group">
         <label>¿Ha estado vinculado a otra institución o modalidad inicial?</label>
@@ -34,18 +53,24 @@ export default function Anexo1Educativo({ trayectoria, institucion, firmas, hand
 
       <div className="form-grid-3">
         <div className="form-group col-span-2">
-          <label htmlFor="anexo1-trayectoria-ultimoGrado">Último grado cursado</label>
+          <label htmlFor="anexo1-trayectoria-ultimoGrado">
+            {isUniversity ? 'Programa y Semestre anterior / actual' : 'Último grado cursado'}
+          </label>
           <input
             type="text"
             id="anexo1-trayectoria-ultimoGrado"
             className="form-control"
-            placeholder="Ej. Noveno (9°)"
+            placeholder={
+              isUniversity ? 'Ej. Ingeniería de Software · 5° Semestre' : 'Ej. Noveno (9°)'
+            }
             value={trayectoria.ultimoGrado || ''}
             onChange={e => handleChange('trayectoria', 'ultimoGrado', e.target.value)}
           />
         </div>
         <div className="form-group">
-          <label>¿Aprobó el último grado?</label>
+          <label>
+            {isUniversity ? '¿Aprobó el último periodo / semestre?' : '¿Aprobó el último grado?'}
+          </label>
           <div className="options-group-horizontal">
             <div className={`radio-card ${trayectoria.aprobo === 'SI' ? 'selected' : ''}`} onClick={() => handleChange('trayectoria', 'aprobo', 'SI')}>Sí</div>
             <div className={`radio-card ${trayectoria.aprobo === 'NO' ? 'selected' : ''}`} onClick={() => handleChange('trayectoria', 'aprobo', 'NO')}>No</div>
@@ -54,11 +79,19 @@ export default function Anexo1Educativo({ trayectoria, institucion, firmas, hand
       </div>
 
       <div className="form-group">
-        <label htmlFor="anexo1-trayectoria-observaciones">Observaciones (Motivos del cambio o situación escolar)</label>
+        <label htmlFor="anexo1-trayectoria-observaciones">
+          {isUniversity
+            ? 'Observaciones (Trayectoria académica o modalidad)'
+            : 'Observaciones (Motivos del cambio o situación escolar)'}
+        </label>
         <textarea
           id="anexo1-trayectoria-observaciones"
           className="form-control"
-          placeholder="Detallar cualquier aspecto relevante de la trayectoria escolar"
+          placeholder={
+            isUniversity
+              ? 'Detallar aspectos relevantes de la trayectoria universitaria o apoyos previos'
+              : 'Detallar cualquier aspecto relevante de la trayectoria escolar'
+          }
           value={trayectoria.observaciones || ''}
           onChange={e => handleChange('trayectoria', 'observaciones', e.target.value)}
         />
@@ -107,31 +140,52 @@ export default function Anexo1Educativo({ trayectoria, institucion, firmas, hand
       </div>
 
       <hr className="section-divider" />
-      <h5 className="section-subtitle" style={{ fontSize: '0.95rem' }}>Información de la Institución Educativa Actual</h5>
+      <h5 className="section-subtitle" style={{ fontSize: '0.95rem' }}>
+        {isUniversity
+          ? 'Información de la Universidad / Institución de Educación Superior'
+          : 'Información de la Institución Educativa Actual'}
+      </h5>
       
       <div className="form-grid-2">
         <div className="form-group">
-          <label htmlFor="anexo1-institucion-nombreIE">Nombre de la Institución Educativa</label>
+          <label htmlFor="anexo1-institucion-nombreIE">
+            {isUniversity
+              ? 'Universidad / Institución de Educación Superior'
+              : 'Nombre de la Institución Educativa'}
+          </label>
           <input
             type="text"
             id="anexo1-institucion-nombreIE"
             className="form-control"
-            placeholder="Ej. I.E. El Vallejo"
+            placeholder={isUniversity ? 'Ej. Universidad de Córdoba' : 'Ej. I.E. El Vallejo'}
             value={institucion.nombreIE || ''}
             onChange={e => handleChange('institucion', 'nombreIE', e.target.value)}
           />
         </div>
         <div className="form-group">
-          <label htmlFor="anexo1-institucion-sede">Sede</label>
+          <label htmlFor="anexo1-institucion-sede">
+            {isUniversity ? 'Facultad / Sede / Campus' : 'Sede'}
+          </label>
           <input
             type="text"
             id="anexo1-institucion-sede"
             className="form-control"
-            placeholder="Sede"
+            placeholder={isUniversity ? 'Ej. Facultad de Ingeniería · Campus Principal' : 'Sede'}
             value={institucion.sede || ''}
             onChange={e => handleChange('institucion', 'sede', e.target.value)}
           />
         </div>
+        {isUniversity && (
+          <div className="form-group">
+            <label htmlFor="anexo1-institucion-modalidad">Modalidad</label>
+            <CustomSelect
+              id="anexo1-institucion-modalidad"
+              value={institucion.modalidad || 'Presencial'}
+              onChange={val => handleChange('institucion', 'modalidad', val)}
+              options={UNIVERSITY_MODALITIES.map(mod => ({ value: mod, label: mod }))}
+            />
+          </div>
+        )}
         <div className="form-group">
           <label htmlFor="anexo1-institucion-medioTransporte">Medio de transporte usado</label>
           <input

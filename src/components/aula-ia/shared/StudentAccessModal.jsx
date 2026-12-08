@@ -6,16 +6,30 @@ import {
   normalizeStudentDoc,
   saveStudentCredential
 } from '../../../lib/studentAccessService';
+import { isUniversityRecord } from '../../../lib/studentUtils';
 import RightDrawer from '../../ui/RightDrawer';
 
 export default function StudentAccessModal({
   isOpen,
   onClose,
+  student,
   studentPiar,
   profile,
   onSaved
 }) {
-  const defaultDoc = normalizeStudentDoc(profile?.numeroIdentificacion || '');
+  const targetStudent = student || studentPiar || null;
+  const studentId = targetStudent?.id || '';
+  const isUniversity = Boolean(profile?.isUniversity || isUniversityRecord(targetStudent));
+
+  const defaultDoc = normalizeStudentDoc(
+    profile?.numeroIdentificacion ||
+      targetStudent?.document_number ||
+      targetStudent?.profile_data?.numeroIdentificacion ||
+      targetStudent?.data?.universityProfile?.numeroIdentificacion ||
+      targetStudent?.data?.anexo1?.estudiante?.numeroIdentificacion ||
+      ''
+  );
+
   const [studentDoc, setStudentDoc] = useState(defaultDoc);
   const [accessPin, setAccessPin] = useState(() => generateRandomPin(4));
   const [isActive, setIsActive] = useState(true);
@@ -28,13 +42,13 @@ export default function StudentAccessModal({
   const copyTimerRef = useRef(null);
 
   useEffect(() => {
-    if (!isOpen || !studentPiar?.id) return undefined;
+    if (!isOpen || !studentId) return undefined;
     let active = true;
     setLoading(true);
     setFeedback(null);
     setCopied(false);
 
-    getStudentCredential(studentPiar.id).then((cred) => {
+    getStudentCredential(studentId).then((cred) => {
       if (!active) return;
       if (cred) {
         setHasExisting(true);
@@ -59,12 +73,32 @@ export default function StudentAccessModal({
         copyTimerRef.current = null;
       }
     };
-  }, [isOpen, studentPiar?.id, defaultDoc]);
+  }, [isOpen, studentId, defaultDoc]);
 
-  const studentName = profile?.nombreCompleto || studentPiar?.nombre || 'Estudiante';
-  const gradeLabel = profile?.isUniversity
-    ? profile?.grado || studentPiar?.grado || 'Universitario'
-    : `Grado ${profile?.grado || studentPiar?.grado || '—'}`;
+  const studentName =
+    profile?.nombreCompleto ||
+    targetStudent?.full_name ||
+    targetStudent?.nombre ||
+    [targetStudent?.profile_data?.nombres, targetStudent?.profile_data?.apellidos]
+      .filter(Boolean)
+      .join(' ')
+      .trim() ||
+    'Estudiante';
+
+  const rawGrade =
+    profile?.grado ||
+    targetStudent?.academic_label ||
+    targetStudent?.profile_data?.grado ||
+    targetStudent?.grado ||
+    '';
+
+  const gradeLabel = isUniversity
+    ? rawGrade || 'Universitario'
+    : rawGrade
+      ? /^grado\b/i.test(rawGrade) || /^transici[oó]n$/i.test(rawGrade)
+        ? rawGrade
+        : `Grado ${rawGrade}`
+      : 'Grado —';
 
   const handleCopyCredentials = async () => {
     if (!studentDoc || !accessPin) return;
@@ -93,23 +127,28 @@ export default function StudentAccessModal({
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!studentPiar?.id) return;
+    if (!studentId) return;
     setSaving(true);
     setFeedback(null);
 
     const result = await saveStudentCredential({
-      piarId: studentPiar.id,
+      studentId,
       studentDoc,
       accessPin,
       isActive,
       studentName,
-      studentGrade: profile?.grado || studentPiar.grado || ''
+      studentGrade: rawGrade,
+      studentArea: isUniversity ? 'university' : 'school'
     });
 
     setSaving(false);
 
     if (!result.ok) {
-      setFeedback({ type: 'error', text: result.error || 'No se pudo guardar el acceso.' });
+      setFeedback({
+        type: 'error',
+        code: result.code || null,
+        text: result.error || 'No se pudo guardar el acceso.'
+      });
       return;
     }
 
@@ -126,7 +165,7 @@ export default function StudentAccessModal({
 
   return (
     <RightDrawer
-      isOpen={Boolean(isOpen && studentPiar)}
+      isOpen={Boolean(isOpen && targetStudent)}
       onClose={onClose}
       titleId="aia-student-access-title"
       eyebrow="PORTAL ESTUDIANTE · AULA IA"
@@ -175,7 +214,7 @@ export default function StudentAccessModal({
 
             <div className="aia-access-field student-drawer-stagger" style={{ '--stagger-i': 1 }}>
               <label htmlFor="aia-access-doc">
-                {profile?.isUniversity
+                {isUniversity
                   ? 'Documento del estudiante (CC / TI)'
                   : 'Documento del estudiante (TI / RC)'}
               </label>
@@ -188,7 +227,11 @@ export default function StudentAccessModal({
                   type="text"
                   className="aia-access-input aia-tabular"
                   value={studentDoc}
-                  onChange={(e) => setStudentDoc(normalizeStudentDoc(e.target.value))}
+                  onChange={(e) => {
+                    setStudentDoc(normalizeStudentDoc(e.target.value));
+                    if (feedback?.code === 'DUPLICATE_DOC') setFeedback(null);
+                  }}
+                  aria-invalid={feedback?.code === 'DUPLICATE_DOC' ? 'true' : undefined}
                   placeholder="Ej. 1065987234"
                   required
                 />
@@ -267,7 +310,24 @@ export default function StudentAccessModal({
             )}
 
             {feedback && (
-              <div className={`aia-access-feedback ${feedback.type}`}>{feedback.text}</div>
+              <div
+                className={`aia-access-feedback ${feedback.type}`}
+                role={feedback.type === 'error' ? 'alert' : 'status'}
+                style={{ display: 'flex', alignItems: 'flex-start', gap: '8px' }}
+              >
+                <span
+                  className="material-symbols-outlined"
+                  aria-hidden="true"
+                  style={{ fontSize: '18px', flexShrink: 0, marginTop: '1px' }}
+                >
+                  {feedback.type === 'error'
+                    ? 'error'
+                    : feedback.type === 'warning'
+                      ? 'warning'
+                      : 'check_circle'}
+                </span>
+                <span>{feedback.text}</span>
+              </div>
             )}
           </div>
 

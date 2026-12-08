@@ -7,18 +7,21 @@ export const STUDENT_ACCESS_REVOKED_EVENT = 'piar-student-access-revoked';
 const STORAGE_PACKAGES_KEY = 'piar_aula_ia_packages_v3';
 const STORAGE_ACTIVITY_KEY = 'piar_aula_ia_activity_v3';
 
-export function getStudentAccessChannelName(piarId) {
-  return `student-access:${piarId}`;
+export const DUPLICATE_DOC_ERROR_MESSAGE =
+  'Este número de documento ya tiene acceso activo en otro estudiante (posiblemente en otra área). Desactiva o cambia el documento anterior antes de asignarlo aquí.';
+
+export function getStudentAccessChannelName(studentId) {
+  return `student-access:${studentId}`;
 }
 
 /**
  * Envía una señal Broadcast por Supabase Realtime para que cualquier sesión abierta
  * del estudiante revalide o cierre su acceso al instante.
  */
-function broadcastStudentAccessUpdate(piarId, payload) {
-  if (!piarId) return;
+function broadcastStudentAccessUpdate(studentId, payload) {
+  if (!studentId) return;
   try {
-    const channel = supabase.channel(getStudentAccessChannelName(piarId));
+    const channel = supabase.channel(getStudentAccessChannelName(studentId));
     let cleanedUp = false;
     const cleanup = () => {
       if (cleanedUp) return;
@@ -96,23 +99,37 @@ function isSupabaseMissingRelationOrRpc(error) {
   );
 }
 
+function isDuplicateDocError(error) {
+  const code = String(error?.code || '');
+  const msg = String(error?.message || '').toLowerCase();
+  const details = String(error?.details || '').toLowerCase();
+  return (
+    code === '23505' ||
+    msg.includes('duplicate key') ||
+    msg.includes('23505') ||
+    details.includes('already exists')
+  );
+}
+
 /**
- * Obtiene la credencial de acceso actual de un estudiante (Supabase con respaldo local).
+ * Obtiene la credencial de acceso actual de un estudiante por `student_id` (Supabase con respaldo local).
  */
-export async function getStudentCredential(piarId) {
-  if (!piarId) return null;
+export async function getStudentCredential(studentId) {
+  if (!studentId) return null;
   const localMap = readLocalCredentialsMap();
 
   try {
     const { data, error } = await supabase
       .from('student_access_credentials')
       .select('*')
-      .eq('piar_id', piarId)
+      .eq('student_id', studentId)
       .maybeSingle();
 
     if (!error && data) {
+      const resolvedId = data.student_id || data.piar_id || studentId;
       const normalized = {
-        piarId: data.piar_id,
+        studentId: resolvedId,
+        piarId: resolvedId,
         studentDoc: data.student_doc,
         accessPin: data.access_pin,
         isActive: Boolean(data.is_active),
@@ -120,32 +137,44 @@ export async function getStudentCredential(piarId) {
         updatedAt: data.updated_at || null,
         syncedCloud: true
       };
-      writeLocalCredentialsMap({ ...localMap, [piarId]: normalized });
+      writeLocalCredentialsMap({ ...localMap, [studentId]: normalized });
       return normalized;
     }
   } catch {
     // Usar respaldo local
   }
 
-  return localMap[piarId] || null;
+  const localEntry = localMap[studentId];
+  if (!localEntry) return null;
+  const resolvedLocalId = localEntry.studentId || localEntry.piarId || studentId;
+  return {
+    ...localEntry,
+    studentId: resolvedLocalId,
+    piarId: resolvedLocalId
+  };
 }
 
 /**
- * Crea o actualiza el acceso de un estudiante (Documento + PIN + estado activo).
+ * Crea o actualiza el acceso de un estudiante (Documento + PIN + estado activo) indexado por `student_id`.
+ * Acepta `studentId` o el alias retrocompatible `piarId`.
  */
 export async function saveStudentCredential({
+  studentId,
   piarId,
   studentDoc,
   accessPin,
   isActive = true,
   studentName = 'Estudiante',
-  studentGrade = ''
+  studentGrade = '',
+  studentArea = '',
+  updatedBy = null
 }) {
+  const targetId = studentId || piarId;
   const cleanDoc = normalizeStudentDoc(studentDoc);
   const cleanPin = normalizePin(accessPin);
 
-  if (!piarId) {
-    return { ok: false, error: 'No se encontró el expediente del estudiante.' };
+  if (!targetId) {
+    return { ok: false, error: 'No se encontró el registro del estudiante.' };
   }
   if (cleanDoc.length < 4) {
     return { ok: false, error: 'El número de documento debe tener al menos 4 caracteres.' };
@@ -159,25 +188,31 @@ export async function saveStudentCredential({
   let cloudWarning = null;
 
   try {
-    const { data: userData } = await supabase.auth.getUser();
+    let resolvedUpdatedBy = updatedBy || null;
+    if (!resolvedUpdatedBy && supabase.auth?.getUser) {
+      const { data: userData } = await supabase.auth.getUser();
+      resolvedUpdatedBy = userData?.user?.id || null;
+    }
+
     const { error } = await supabase.from('student_access_credentials').upsert(
       {
-        piar_id: piarId,
+        student_id: targetId,
         student_doc: cleanDoc,
         access_pin: cleanPin,
         is_active: Boolean(isActive),
-        updated_by: userData?.user?.id || null,
+        updated_by: resolvedUpdatedBy,
         updated_at: nowIso
       },
-      { onConflict: 'piar_id' }
+      { onConflict: 'student_id' }
     );
 
     if (!error) {
       syncedCloud = true;
-    } else if (error.code === '23505') {
+    } else if (isDuplicateDocError(error)) {
       return {
         ok: false,
-        error: 'Ese número de documento ya está asignado a otro estudiante.'
+        code: 'DUPLICATE_DOC',
+        error: DUPLICATE_DOC_ERROR_MESSAGE
       };
     } else if (isSupabaseMissingRelationOrRpc(error)) {
       cloudWarning =
@@ -191,20 +226,22 @@ export async function saveStudentCredential({
 
   const localMap = readLocalCredentialsMap();
   const record = {
-    piarId,
+    studentId: targetId,
+    piarId: targetId,
     studentDoc: cleanDoc,
     accessPin: cleanPin,
     isActive: Boolean(isActive),
     studentName,
     studentGrade,
-    lastLoginAt: localMap[piarId]?.lastLoginAt || null,
+    studentArea: studentArea || localMap[targetId]?.studentArea || 'school',
+    lastLoginAt: localMap[targetId]?.lastLoginAt || null,
     updatedAt: nowIso,
     syncedCloud
   };
-  writeLocalCredentialsMap({ ...localMap, [piarId]: record });
+  writeLocalCredentialsMap({ ...localMap, [targetId]: record });
 
   // Notificar en tiempo real a cualquier sesión abierta del estudiante (cierre inmediato si se pausó o cambió PIN)
-  broadcastStudentAccessUpdate(piarId, {
+  broadcastStudentAccessUpdate(targetId, {
     isActive: Boolean(isActive),
     studentDoc: cleanDoc,
     updatedAt: nowIso
@@ -215,10 +252,19 @@ export async function saveStudentCredential({
 
 /**
  * Autentica al estudiante por Documento + PIN y retorna sus paquetes publicados y actividad real.
+ * Soporta tanto `authenticateStudent({ documentNumber, accessPin })` como `authenticateStudent(doc, pin)`.
  */
-export async function authenticateStudent({ documentNumber, accessPin }) {
-  const cleanDoc = normalizeStudentDoc(documentNumber);
-  const cleanPin = normalizePin(accessPin);
+export async function authenticateStudent(docOrParams, maybePin) {
+  const isObjectArg = docOrParams !== null && typeof docOrParams === 'object';
+  const rawDoc = isObjectArg
+    ? docOrParams.documentNumber ?? docOrParams.doc ?? ''
+    : docOrParams;
+  const rawPin = isObjectArg
+    ? docOrParams.accessPin ?? docOrParams.pin ?? ''
+    : maybePin;
+
+  const cleanDoc = normalizeStudentDoc(rawDoc);
+  const cleanPin = normalizePin(rawPin);
 
   if (!cleanDoc) {
     return { data: null, error: { message: 'Ingresa tu número de documento de identidad.' } };
@@ -236,10 +282,17 @@ export async function authenticateStudent({ documentNumber, accessPin }) {
 
     if (!error && data && typeof data === 'object') {
       if (data.ok) {
+        const resolvedStudentId = data.student_id || data.piar_id || null;
+        const resolvedArea = data.student_area || 'school';
         return {
           data: {
             role: 'student',
-            piarId: data.piar_id,
+            student_id: resolvedStudentId,
+            piar_id: resolvedStudentId,
+            student_area: resolvedArea,
+            studentId: resolvedStudentId,
+            piarId: resolvedStudentId,
+            studentArea: resolvedArea,
             studentName: data.student_name || 'Estudiante',
             studentGrade: data.student_grade || '',
             studentDoc: data.student_doc || cleanDoc,
@@ -258,7 +311,6 @@ export async function authenticateStudent({ documentNumber, accessPin }) {
       }
 
       // Respuesta explícita del servidor (PIN incorrecto, desactivado o no encontrado)
-      // Si el docente acaba de crear la cuenta solo localmente sin correr migración, el bloque local solo corre si RPC no existe.
       return {
         data: null,
         error: {
@@ -313,14 +365,17 @@ export async function authenticateStudent({ documentNumber, accessPin }) {
     };
   }
 
+  const resolvedLocalId = matchedCred.studentId || matchedCred.piarId || null;
+  const resolvedLocalArea = matchedCred.studentArea || 'school';
+
   // Cargar paquetes publicados y actividad real desde localforage
   let publishedPackages = [];
   let activityMap = {};
   try {
     const storedPackages = (await localforage.getItem(STORAGE_PACKAGES_KEY)) || {};
     const storedActivity = (await localforage.getItem(STORAGE_ACTIVITY_KEY)) || {};
-    const studentPkgs = Array.isArray(storedPackages[matchedCred.piarId])
-      ? storedPackages[matchedCred.piarId]
+    const studentPkgs = Array.isArray(storedPackages[resolvedLocalId])
+      ? storedPackages[resolvedLocalId]
       : [];
     publishedPackages = studentPkgs.filter((p) => p?.status === 'published');
     publishedPackages.forEach((p) => {
@@ -335,7 +390,12 @@ export async function authenticateStudent({ documentNumber, accessPin }) {
   return {
     data: {
       role: 'student',
-      piarId: matchedCred.piarId,
+      student_id: resolvedLocalId,
+      piar_id: resolvedLocalId,
+      student_area: resolvedLocalArea,
+      studentId: resolvedLocalId,
+      piarId: resolvedLocalId,
+      studentArea: resolvedLocalArea,
       studentName: matchedCred.studentName || 'Estudiante',
       studentGrade: matchedCred.studentGrade || '',
       studentDoc: cleanDoc,
@@ -371,26 +431,26 @@ export async function syncStudentActivityToCloud({ studentDoc, accessPin, packag
 
 /**
  * Purga el caché local (credenciales, paquetes y actividad) y expulsa en tiempo real
- * cualquier sesión abierta del estudiante cuando se elimina su expediente PIAR.
+ * cualquier sesión abierta del estudiante cuando se elimina su registro.
  */
-export async function purgeStudentAccessOnDelete(piarId) {
-  if (!piarId) return;
+export async function purgeStudentAccessOnDelete(studentId) {
+  if (!studentId) return;
 
   // 1. Limpiar respaldo local de credenciales
   const localMap = readLocalCredentialsMap();
-  if (localMap[piarId]) {
+  if (localMap[studentId]) {
     const nextMap = { ...localMap };
-    delete nextMap[piarId];
+    delete nextMap[studentId];
     writeLocalCredentialsMap(nextMap);
   }
 
   // 2. Limpiar paquetes y actividad cacheados en localforage
   try {
     const storedPackages = (await localforage.getItem(STORAGE_PACKAGES_KEY)) || {};
-    const studentPkgs = Array.isArray(storedPackages[piarId]) ? storedPackages[piarId] : [];
-    if (storedPackages[piarId]) {
+    const studentPkgs = Array.isArray(storedPackages[studentId]) ? storedPackages[studentId] : [];
+    if (storedPackages[studentId]) {
       const nextPackages = { ...storedPackages };
-      delete nextPackages[piarId];
+      delete nextPackages[studentId];
       await localforage.setItem(STORAGE_PACKAGES_KEY, nextPackages);
     }
 
@@ -413,10 +473,9 @@ export async function purgeStudentAccessOnDelete(piarId) {
   }
 
   // 3. Notificar en tiempo real a cualquier sesión abierta del estudiante para expulsión inmediata
-  broadcastStudentAccessUpdate(piarId, {
+  broadcastStudentAccessUpdate(studentId, {
     isActive: false,
     deleted: true,
     updatedAt: new Date().toISOString()
   });
 }
-

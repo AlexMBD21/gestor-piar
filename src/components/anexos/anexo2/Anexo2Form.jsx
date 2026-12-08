@@ -1,5 +1,6 @@
 import { usePiar } from '../../../context/PiarContext';
 import { PLantillasPIAR } from '../../../lib/piarTemplates';
+import { isUniversityRecord } from '../../../lib/studentUtils';
 import AjustesTable from './AjustesTable';
 import PmiTable from './PmiTable';
 import SignaturePad from '../../ui/SignaturePad';
@@ -17,6 +18,8 @@ export default function Anexo2Form({ switchTab }) {
   const { getActiveStudent, updateLocalPiarData } = usePiar();
   const activeStudent = getActiveStudent();
   const isBlankTemplate = !activeStudent;
+  const isUniversityPiar =
+    activeStudent?.piar_type === 'university' || isUniversityRecord(activeStudent);
 
   const displayStudent = activeStudent || {
     id: 'blanco-temp',
@@ -81,7 +84,10 @@ export default function Anexo2Form({ switchTab }) {
         <div className="info-banner no-print">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
           <div>
-            <strong>Formulación del Plan PIAR:</strong> Aquí se concretan las barreras del contexto y los ajustes específicos por área y cuatrimestre, junto con los docentes responsables de su implementación.
+            <strong>Formulación del Plan PIAR:</strong>{' '}
+            {isUniversityPiar
+              ? 'Aquí se concretan las barreras del contexto universitario y los ajustes específicos por curso y corte académico, junto con los docentes y Bienestar Universitario.'
+              : 'Aquí se concretan las barreras del contexto y los ajustes específicos por área y cuatrimestre, junto con los docentes responsables de su implementación.'}
           </div>
         </div>
 
@@ -128,7 +134,9 @@ export default function Anexo2Form({ switchTab }) {
               <span className="material-symbols-outlined" style={{ fontSize: '20px' }}>school</span>
             </div>
             <div className="student-summary-content">
-              <span className="student-summary-label">Grado</span>
+              <span className="student-summary-label">
+                {isUniversityPiar ? 'Programa / Semestre' : 'Grado'}
+              </span>
               <div className={`student-summary-value ${!isBlankTemplate && displayStudent.grado ? '' : 'student-summary-empty'}`}>
                 {!isBlankTemplate && displayStudent.grado ? displayStudent.grado : '—'}
               </div>
@@ -151,45 +159,67 @@ export default function Anexo2Form({ switchTab }) {
                 />
               </div>
               <div className="form-group">
-                <label htmlFor="anexo2-general-institucion">Institución Educativa</label>
+                <label htmlFor="anexo2-general-institucion">
+                  {isUniversityPiar
+                    ? 'Universidad / Institución de Educación Superior'
+                    : 'Institución Educativa'}
+                </label>
                 <input
                   type="text"
                   id="anexo2-general-institucion"
                   className="form-control"
-                  placeholder="I.E. Nombre"
+                  placeholder={isUniversityPiar ? 'Ej. Universidad Nacional' : 'I.E. Nombre'}
                   value={general.institucion || ''}
                   onChange={e => handleGeneralChange('institucion', e.target.value)}
                 />
               </div>
               <div className="form-group">
-                <label htmlFor="anexo2-general-sede">Sede Educativa</label>
+                <label htmlFor="anexo2-general-sede">
+                  {isUniversityPiar ? 'Facultad / Sede / Campus' : 'Sede Educativa'}
+                </label>
                 <input
                   type="text"
                   id="anexo2-general-sede"
                   className="form-control"
-                  placeholder="Ej. Principal, Sede B"
+                  placeholder={
+                    isUniversityPiar
+                      ? 'Ej. Facultad de Ingeniería · Campus Principal'
+                      : 'Ej. Principal, Sede B'
+                  }
                   value={general.sede || ''}
                   onChange={e => handleGeneralChange('sede', e.target.value)}
                 />
               </div>
               <div className="form-group">
-                <label htmlFor="anexo2-general-jornada">Jornada</label>
+                <label htmlFor="anexo2-general-jornada">
+                  {isUniversityPiar ? 'Modalidad' : 'Jornada'}
+                </label>
                 <input
                   type="text"
                   id="anexo2-general-jornada"
                   className="form-control"
-                  placeholder="Ej. Mañana, Tarde"
+                  placeholder={
+                    isUniversityPiar ? 'Ej. Presencial, Virtual, Híbrida' : 'Ej. Mañana, Tarde'
+                  }
                   value={general.jornada || ''}
                   onChange={e => handleGeneralChange('jornada', e.target.value)}
                 />
               </div>
               <div className="form-group col-span-4">
-                <label htmlFor="anexo2-general-docentesElaboran">Docentes que elaboran</label>
+                <label htmlFor="anexo2-general-docentesElaboran">
+                  {isUniversityPiar
+                    ? 'Docentes y Equipo de Apoyo que elaboran'
+                    : 'Docentes que elaboran'}
+                </label>
                 <input
                   type="text"
                   id="anexo2-general-docentesElaboran"
                   className="form-control"
-                  placeholder="Nombres de los docentes"
+                  placeholder={
+                    isUniversityPiar
+                      ? 'Nombres de docentes del programa, Bienestar Universitario o consejería'
+                      : 'Nombres de los docentes'
+                  }
                   value={general.docentesElaboran || ''}
                   onChange={e => handleGeneralChange('docentesElaboran', e.target.value)}
                 />
@@ -202,7 +232,9 @@ export default function Anexo2Form({ switchTab }) {
             <h5 className="section-subtitle">1. Características del Estudiante</h5>
             <div className="form-group">
               <label htmlFor="anexo2-caracteristicasEstudiante">
-                Descripción general del estudiante con énfasis en sus gustos, intereses o aspectos que le desagradan, expectativas de la familia
+                {isUniversityPiar
+                  ? 'Descripción general del estudiante universitario con énfasis en sus intereses académicos, fortalezas, estilos de aprendizaje y expectativas profesionales'
+                  : 'Descripción general del estudiante con énfasis en sus gustos, intereses o aspectos que le desagradan, expectativas de la familia'}
               </label>
               <textarea
                 id="anexo2-caracteristicasEstudiante"
@@ -221,6 +253,7 @@ export default function Anexo2Form({ switchTab }) {
               list={data.anexo2.ajustesRazonables || []}
               onUpdate={newList => handleTableUpdate('anexo2', 'ajustesRazonables', newList)}
               docentesElaboran={general.docentesElaboran || ''}
+              isUniversityPiar={isUniversityPiar}
             />
           </div>
 
@@ -229,6 +262,7 @@ export default function Anexo2Form({ switchTab }) {
             <PmiTable
               list={data.anexo2.pmiRecomendaciones || []}
               onUpdate={newList => handleTableUpdate('anexo2', 'pmiRecomendaciones', newList)}
+              isUniversityPiar={isUniversityPiar}
             />
           </div>
 

@@ -7,7 +7,7 @@ const ANEXO_OPTIONS = [
 ];
 
 const AULA_IA_NAV_ITEMS = [
-  { subTab: 'ia-university', icon: 'groups', label: 'Univ.' },
+  { subTab: 'ia-university', icon: 'groups', label: 'Estud.' },
   { subTab: 'ia-studio', icon: 'auto_awesome', label: 'Estudio' },
   { subTab: 'ia-mirror', icon: 'school', label: 'Espejo' },
   { subTab: 'ia-analytics', icon: 'monitoring', label: 'Datos' }

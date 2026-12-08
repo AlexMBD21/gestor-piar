@@ -1,6 +1,21 @@
 import CustomSelect from '../../ui/CustomSelect';
+import { usePiar } from '../../../context/PiarContext';
+import { isUniversityRecord } from '../../../lib/studentUtils';
 
-export default function Anexo1DatosPersonales({ general, estudiante, handleChange, isBlankTemplate }) {
+export default function Anexo1DatosPersonales({
+  general,
+  estudiante,
+  handleChange,
+  isBlankTemplate,
+  isUniversityPiar
+}) {
+  const piarCtx = usePiar();
+  const activeStudent = piarCtx?.getActiveStudent?.() || null;
+  const isUniversity =
+    typeof isUniversityPiar === 'boolean'
+      ? isUniversityPiar
+      : activeStudent?.piar_type === 'university' || isUniversityRecord(activeStudent);
+
   return (
     <div className="card print-page">
       <div className="card-title-container">
@@ -8,7 +23,9 @@ export default function Anexo1DatosPersonales({ general, estudiante, handleChang
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
           ANEXO 1: Información General del Estudiante
         </h3>
-        <span className="card-description no-print">Información para la matrícula</span>
+        <span className="card-description no-print">
+          {isUniversity ? 'Información general y matrícula universitaria' : 'Información para la matrícula'}
+        </span>
       </div>
       
       {isBlankTemplate && (
@@ -26,7 +43,10 @@ export default function Anexo1DatosPersonales({ general, estudiante, handleChang
       <div className="info-banner no-print">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
         <div>
-          <strong>Diligenciamiento del Formato:</strong> Este anexo recoge los datos de identificación, salud, entorno familiar y educativo del estudiante. Debe ser diligenciado por la Institución Educativa.
+          <strong>Diligenciamiento del Formato:</strong>{' '}
+          {isUniversity
+            ? 'Este anexo recoge los datos de identificación, salud, red de apoyo y entorno universitario del estudiante. Debe ser diligenciado por la Institución de Educación Superior o Bienestar Universitario.'
+            : 'Este anexo recoge los datos de identificación, salud, entorno familiar y educativo del estudiante. Debe ser diligenciado por la Institución Educativa.'}
         </div>
       </div>
 
@@ -65,12 +85,18 @@ export default function Anexo1DatosPersonales({ general, estudiante, handleChang
           />
         </div>
         <div className="form-group">
-          <label htmlFor="anexo1-general-rolDiligencia">Rol que desempeña en la SE o IE</label>
+          <label htmlFor="anexo1-general-rolDiligencia">
+            {isUniversity ? 'Rol en la IES / Dependencia' : 'Rol que desempeña en la SE o IE'}
+          </label>
           <input
             type="text"
             id="anexo1-general-rolDiligencia"
             className="form-control"
-            placeholder="Ej. Docente de Apoyo, Orientador"
+            placeholder={
+              isUniversity
+                ? 'Ej. Docente / Bienestar Universitario / Consejería'
+                : 'Ej. Docente de Apoyo, Orientador'
+            }
             value={general.rolDiligencia || ''}
             onChange={e => handleChange('general', 'rolDiligencia', e.target.value)}
           />
@@ -132,7 +158,7 @@ export default function Anexo1DatosPersonales({ general, estudiante, handleChang
             type="number"
             id="anexo1-estudiante-edad"
             className="form-control"
-            placeholder="Ej. 17"
+            placeholder={isUniversity ? 'Ej. 21' : 'Ej. 17'}
             value={estudiante.edad || ''}
             onChange={e => handleChange('estudiante', 'edad', e.target.value)}
           />
@@ -141,15 +167,25 @@ export default function Anexo1DatosPersonales({ general, estudiante, handleChang
           <label htmlFor="anexo1-estudiante-tipoIdentificacion">Tipo de Identificación</label>
           <CustomSelect
             id="anexo1-estudiante-tipoIdentificacion"
-            value={estudiante.tipoIdentificacion || 'TI'}
+            value={estudiante.tipoIdentificacion || (isUniversity ? 'CC' : 'TI')}
             onChange={val => handleChange('estudiante', 'tipoIdentificacion', val)}
-            options={[
-              { value: 'TI', label: 'TI (Tarjeta de Identidad)' },
-              { value: 'CC', label: 'CC (Cédula de Ciudadanía)' },
-              { value: 'RC', label: 'RC (Registro Civil)' },
-              { value: 'PEP', label: 'PEP' },
-              { value: 'Otro', label: 'Otro' }
-            ]}
+            options={
+              isUniversity
+                ? [
+                    { value: 'CC', label: 'CC (Cédula de Ciudadanía)' },
+                    { value: 'TI', label: 'TI (Tarjeta de Identidad)' },
+                    { value: 'PEP', label: 'PEP' },
+                    { value: 'RC', label: 'RC (Registro Civil)' },
+                    { value: 'Otro', label: 'Otro' }
+                  ]
+                : [
+                    { value: 'TI', label: 'TI (Tarjeta de Identidad)' },
+                    { value: 'CC', label: 'CC (Cédula de Ciudadanía)' },
+                    { value: 'RC', label: 'RC (Registro Civil)' },
+                    { value: 'PEP', label: 'PEP' },
+                    { value: 'Otro', label: 'Otro' }
+                  ]
+            }
           />
         </div>
 
@@ -244,12 +280,16 @@ export default function Anexo1DatosPersonales({ general, estudiante, handleChang
           />
         </div>
         <div className="form-group">
-          <label htmlFor="anexo1-estudiante-gradoAspirado">Grado al que aspira ingresar</label>
+          <label htmlFor="anexo1-estudiante-gradoAspirado">
+            {isUniversity ? 'Programa y Semestre' : 'Grado al que aspira ingresar'}
+          </label>
           <input
             type="text"
             id="anexo1-estudiante-gradoAspirado"
             className="form-control"
-            placeholder="Ej. Décimo (10°)"
+            placeholder={
+              isUniversity ? 'Ej. Ingeniería de Software · 6° Semestre' : 'Ej. Décimo (10°)'
+            }
             value={estudiante.gradoAspirado || ''}
             onChange={e => handleChange('estudiante', 'gradoAspirado', e.target.value)}
           />

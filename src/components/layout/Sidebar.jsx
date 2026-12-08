@@ -1,6 +1,6 @@
 import { usePiar } from '../../context/PiarContext';
 import { useAulaIa } from '../../context/AulaIaContext';
-import { isUniversityStudent } from '../../lib/universityStudentUtils';
+import { isUniversityRecord } from '../../lib/studentUtils';
 
 export default function Sidebar({
   activeTab,
@@ -14,15 +14,14 @@ export default function Sidebar({
   isSuperAdmin,
   onSignOut
 }) {
-  const { piars, getActiveStudent } = usePiar();
-  const { aulaStudentId } = useAulaIa();
+  const { getActiveStudent } = usePiar();
+  const { activeAulaStudent } = useAulaIa();
 
   const isAulaIaMode = activeTab === 'tab-aula-ia';
   const piarActiveStudent = getActiveStudent();
-  const aulaActiveStudent = aulaStudentId
-    ? piars.find((p) => p.id === aulaStudentId && p.data?.id !== 'blanco-temp') || null
-    : null;
-  const activeStudent = isAulaIaMode ? aulaActiveStudent : piarActiveStudent;
+  const activeStudent = isAulaIaMode ? activeAulaStudent : piarActiveStudent;
+  const activeStudentName = activeStudent?.full_name || activeStudent?.nombre || '';
+  const activeStudentAcademic = activeStudent?.academic_label || activeStudent?.grado || '';
 
   const handleStudentShortcutClick = () => {
     if (isAulaIaMode) {
@@ -73,8 +72,8 @@ export default function Sidebar({
 
   const aulaUniversityItem = {
     subTab: 'ia-university',
-    label: 'Panel Universitario',
-    sub: 'Estudiantes y programas',
+    label: 'Estudiantes',
+    sub: 'Colegio y Universidad',
     icon: <span className="material-symbols-outlined">groups</span>
   };
 
@@ -134,17 +133,48 @@ export default function Sidebar({
             <div className="sidebar-student-card sidebar-student-card--active">
               <div className="sidebar-student-card__icon">
                 <span className="material-symbols-outlined">
-                  {isUniversityStudent(activeStudent) ? 'school' : 'person'}
+                  {isUniversityRecord(activeStudent) ? 'school' : 'person'}
                 </span>
                 <span className="sidebar-student-card__dot" />
               </div>
               <div className="sidebar-student-card__info">
-                <span className="student-name">{activeStudent.nombre}</span>
-                <span className="sidebar-student-card__grade">
-                  {isUniversityStudent(activeStudent)
-                    ? activeStudent.grado || 'Universitario'
-                    : `Grado: ${activeStudent.grado || 'Sin asignar'}`}
-                </span>
+                <span className="student-name">{activeStudentName}</span>
+                {!isAulaIaMode ? (
+                  <>
+                    <div className="sidebar-piar-badges">
+                      <span
+                        className={`sidebar-piar-scope-badge ${
+                          isUniversityRecord(activeStudent) ? 'is-university' : 'is-school'
+                        }`}
+                      >
+                        {isUniversityRecord(activeStudent) ? 'PIAR Universitario' : 'PIAR Colegio'}
+                      </span>
+                      {activeStudent.status === 'archived' && (
+                        <span className="sidebar-piar-archived-badge">Histórico</span>
+                      )}
+                    </div>
+                    <span className="sidebar-student-card__grade aia-tabular">
+                      {activeStudent.period_label ||
+                        (isUniversityRecord(activeStudent)
+                          ? activeStudentAcademic || 'Universidad'
+                          : activeStudentAcademic
+                            ? /^grado\b|^transici[oó]n$/i.test(activeStudentAcademic)
+                              ? activeStudentAcademic
+                              : `Grado: ${activeStudentAcademic}`
+                            : 'Grado: Sin asignar')}
+                    </span>
+                  </>
+                ) : (
+                  <span className="sidebar-student-card__grade">
+                    {isUniversityRecord(activeStudent)
+                      ? activeStudentAcademic || 'Universidad'
+                      : activeStudentAcademic
+                        ? /^grado\b|^transici[oó]n$/i.test(activeStudentAcademic)
+                          ? activeStudentAcademic
+                          : `Grado: ${activeStudentAcademic}`
+                        : 'Grado: Sin asignar'}
+                  </span>
+                )}
               </div>
             </div>
           ) : (
@@ -176,7 +206,7 @@ export default function Sidebar({
           className={`sidebar-student-avatar ${activeStudent ? 'sidebar-student-avatar--active' : ''}`}
           title={
             activeStudent
-              ? `${isAulaIaMode ? 'Estudiante en Aula IA' : 'Estudiante'}: ${activeStudent.nombre}`
+              ? `${isAulaIaMode ? 'Estudiante en Aula IA' : 'Estudiante'}: ${activeStudentName}`
               : isAulaIaMode
                 ? 'Ningún estudiante en Aula IA'
                 : 'Ningún estudiante (Ir al Panel)'

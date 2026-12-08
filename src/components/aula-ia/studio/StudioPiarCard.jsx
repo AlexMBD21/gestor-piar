@@ -36,9 +36,16 @@ export default function StudioPiarCard({
   isAnalyzingCourseDoc = false,
   onSaveCourseDoc = null,
   onRemoveCourseDoc = null,
-  onEditUniversity = null
+  onEditStudent = null,
+  onEditUniversity = null,
+  linkedPiarCount = 0,
+  hasDuaProfile = false
 }) {
   const isUniversity = Boolean(profile?.isUniversity);
+  const handleEditSubjects = onEditStudent || onEditUniversity;
+  const showAnalysisPanel = Boolean(
+    onAnalyzePiar && (linkedPiarCount > 0 || hasDuaProfile || studentAnalysis)
+  );
   const [justCompletedAction, setJustCompletedAction] = useState(null); // null | 'created' | 'updated'
   const wasGeneratingRef = useRef(false);
   const isUpdatingRunRef = useRef(false);
@@ -88,6 +95,12 @@ export default function StudioPiarCard({
       : profile.contextCompleteness;
   const analyzedDateLabel = formatAnalysisDate(studentAnalysis?.analyzedAt);
 
+  const schoolGradeDisplay = profile?.grado
+    ? /^grado\b|^transici[oó]n$/i.test(String(profile.grado).trim())
+      ? profile.grado
+      : `Grado ${profile.grado}`
+    : '';
+
   return (
     <div className="aia-bento-card aia-studio-main-card">
       {/* Cabecera compacta con metadatos complementarios (sin repetir el nombre ya visible en el selector) */}
@@ -95,14 +108,20 @@ export default function StudioPiarCard({
         <div className="aia-dna-header-info">
           <div className="aia-dna-title-line">
             <h3 className="aia-bento-title">
-              {isUniversity ? 'Perfil Universitario' : 'Expediente PIAR'}
+              {isUniversity ? 'Perfil Universitario' : 'Perfil Escolar'}
             </h3>
-            {isUniversity && (
-              <span className="aia-origin-pill is-university">
+            <span className={`aia-origin-pill ${isUniversity ? 'is-university' : 'is-school'}`}>
+              <span className="material-symbols-outlined aia-icon-13" aria-hidden="true">
+                {isUniversity ? 'school' : 'domain'}
+              </span>
+              <span>{isUniversity ? 'Universidad' : 'Colegio'}</span>
+            </span>
+            {linkedPiarCount > 0 && (
+              <span className="aia-piar-count-badge has-piar aia-tabular">
                 <span className="material-symbols-outlined aia-icon-13" aria-hidden="true">
-                  school
+                  assignment
                 </span>
-                <span>Educación Superior</span>
+                <span>{linkedPiarCount} PIAR</span>
               </span>
             )}
           </div>
@@ -111,23 +130,29 @@ export default function StudioPiarCard({
               ? [profile.semestre, profile.programaAcademico, profile.facultad, profile.institucionEducativa]
                   .filter(Boolean)
                   .join(' · ')
-              : `Grado ${profile.grado} · ${profile.edad} años · ${profile.institucionEducativa}`}
+              : [schoolGradeDisplay, profile.edad ? `${profile.edad} años` : '', profile.institucionEducativa]
+                  .filter(Boolean)
+                  .join(' · ')}
           </p>
         </div>
 
         <div className="aia-dna-header-actions">
-          {isUniversity && onEditUniversity && (
+          {handleEditSubjects && (
             <button
               type="button"
               className="aia-analysis-mini-btn"
-              onClick={onEditUniversity}
+              onClick={handleEditSubjects}
               disabled={isGenerating}
-              title="Editar cursos, metas y criterios DUA de este estudiante universitario"
+              title={
+                isUniversity
+                  ? 'Editar cursos, metas y criterios DUA de este estudiante universitario'
+                  : 'Editar asignaturas, metas y criterios DUA de este estudiante de colegio'
+              }
             >
               <span className="material-symbols-outlined aia-icon-15" aria-hidden="true">
                 edit
               </span>
-              <span>Editar cursos</span>
+              <span>{isUniversity ? 'Editar cursos' : 'Editar materias'}</span>
             </button>
           )}
           <span
@@ -135,7 +160,7 @@ export default function StudioPiarCard({
             title={
               isUniversity
                 ? 'Porcentaje de completitud del perfil universitario y sus cursos'
-                : 'Porcentaje real de secciones diligenciadas en Anexos 1, 2 y 3'
+                : 'Porcentaje de completitud del perfil escolar y expediente PIAR'
             }
           >
             {realPct}% diligenciado
@@ -143,8 +168,8 @@ export default function StudioPiarCard({
         </div>
       </div>
 
-      {/* MODO PIAR: Resumen psicopedagógico generado bajo demanda por el Agente IA */}
-      {!isUniversity && (
+      {/* Resumen psicopedagógico generado bajo demanda por el Agente IA */}
+      {showAnalysisPanel && (
         <div className="aia-piar-analysis-panel">
           {isAnalyzingPiar ? (
             <div className="aia-skel-analysis" role="status" aria-live="polite" aria-label="Analizando expediente con IA">
@@ -356,18 +381,18 @@ export default function StudioPiarCard({
         </div>
       )}
 
-      {/* Selector de Área del PIAR o Curso Universitario */}
+      {/* Selector de Asignatura (Colegio) o Curso (Universidad) */}
       <div className="aia-area-selector-section">
         <div className="aia-area-selector-head">
           <span className="aia-dna-label">
-            {isUniversity ? 'Cursos del programa' : 'Área del PIAR'}{' '}
+            {isUniversity ? 'Cursos del programa' : 'Asignaturas / Áreas'}{' '}
             <span className="aia-tabular">({detectedAreas.length})</span>
           </span>
         </div>
         <div
           className="aia-package-pills aia-area-pills-row"
           role="group"
-          aria-label={isUniversity ? 'Seleccionar curso del programa' : 'Seleccionar área del PIAR'}
+          aria-label={isUniversity ? 'Seleccionar curso del programa' : 'Seleccionar asignatura'}
         >
           {detectedAreas.map((ar, idx) => {
             const areaKey = ar.displayArea || ar.area || `area-${idx}`;
@@ -407,8 +432,8 @@ export default function StudioPiarCard({
           </div>
         )}
 
-        {/* Criterios DUA del curso seleccionado (Dificultad + Apoyo que aplicará la IA) */}
-        {isUniversity && activeArea && (
+        {/* Criterios DUA del curso o asignatura seleccionada */}
+        {activeArea && (activeArea.barreras || activeArea.ajustes) && (
           <div className="aia-uni-criteria-grid">
             <div className="aia-uni-criteria-card is-difficulty">
               <span className="aia-uni-criteria-label">
@@ -432,8 +457,8 @@ export default function StudioPiarCard({
         )}
       </div>
 
-      {/* MODO UNIVERSITARIO: Ingreso, Verificación Disciplinar y Plan DUA del Documento de Estudio */}
-      {isUniversity && activeArea && (
+      {/* Ingreso, Verificación Disciplinar y Plan DUA del Documento de Estudio (Colegio y Universidad) */}
+      {activeArea && onSaveCourseDoc && (
         <CourseStudyDocPanel
           key={activeArea.displayArea || activeArea.area}
           activeArea={activeArea}
@@ -448,7 +473,7 @@ export default function StudioPiarCard({
       {/* Barra de Acción Balanceada: Contexto del área + Botón Único de Generación */}
       {(() => {
         const isDocMismatch = Boolean(
-          isUniversity && activeCourseDoc?.analysis && activeCourseDoc.analysis.perteneceAlCurso === false
+          activeCourseDoc?.analysis && activeCourseDoc.analysis.perteneceAlCurso === false
         );
         const isPkgPublished = activeAreaPackage?.status === 'published';
         return (

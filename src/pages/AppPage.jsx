@@ -52,8 +52,8 @@ function loadSavedIaSubTab() {
 
 export default function AppPage() {
   const { isSuperAdmin, signOut } = useAuth();
-  const { piars, getActiveStudent, unsavedChanges, saveActivePiar, discardActiveStudentChanges } = usePiar();
-  const { aulaStudentId } = useAulaIa();
+  const { getActiveStudent, unsavedChanges, saveActivePiar, discardActiveStudentChanges } = usePiar();
+  const { activeAulaStudent } = useAulaIa();
   const { showToast } = useToast();
   const [activeTab, setActiveTab] = useState(() => loadSavedTab(isSuperAdmin));
   const [activeIaSubTab, setActiveIaSubTab] = useState(loadSavedIaSubTab);
@@ -130,12 +130,9 @@ export default function AppPage() {
   };
 
   const activeStudent = getActiveStudent();
-  const aulaActiveStudent = aulaStudentId
-    ? piars.find((p) => p.id === aulaStudentId) || null
-    : null;
 
   const iaSubTabLabels = {
-    'ia-university': 'Estudiantes Universitarios',
+    'ia-university': 'Estudiantes',
     'ia-studio': 'Estudio Docente',
     'ia-mirror': 'Supervisión',
     'ia-analytics': 'Analítica'
@@ -162,9 +159,12 @@ export default function AppPage() {
     },
     'tab-aula-ia':
       activeIaSubTab === 'ia-university'
-        ? { eyebrow: null, title: 'Estudiantes Universitarios' }
-        : aulaActiveStudent
-          ? { eyebrow: currentIaLabel, title: aulaActiveStudent.nombre }
+        ? { eyebrow: null, title: 'Estudiantes' }
+        : activeAulaStudent
+          ? {
+              eyebrow: currentIaLabel,
+              title: activeAulaStudent.full_name || activeAulaStudent.nombre || 'Estudiante'
+            }
           : { eyebrow: null, title: currentIaLabel },
     'tab-admin': { eyebrow: null, title: 'Administración' }
   };

@@ -4,7 +4,17 @@ import { useAuth } from './AuthContext';
 import localforage from 'localforage';
 import { validatePiarData } from '../utils/schemaValidation';
 import { purgeStudentAccessOnDelete } from '../lib/studentAccessService';
-import { isUniversityStudent } from '../lib/universityStudentUtils';
+import {
+  STUDENT_AREAS,
+  buildStudentPayload,
+  getStudentArea,
+  buildDefaultPeriodLabel
+} from '../lib/studentUtils';
+import {
+  createPiarFromStudent,
+  clonePiarForNewPeriod,
+  createBlankPiar
+} from '../lib/piarTemplates';
 
 const PiarContext = createContext(null);
 
@@ -12,6 +22,7 @@ const ACTIVE_STUDENT_STORAGE_KEY = 'piar_active_student_id';
 
 export function PiarProvider({ children }) {
   const { user, profile } = useAuth();
+  const [students, setStudents] = useState([]);
   const [piars, setPiars] = useState([]);
   const [editLogs, setEditLogs] = useState({}); // { [piarId]: [ { id, edited_at } ] }
   const [activeStudentId, setActiveStudentIdState] = useState(() => {
@@ -39,13 +50,42 @@ export function PiarProvider({ children }) {
   const [loading, setLoading] = useState(false);
   const [unsavedChanges, setUnsavedChanges] = useState(false);
   const savedPiarsDataRef = useRef({});
+  const studentsRef = useRef(students);
+  const piarsRef = useRef(piars);
+
+  useEffect(() => {
+    studentsRef.current = students;
+  }, [students]);
+
+  useEffect(() => {
+    piarsRef.current = piars;
+  }, [piars]);
 
   const userId = user?.id;
 
   const loadPiars = useCallback(async () => {
-    if (!userId) { setPiars([]); setEditLogs({}); return; }
+    if (!userId) {
+      setStudents([]);
+      setPiars([]);
+      setEditLogs({});
+      return;
+    }
     setLoading(true);
-    // Todos los profesores ven todos los PIARs (RLS en Supabase controla el acceso)
+
+    // Cargar estudiantes y PIARs en paralelo (RLS en Supabase controla el acceso)
+    let studentsData = null;
+    let studentsError = null;
+    try {
+      const studentsRes = await supabase
+        .from('students')
+        .select('*')
+        .order('created_at', { ascending: true });
+      studentsData = studentsRes?.data || null;
+      studentsError = studentsRes?.error || null;
+    } catch (err) {
+      studentsError = err;
+    }
+
     let { data: piarsData, error } = await supabase
       .from('piars')
       .select('*')
@@ -54,46 +94,79 @@ export function PiarProvider({ children }) {
     // Handle potential race condition immediately after login where JWT isn't fully propagated yet
     if (error || !piarsData) {
       console.warn('[PiarContext] Error fetching piars, retrying...', error);
-      await new Promise(resolve => setTimeout(resolve, 800));
+      await new Promise((resolve) => setTimeout(resolve, 800));
       const retryResult = await supabase
         .from('piars')
         .select('*')
         .order('created_at', { ascending: true });
       piarsData = retryResult.data;
       error = retryResult.error;
+
+      if (studentsError || !studentsData) {
+        try {
+          const retryStudents = await supabase
+            .from('students')
+            .select('*')
+            .order('created_at', { ascending: true });
+          studentsData = retryStudents?.data || null;
+          studentsError = retryStudents?.error || null;
+        } catch (err) {
+          studentsError = err;
+        }
+      }
+    }
+
+    // Fetch teacher profiles to resolve owner name/email
+    const { data: profiles } = await supabase
+      .from('profiles')
+      .select('id, full_name, email');
+
+    const profilesMap = profiles
+      ? profiles.reduce((acc, p) => {
+          acc[p.id] = p;
+          return acc;
+        }, {})
+      : {};
+
+    if (!studentsError && Array.isArray(studentsData)) {
+      const mappedStudents = studentsData.map((s) => ({
+        ...s,
+        area: getStudentArea(s),
+        profile_data: s.profile_data && typeof s.profile_data === 'object' ? s.profile_data : {},
+        aula_data: s.aula_data && typeof s.aula_data === 'object' ? s.aula_data : {},
+        owner_name: profilesMap[s.owner_id]?.full_name || 'Profesor',
+        owner_email: profilesMap[s.owner_id]?.email || 'Asignado'
+      }));
+      studentsRef.current = mappedStudents;
+      setStudents(mappedStudents);
     }
 
     if (!error && piarsData) {
-      // Fetch teacher profiles to resolve owner name/email
-      const { data: profiles } = await supabase
-        .from('profiles')
-        .select('id, full_name, email');
-
-      const profilesMap = profiles ? profiles.reduce((acc, p) => {
-        acc[p.id] = p;
-        return acc;
-      }, {}) : {};
-
-      const mappedPiars = piarsData.map(p => ({
-        ...p,
-        owner_name: profilesMap[p.owner_id]?.full_name || 'Profesor',
-        owner_email: profilesMap[p.owner_id]?.email || 'Asignado'
-      }));
+      const mappedPiars = piarsData
+        .filter((p) => p?.id !== 'blanco-temp' && p?.data?.id !== 'blanco-temp')
+        .map((p) => ({
+          ...p,
+          piar_type: p.piar_type || getStudentArea(p),
+          period_label: p.period_label || '',
+          status: p.status || 'active',
+          owner_name: profilesMap[p.owner_id]?.full_name || 'Profesor',
+          owner_email: profilesMap[p.owner_id]?.email || 'Asignado'
+        }));
 
       const savedMap = {};
-      mappedPiars.forEach(p => {
+      mappedPiars.forEach((p) => {
         savedMap[p.id] = JSON.stringify(p.data || {});
       });
       savedPiarsDataRef.current = savedMap;
 
-      setPiars(prev => {
+      setPiars((prev) => {
         const currentActiveId = activeStudentIdRef.current;
         const currentUnsaved = unsavedChangesRef.current;
 
         if (currentUnsaved && currentActiveId) {
-          const localActivePiar = prev.find(p => p.id === currentActiveId);
+          const localActivePiar = prev.find((p) => p.id === currentActiveId);
           if (localActivePiar) {
-            return mappedPiars.map(p => {
+            const merged = mappedPiars.map((p) => {
               if (p.id === currentActiveId) {
                 return {
                   ...p,
@@ -104,13 +177,16 @@ export function PiarProvider({ children }) {
               }
               return p;
             });
+            piarsRef.current = merged;
+            return merged;
           }
         }
+        piarsRef.current = mappedPiars;
         return mappedPiars;
       });
 
       // Load edit logs for all fetched PIARs (including editor_id)
-      const piarIds = mappedPiars.map(p => p.id);
+      const piarIds = mappedPiars.map((p) => p.id);
       if (piarIds.length > 0) {
         const { data: logs } = await supabase
           .from('piar_edit_logs')
@@ -118,7 +194,6 @@ export function PiarProvider({ children }) {
           .in('piar_id', piarIds)
           .order('edited_at', { ascending: false });
         if (logs) {
-          // Group logs by piar_id
           const grouped = logs.reduce((acc, log) => {
             if (!acc[log.piar_id]) acc[log.piar_id] = [];
             acc[log.piar_id].push({
@@ -148,7 +223,6 @@ export function PiarProvider({ children }) {
           console.log('[PiarContext] Sincronizando datos guardados offline...');
           for (const save of pendingSaves) {
             await supabase.rpc('merge_piar_data', save.rpcArgs);
-            // Optionally log edit here if needed, but keeping it simple for now
           }
           await localforage.removeItem('piar_pending_saves');
           console.log('[PiarContext] Sincronización offline completada.');
@@ -160,7 +234,6 @@ export function PiarProvider({ children }) {
     };
 
     window.addEventListener('online', handleOnline);
-    // Ejecutar al cargar si ya está online
     if (navigator.onLine) handleOnline();
 
     return () => window.removeEventListener('online', handleOnline);
@@ -178,7 +251,7 @@ export function PiarProvider({ children }) {
     unsavedChangesRef.current = unsavedChanges;
   }, [unsavedChanges]);
 
-  // Real-time collaborative sync
+  // Real-time collaborative sync (piars + students)
   useEffect(() => {
     if (!userId) return;
 
@@ -186,29 +259,43 @@ export function PiarProvider({ children }) {
       .channel('piars_realtime_collab')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'piars' }, (payload) => {
         if (payload.eventType === 'UPDATE') {
-          setPiars(prev => prev.map(p => {
-            if (p.id === payload.new.id) {
-              const currentActiveId = activeStudentIdRef.current;
-              const currentUnsaved = unsavedChangesRef.current;
-              
-              if (currentUnsaved && p.id === currentActiveId) {
-                 console.warn('[PiarContext] Ignorando actualización realtime porque hay cambios locales sin guardar.');
-                 return p; // Retornamos el local intacto si hay cambios sin guardar
+          setPiars((prev) =>
+            prev.map((p) => {
+              if (p.id === payload.new.id) {
+                const currentActiveId = activeStudentIdRef.current;
+                const currentUnsaved = unsavedChangesRef.current;
+
+                if (currentUnsaved && p.id === currentActiveId) {
+                  console.warn('[PiarContext] Ignorando actualización realtime porque hay cambios locales sin guardar.');
+                  return p;
+                }
+
+                return {
+                  ...p,
+                  ...payload.new,
+                  data: p.id === currentActiveId ? { ...payload.new.data, ...p.data } : payload.new.data
+                };
               }
-              
-              // Si este es el estudiante activo y hay cambios, fusionamos para retener lo local
-              return { 
-                ...p, 
-                ...payload.new, 
-                data: (p.id === currentActiveId) ? { ...payload.new.data, ...p.data } : payload.new.data 
-              };
-            }
-            return p;
-          }));
+              return p;
+            })
+          );
         } else if (payload.eventType === 'INSERT') {
-          setPiars(prev => (prev.some(p => p.id === payload.new.id) ? prev : [...prev, payload.new]));
+          if (payload.new?.id !== 'blanco-temp' && payload.new?.data?.id !== 'blanco-temp') {
+            setPiars((prev) => (prev.some((p) => p.id === payload.new.id) ? prev : [...prev, payload.new]));
+          }
         } else if (payload.eventType === 'DELETE') {
-          setPiars(prev => prev.filter(p => p.id !== payload.old.id));
+          setPiars((prev) => prev.filter((p) => p.id !== payload.old.id));
+        }
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'students' }, (payload) => {
+        if (payload.eventType === 'UPDATE') {
+          setStudents((prev) =>
+            prev.map((s) => (s.id === payload.new.id ? { ...s, ...payload.new } : s))
+          );
+        } else if (payload.eventType === 'INSERT') {
+          setStudents((prev) => (prev.some((s) => s.id === payload.new.id) ? prev : [...prev, payload.new]));
+        } else if (payload.eventType === 'DELETE') {
+          setStudents((prev) => prev.filter((s) => s.id !== payload.old.id));
         }
       })
       .subscribe();
@@ -218,35 +305,45 @@ export function PiarProvider({ children }) {
     };
   }, [userId]);
 
-  const getActiveStudent = () =>
-    piars.find(p => p.id === activeStudentId && !isUniversityStudent(p)) ?? null;
+  // Permite gestionar tanto PIAR Colegio ('school') como PIAR Universitario ('university')
+  const getActivePiar = useCallback(
+    () => piars.find((p) => p.id === activeStudentId) ?? null,
+    [piars, activeStudentId]
+  );
+
+  const getActiveStudent = getActivePiar;
+
+  const getPiarsForStudent = useCallback(
+    (studentId) => {
+      if (!studentId) return [];
+      return piars
+        .map((p, idx) => ({ p, idx }))
+        .filter(({ p }) => p.student_id === studentId)
+        .sort((a, b) => {
+          const tsA = Date.parse(a.p.created_at || '') || 0;
+          const tsB = Date.parse(b.p.created_at || '') || 0;
+          if (tsB !== tsA) return tsB - tsA;
+          return b.idx - a.idx;
+        })
+        .map(({ p }) => p);
+    },
+    [piars]
+  );
 
   const updateLocalPiarData = (piarId, updatedData) => {
     const savedStr = savedPiarsDataRef.current[piarId] || '{}';
     const currentStr = JSON.stringify(updatedData || {});
     const hasChanges = savedStr !== currentStr;
 
-    setPiars(prev => prev.map(p => p.id === piarId
-      ? { ...p, data: updatedData, nombre: updatedData.estudianteNombre || p.nombre, grado: updatedData.grado || p.grado }
-      : p
-    ));
+    setPiars((prev) =>
+      prev.map((p) =>
+        p.id === piarId
+          ? { ...p, data: updatedData, nombre: updatedData.estudianteNombre || p.nombre, grado: updatedData.grado || p.grado }
+          : p
+      )
+    );
     setUnsavedChanges(hasChanges);
   };
-
-  // Auto-save: Desactivado a petición del usuario para que el guardado sea estrictamente manual.
-  /*
-  useEffect(() => {
-    let timeoutId;
-    if (unsavedChanges && activeStudentId) {
-      timeoutId = setTimeout(() => {
-        console.log('[PiarContext] Ejecutando autoguardado...');
-        saveActivePiar();
-      }, 60000); // 60 segundos
-    }
-    return () => clearTimeout(timeoutId);
-  }, [unsavedChanges, activeStudentId]);
-  */
-
 
   const discardActiveStudentChanges = async () => {
     setLoading(true);
@@ -257,7 +354,7 @@ export function PiarProvider({ children }) {
   };
 
   const saveActivePiar = async () => {
-    const activeStudent = getActiveStudent();
+    const activeStudent = getActivePiar();
     if (!activeStudent || !unsavedChanges) return { success: true };
 
     // 1. Zod Validation
@@ -268,27 +365,26 @@ export function PiarProvider({ children }) {
     }
 
     setLoading(true);
-    
-    // 1. Fetch the ORIGINAL data from supabase to compare
+
+    // Fetch the ORIGINAL data from supabase to compare
     const { data: originalDataRes } = await supabase
       .from('piars')
       .select('data')
       .eq('id', activeStudent.id)
       .single();
-      
+
     const originalData = originalDataRes?.data || {};
     const updatedData = { ...activeStudent.data };
 
     // 2. Diffing Engine: Detect which sections were changed
-    let actionSummaryParts = [];
+    const actionSummaryParts = [];
     const sections = ['anexo1', 'anexo2', 'anexo3'];
-    
-    sections.forEach(sec => {
+
+    sections.forEach((sec) => {
       const oldSecStr = JSON.stringify(originalData[sec] || {});
       const newSecStr = JSON.stringify(updatedData[sec] || {});
-      
+
       if (oldSecStr !== newSecStr) {
-        // If it was completely missing or very short, call it Aporte Nuevo
         if (!originalData[sec] || oldSecStr.length < 50) {
           actionSummaryParts.push(`Aporte Nuevo en Anexo ${sec.replace('anexo', '')}`);
         } else {
@@ -297,9 +393,8 @@ export function PiarProvider({ children }) {
       }
     });
 
-    const summaryString = actionSummaryParts.length > 0 
-      ? actionSummaryParts.join(' | ') 
-      : 'Actualización general';
+    const summaryString =
+      actionSummaryParts.length > 0 ? actionSummaryParts.join(' | ') : 'Actualización general';
 
     // 3. Prepare partial data to merge
     const partialData = {};
@@ -307,7 +402,7 @@ export function PiarProvider({ children }) {
       partialData.sectionMetadata = { ...(originalData.sectionMetadata || {}) };
     }
 
-    sections.forEach(sec => {
+    sections.forEach((sec) => {
       const oldSecStr = JSON.stringify(originalData[sec] || {});
       const newSecStr = JSON.stringify(updatedData[sec] || {});
       if (oldSecStr !== newSecStr) {
@@ -322,20 +417,23 @@ export function PiarProvider({ children }) {
       }
     });
 
-    // 4. Offline Detection & Save
+    // 4. Offline Detection & Save (preserva status actual, incluyendo 'archived')
+    const preservedStatus = activeStudent.status || 'active';
     const rpcArgs = {
       p_piar_id: activeStudent.id,
       p_data: partialData,
       p_nombre: activeStudent.nombre,
-      p_grado: activeStudent.grado
+      p_grado: activeStudent.grado,
+      p_period_label: activeStudent.period_label ?? null,
+      p_status: preservedStatus
     };
 
     if (!navigator.onLine) {
       console.log('[PiarContext] Sin conexión. Guardando localmente...');
-      const pendingSaves = await localforage.getItem('piar_pending_saves') || [];
+      const pendingSaves = (await localforage.getItem('piar_pending_saves')) || [];
       pendingSaves.push({ id: activeStudent.id, rpcArgs });
       await localforage.setItem('piar_pending_saves', pendingSaves);
-      
+
       setUnsavedChanges(false);
       setLoading(false);
       return { success: true, offline: true };
@@ -350,12 +448,20 @@ export function PiarProvider({ children }) {
       return { success: false, message: `DB Error: ${error.message || 'Error desconocido'}` };
     }
 
-    // 5. Register edit log with action_summary
+    setPiars((prev) =>
+      prev.map((p) =>
+        p.id === activeStudent.id
+          ? { ...p, diligenciado: true, status: preservedStatus }
+          : p
+      )
+    );
+
+    // 6. Register edit log with action_summary
     if (user) {
       const { data: logEntry } = await supabase
         .from('piar_edit_logs')
-        .insert({ 
-          piar_id: activeStudent.id, 
+        .insert({
+          piar_id: activeStudent.id,
           editor_id: user.id,
           action_summary: summaryString
         })
@@ -368,7 +474,7 @@ export function PiarProvider({ children }) {
           editor_name: profile?.full_name || 'Profesor',
           editor_email: profile?.email || user.email || 'Docente'
         };
-        setEditLogs(prev => ({
+        setEditLogs((prev) => ({
           ...prev,
           [activeStudent.id]: [mappedEntry, ...(prev[activeStudent.id] || [])]
         }));
@@ -382,7 +488,9 @@ export function PiarProvider({ children }) {
   };
 
   const savePiar = async (piarId, updatedData, sectionKey = null) => {
-    // Stamp section metadata with editor info if a section key is passed
+    const targetPiar = piarsRef.current.find((p) => p.id === piarId) || getActivePiar();
+    const preservedStatus = targetPiar?.status || 'active';
+
     if (sectionKey && user) {
       if (!updatedData.sectionMetadata) {
         updatedData.sectionMetadata = {};
@@ -394,44 +502,56 @@ export function PiarProvider({ children }) {
       };
     }
 
-    // Optimistic update in UI
-    setPiars(prev => prev.map(p => p.id === piarId
-      ? { ...p, data: updatedData, nombre: updatedData.estudianteNombre || p.nombre, grado: updatedData.grado || p.grado, diligenciado: true }
-      : p
-    ));
+    setPiars((prev) =>
+      prev.map((p) =>
+        p.id === piarId
+          ? {
+              ...p,
+              data: updatedData,
+              nombre: updatedData.estudianteNombre || p.nombre,
+              grado: updatedData.grado || p.grado,
+              diligenciado: true,
+              status: p.status || preservedStatus
+            }
+          : p
+      )
+    );
 
-    // Prepare partial data
     const partialData = {};
     if (sectionKey) {
       partialData[sectionKey] = updatedData[sectionKey];
       if (user) {
         partialData.sectionMetadata = {
-           [sectionKey]: {
-              editor_id: user.id,
-              editor_name: profile?.full_name || user.email || 'Docente',
-              saved_at: new Date().toISOString()
-           }
+          [sectionKey]: {
+            editor_id: user.id,
+            editor_name: profile?.full_name || user.email || 'Docente',
+            saved_at: new Date().toISOString()
+          }
         };
       }
     } else {
-      // Fallback: merge entire updatedData if no sectionKey is provided
       Object.assign(partialData, updatedData);
     }
 
-    // Persist PIAR data using RPC merge
     await supabase.rpc('merge_piar_data', {
       p_piar_id: piarId,
       p_data: partialData,
-      p_nombre: updatedData.estudianteNombre || getActiveStudent()?.nombre,
-      p_grado: updatedData.grado || getActiveStudent()?.grado
+      p_nombre: updatedData.estudianteNombre || targetPiar?.nombre,
+      p_grado: updatedData.grado || targetPiar?.grado,
+      p_period_label: targetPiar?.period_label ?? null,
+      p_status: preservedStatus
     });
   };
 
   const releaseSectionLock = async (piarId, sectionKey) => {
-    const activePiar = piars.find(p => p.id === piarId);
+    const activePiar = piars.find((p) => p.id === piarId);
     if (!activePiar) return;
 
-    if (confirm(`¿Estás seguro de que deseas desbloquear y asumir la edición de esta sección? Se registrará tu nombre como el editor actual.`)) {
+    if (
+      confirm(
+        '¿Estás seguro de que deseas desbloquear y asumir la edición de esta sección? Se registrará tu nombre como el editor actual.'
+      )
+    ) {
       const updatedData = { ...activePiar.data };
       if (!updatedData.sectionMetadata) {
         updatedData.sectionMetadata = {};
@@ -446,12 +566,294 @@ export function PiarProvider({ children }) {
     }
   };
 
-  const createPiar = async (piarData) => {
+  // === CRUD de Estudiantes (`public.students`) ===
+
+  const createStudent = async ({ area, formState, profileData } = {}) => {
+    if (!user?.id) {
+      return { error: { message: 'Sesión de docente no disponible.' } };
+    }
+    const resolvedForm = formState || profileData || {};
+    const resolvedArea = area || resolvedForm.area || STUDENT_AREAS.SCHOOL;
+    const payload = buildStudentPayload(resolvedArea, resolvedForm);
+
     const row = {
       owner_id: user.id,
-      nombre: piarData.estudianteNombre,
-      grado: piarData.grado,
-      data: piarData,
+      area: payload.area,
+      full_name: payload.full_name,
+      document_number: payload.document_number,
+      academic_label: payload.academic_label,
+      profile_data: payload.profile_data,
+      aula_data: {}
+    };
+
+    const { data, error } = await supabase.from('students').insert(row).select().single();
+    if (error) {
+      console.error('[createStudent] Supabase error:', error);
+      return { error };
+    }
+    if (data) {
+      const enriched = {
+        ...data,
+        area: getStudentArea(data),
+        profile_data: data.profile_data && typeof data.profile_data === 'object' ? data.profile_data : {},
+        aula_data: data.aula_data && typeof data.aula_data === 'object' ? data.aula_data : {},
+        owner_name: profile?.full_name || 'Profesor',
+        owner_email: profile?.email || user.email || 'Docente'
+      };
+      setStudents((prev) => {
+        const next = prev.some((s) => s.id === enriched.id) ? prev : [...prev, enriched];
+        studentsRef.current = next;
+        return next;
+      });
+      return enriched;
+    }
+    return null;
+  };
+
+  // Actualiza SOLO public.students sin mutar ningún PIAR existente (Snapshot por periodo)
+  const updateStudent = async (studentId, formState) => {
+    if (!studentId || !formState) {
+      return { error: { message: 'Datos incompletos para actualizar el estudiante.' } };
+    }
+
+    const existingStudent = studentsRef.current.find((s) => s.id === studentId) || null;
+    const preservedArea = existingStudent ? getStudentArea(existingStudent) : getStudentArea(formState);
+    const payload = buildStudentPayload(preservedArea, formState, existingStudent);
+
+    const { error } = await supabase.rpc('merge_student_data', {
+      p_student_id: studentId,
+      p_profile_data: payload.profile_data,
+      p_full_name: payload.full_name,
+      p_academic_label: payload.academic_label,
+      p_document_number: payload.document_number
+    });
+
+    if (error) {
+      console.error('[updateStudent] Supabase error:', error);
+      return { error };
+    }
+
+    let updatedRecord = null;
+    setStudents((prev) => {
+      const next = prev.map((s) => {
+        if (s.id !== studentId) return s;
+        updatedRecord = {
+          ...s,
+          full_name: payload.full_name,
+          document_number: payload.document_number,
+          academic_label: payload.academic_label,
+          profile_data: {
+            ...(s.profile_data || {}),
+            ...payload.profile_data
+          }
+        };
+        return updatedRecord;
+      });
+      studentsRef.current = next;
+      return next;
+    });
+
+    return (
+      updatedRecord || {
+        id: studentId,
+        area: preservedArea,
+        full_name: payload.full_name,
+        document_number: payload.document_number,
+        academic_label: payload.academic_label,
+        profile_data: payload.profile_data
+      }
+    );
+  };
+
+  const deleteStudent = async (studentId) => {
+    if (!studentId) return { ok: false, error: 'ID de estudiante inválido.' };
+
+    const deleteQuery = supabase.from('students').delete().eq('id', studentId);
+    const deleteRes =
+      typeof deleteQuery?.select === 'function'
+        ? await deleteQuery.select('id')
+        : await deleteQuery;
+
+    if (deleteRes?.error) {
+      console.error('[deleteStudent] Supabase error:', deleteRes.error);
+      return {
+        ok: false,
+        error: deleteRes.error.message || 'No se pudo eliminar el estudiante.'
+      };
+    }
+
+    if (Array.isArray(deleteRes?.data) && deleteRes.data.length === 0) {
+      return {
+        ok: false,
+        error:
+          'No tienes permiso para eliminar este estudiante (solo su creador o el SuperAdmin pueden eliminarlo).'
+      };
+    }
+
+    const cascadedPiarIds = piarsRef.current
+      .filter((p) => p.student_id === studentId)
+      .map((p) => p.id);
+
+    setStudents((prev) => {
+      const next = prev.filter((s) => s.id !== studentId);
+      studentsRef.current = next;
+      return next;
+    });
+
+    setPiars((prev) => {
+      const next = prev.filter((p) => p.student_id !== studentId);
+      piarsRef.current = next;
+      return next;
+    });
+
+    if (cascadedPiarIds.length > 0) {
+      setEditLogs((prev) => {
+        const next = { ...prev };
+        cascadedPiarIds.forEach((id) => {
+          delete next[id];
+        });
+        return next;
+      });
+    }
+
+    if (activeStudentId === studentId || cascadedPiarIds.includes(activeStudentId)) {
+      setActiveStudentId(null);
+    }
+
+    await purgeStudentAccessOnDelete(studentId);
+    return { ok: true };
+  };
+
+  // === CRUD de PIARs (`public.piars`, relación 1 → N con `public.students`) ===
+
+  const createPiarForStudent = async ({
+    studentId,
+    periodLabel,
+    cloneFromPiarId = null,
+    archivePrevious = false
+  } = {}) => {
+    if (!user?.id) {
+      return { error: { message: 'Sesión de docente no disponible.' } };
+    }
+    const student = studentsRef.current.find((s) => s.id === studentId);
+    if (!student) {
+      return { error: { message: 'Estudiante no encontrado.' } };
+    }
+
+    const resolvedPeriodLabel =
+      String(periodLabel || '').trim() || buildDefaultPeriodLabel(student);
+    const sourcePiar = cloneFromPiarId
+      ? piarsRef.current.find((p) => p.id === cloneFromPiarId) || null
+      : null;
+
+    const piarPayload = sourcePiar
+      ? clonePiarForNewPeriod(sourcePiar, student, { periodLabel: resolvedPeriodLabel })
+      : createPiarFromStudent(student, { periodLabel: resolvedPeriodLabel });
+
+    const row = {
+      owner_id: user.id,
+      student_id: piarPayload.student_id,
+      piar_type: piarPayload.piar_type,
+      period_label: piarPayload.period_label,
+      status: 'active',
+      nombre: piarPayload.nombre,
+      grado: piarPayload.grado,
+      data: piarPayload.data,
+      diligenciado: false
+    };
+
+    const { data, error } = await supabase.from('piars').insert(row).select().single();
+    if (error) {
+      console.error('[createPiarForStudent] Supabase error:', error);
+      return { error };
+    }
+
+    if (data) {
+      const priorActiveIds = archivePrevious
+        ? piarsRef.current
+            .filter(
+              (p) =>
+                p.student_id === studentId &&
+                p.id !== data.id &&
+                (p.status || 'active') === 'active'
+            )
+            .map((p) => p.id)
+        : [];
+
+      if (priorActiveIds.length > 0) {
+        await supabase
+          .from('piars')
+          .update({ status: 'archived' })
+          .in('id', priorActiveIds);
+      }
+
+      const enriched = {
+        ...data,
+        piar_type: data.piar_type || piarPayload.piar_type,
+        period_label: data.period_label ?? piarPayload.period_label,
+        status: data.status || 'active',
+        owner_name: profile?.full_name || 'Profesor',
+        owner_email: profile?.email || user.email || 'Docente'
+      };
+
+      savedPiarsDataRef.current[enriched.id] = JSON.stringify(enriched.data || {});
+
+      setPiars((prev) => {
+        const updatedPrev =
+          priorActiveIds.length > 0
+            ? prev.map((p) =>
+                priorActiveIds.includes(p.id) ? { ...p, status: 'archived' } : p
+              )
+            : prev;
+        const next = updatedPrev.some((p) => p.id === enriched.id)
+          ? updatedPrev
+          : [...updatedPrev, enriched];
+        piarsRef.current = next;
+        return next;
+      });
+
+      return enriched;
+    }
+    return null;
+  };
+
+  const updatePiarStatus = async (piarId, status) => {
+    if (!piarId || (status !== 'active' && status !== 'archived')) return;
+    await supabase.from('piars').update({ status }).eq('id', piarId);
+    setPiars((prev) => {
+      const next = prev.map((p) => (p.id === piarId ? { ...p, status } : p));
+      piarsRef.current = next;
+      return next;
+    });
+  };
+
+  // Elimina ÚNICAMENTE el expediente PIAR sin tocar `students` ni purgar credenciales del portal
+  const deletePiar = async (piarId) => {
+    await supabase.from('piars').delete().eq('id', piarId);
+    setPiars((prev) => {
+      const next = prev.filter((p) => p.id !== piarId);
+      piarsRef.current = next;
+      return next;
+    });
+    setEditLogs((prev) => {
+      const next = { ...prev };
+      delete next[piarId];
+      return next;
+    });
+    if (activeStudentId === piarId) setActiveStudentId(null);
+  };
+
+  const createPiar = async (piarData) => {
+    const safeData = piarData?.anexo1
+      ? piarData
+      : createBlankPiar(piarData?.estudianteNombre || 'Nuevo Estudiante', '', piarData?.grado || '');
+    const row = {
+      owner_id: user.id,
+      nombre: safeData.estudianteNombre,
+      grado: safeData.grado,
+      piar_type: getStudentArea(safeData),
+      status: 'active',
+      data: safeData,
       diligenciado: false
     };
     const { data, error } = await supabase.from('piars').insert(row).select().single();
@@ -460,90 +862,25 @@ export function PiarProvider({ children }) {
       return { error };
     }
     if (data) {
-      setPiars(prev => [...prev, data]);
+      setPiars((prev) => {
+        const next = [...prev, data];
+        piarsRef.current = next;
+        return next;
+      });
       return data;
     }
     return null;
   };
 
+  // Wrappers retrocompatibles mientras finaliza Task 5
   const createUniversityStudent = async (universityPayload) => {
-    if (!user?.id) {
-      return { error: { message: 'Sesión de docente no disponible.' } };
-    }
-    const row = {
-      owner_id: user.id,
-      nombre: universityPayload.estudianteNombre,
-      grado: universityPayload.grado,
-      data: universityPayload,
-      diligenciado: true
-    };
-    const { data, error } = await supabase.from('piars').insert(row).select().single();
-    if (error) {
-      console.error('[createUniversityStudent] Supabase error:', error);
-      return { error };
-    }
-    if (data) {
-      const enriched = {
-        ...data,
-        owner_name: profile?.full_name || 'Profesor',
-        owner_email: profile?.email || user.email || 'Docente'
-      };
-      setPiars(prev => (prev.some(p => p.id === enriched.id) ? prev : [...prev, enriched]));
-      return enriched;
-    }
-    return null;
+    const formState = universityPayload?.universityProfile || universityPayload || {};
+    return createStudent({ area: STUDENT_AREAS.UNIVERSITY, formState });
   };
 
   const updateUniversityStudent = async (studentId, universityPayload) => {
-    if (!studentId || !universityPayload) {
-      return { error: { message: 'Datos incompletos para actualizar el estudiante.' } };
-    }
-
-    const partialData = {
-      studentOrigin: universityPayload.studentOrigin,
-      estudianteNombre: universityPayload.estudianteNombre,
-      grado: universityPayload.grado,
-      universityProfile: universityPayload.universityProfile
-    };
-
-    const { error } = await supabase.rpc('merge_piar_data', {
-      p_piar_id: studentId,
-      p_data: partialData,
-      p_nombre: universityPayload.estudianteNombre,
-      p_grado: universityPayload.grado
-    });
-
-    if (error) {
-      console.error('[updateUniversityStudent] Supabase error:', error);
-      return { error };
-    }
-
-    let updatedRecord = null;
-    setPiars(prev =>
-      prev.map(p => {
-        if (p.id !== studentId) return p;
-        updatedRecord = {
-          ...p,
-          nombre: universityPayload.estudianteNombre,
-          grado: universityPayload.grado,
-          data: {
-            ...(p.data || {}),
-            ...partialData
-          }
-        };
-        return updatedRecord;
-      })
-    );
-
-    return updatedRecord || { id: studentId, nombre: universityPayload.estudianteNombre, grado: universityPayload.grado };
-  };
-
-  const deletePiar = async (piarId) => {
-    await supabase.from('piars').delete().eq('id', piarId);
-    await purgeStudentAccessOnDelete(piarId);
-    setPiars(prev => prev.filter(p => p.id !== piarId));
-    setEditLogs(prev => { const next = { ...prev }; delete next[piarId]; return next; });
-    if (activeStudentId === piarId) setActiveStudentId(null);
+    const formState = universityPayload?.universityProfile || universityPayload || {};
+    return updateStudent(studentId, formState);
   };
 
   const importPiar = async (piarData) => {
@@ -551,25 +888,55 @@ export function PiarProvider({ children }) {
       owner_id: user.id,
       nombre: piarData.estudianteNombre,
       grado: piarData.grado,
+      piar_type: getStudentArea(piarData),
+      status: 'active',
       data: { ...piarData, id: 'import-' + Date.now() },
       diligenciado: false
     };
     const { data, error } = await supabase.from('piars').insert(row).select().single();
     if (!error && data) {
-      setPiars(prev => [...prev, data]);
+      setPiars((prev) => {
+        const next = [...prev, data];
+        piarsRef.current = next;
+        return next;
+      });
       return data;
     }
     return null;
   };
 
   return (
-    <PiarContext.Provider value={{
-      piars, loading, activeStudentId, setActiveStudentId, editLogs,
-      getActiveStudent, savePiar, createPiar, createUniversityStudent, updateUniversityStudent,
-      deletePiar, importPiar, loadPiars, releaseSectionLock,
-      unsavedChanges, setUnsavedChanges, updateLocalPiarData, saveActivePiar,
-      discardActiveStudentChanges
-    }}>
+    <PiarContext.Provider
+      value={{
+        students,
+        piars,
+        loading,
+        activeStudentId,
+        setActiveStudentId,
+        editLogs,
+        getActiveStudent,
+        getActivePiar,
+        getPiarsForStudent,
+        createStudent,
+        updateStudent,
+        deleteStudent,
+        createPiarForStudent,
+        updatePiarStatus,
+        savePiar,
+        createPiar,
+        createUniversityStudent,
+        updateUniversityStudent,
+        deletePiar,
+        importPiar,
+        loadPiars,
+        releaseSectionLock,
+        unsavedChanges,
+        setUnsavedChanges,
+        updateLocalPiarData,
+        saveActivePiar,
+        discardActiveStudentChanges
+      }}
+    >
       {children}
     </PiarContext.Provider>
   );

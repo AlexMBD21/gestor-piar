@@ -268,6 +268,7 @@ Responde ÚNICAMENTE con un objeto JSON válido con la siguiente estructura exac
 
 export async function generateAdaptivePackageWithGemini({
   piar,
+  latestPiar = null,
   subject = '',
   topic = '',
   carenciaObservada = '',
@@ -277,7 +278,7 @@ export async function generateAdaptivePackageWithGemini({
   maxAttempts = 3,
   onProgress = null
 }) {
-  const profile = extractStudentPedagogicalProfile(piar);
+  const profile = extractStudentPedagogicalProfile(piar, latestPiar);
 
   const areaMatch =
     (subject &&

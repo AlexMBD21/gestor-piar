@@ -1,29 +1,25 @@
-// Utilidades puras para gestionar estudiantes universitarios (externos al PIAR) dentro del Aula Adaptativa IA
+import {
+  STUDENT_AREAS,
+  UNIVERSITY_MODALITIES,
+  UNIVERSITY_SEMESTERS
+} from './studentUtils';
 
-export const UNIVERSITY_STUDENT_ORIGIN = 'university';
+// Utilidades puras para gestionar estudiantes universitarios dentro del Aula Adaptativa IA
 
-export const UNIVERSITY_MODALITIES = ['Presencial', 'Virtual', 'Híbrida'];
+export const UNIVERSITY_STUDENT_ORIGIN = STUDENT_AREAS.UNIVERSITY;
 
-export const UNIVERSITY_SEMESTERS = [
-  '1° Semestre',
-  '2° Semestre',
-  '3° Semestre',
-  '4° Semestre',
-  '5° Semestre',
-  '6° Semestre',
-  '7° Semestre',
-  '8° Semestre',
-  '9° Semestre',
-  '10° Semestre',
-  'Posgrado / Especialización'
-];
+export { UNIVERSITY_MODALITIES, UNIVERSITY_SEMESTERS };
 
 /**
- * Determina si un registro pertenece a un estudiante universitario creado en Aula IA
- * (no forma parte del expediente PIAR de educación secundaria).
+ * Determina si un registro pertenece a un estudiante o PIAR universitario
+ * (compatible con `public.students.area`, `public.piars.piar_type` y formato legado `data.studentOrigin`).
  */
 export function isUniversityStudent(record) {
-  return record?.data?.studentOrigin === UNIVERSITY_STUDENT_ORIGIN;
+  return (
+    record?.area === UNIVERSITY_STUDENT_ORIGIN ||
+    record?.piar_type === UNIVERSITY_STUDENT_ORIGIN ||
+    record?.data?.studentOrigin === UNIVERSITY_STUDENT_ORIGIN
+  );
 }
 
 export function createEmptyUniversitySubject(index = 1) {
@@ -120,8 +116,8 @@ export function buildUniversityRecordPayload(formState, existingData = null) {
  * Convierte un registro universitario almacenado en el estado editable del formulario.
  */
 export function extractUniversityFormState(record) {
-  const up = record?.data?.universityProfile || {};
-  const fallbackNameParts = String(record?.nombre || '').trim().split(/\s+/);
+  const up = record?.profile_data || record?.data?.universityProfile || {};
+  const fallbackNameParts = String(record?.full_name || record?.nombre || '').trim().split(/\s+/);
   const nombres = up.nombres || fallbackNameParts.slice(0, Math.ceil(fallbackNameParts.length / 2)).join(' ');
   const apellidos = up.apellidos || fallbackNameParts.slice(Math.ceil(fallbackNameParts.length / 2)).join(' ');
 
@@ -140,7 +136,7 @@ export function extractUniversityFormState(record) {
   return {
     nombres,
     apellidos,
-    numeroIdentificacion: up.numeroIdentificacion || '',
+    numeroIdentificacion: record?.document_number || up.numeroIdentificacion || '',
     edad: up.edad || '',
     universidad: up.universidad || '',
     facultad: up.facultad || '',
@@ -160,12 +156,13 @@ export function extractUniversityFormState(record) {
  */
 export function formatAulaStudentOptionLabel(record) {
   if (!record) return '';
+  const displayName = record.full_name || record.nombre || '';
   if (isUniversityStudent(record)) {
-    const up = record?.data?.universityProfile || {};
-    const detail = buildUniversityGradeLabel(up.semestre, up.programaAcademico);
-    return `[UNI] ${record.nombre} — ${detail}`;
+    const up = record?.profile_data || record?.data?.universityProfile || {};
+    const detail = record.academic_label || buildUniversityGradeLabel(up.semestre, up.programaAcademico);
+    return `[UNI] ${displayName} — ${detail}`;
   }
-  return `[PIAR] ${record.nombre} — Grado ${record.grado || 'S/A'}`;
+  return `[PIAR] ${displayName} — Grado ${record.grado || record.academic_label || 'S/A'}`;
 }
 
 /**
@@ -173,12 +170,13 @@ export function formatAulaStudentOptionLabel(record) {
  */
 export function buildAulaStudentSelectOption(record, { includeGroup = true } = {}) {
   if (!record) return null;
+  const displayName = record.full_name || record.nombre || '';
   if (isUniversityStudent(record)) {
-    const up = record?.data?.universityProfile || {};
+    const up = record?.profile_data || record?.data?.universityProfile || {};
     return {
       value: record.id,
-      label: record.nombre || 'Estudiante Universitario',
-      sublabel: buildUniversityGradeLabel(up.semestre, up.programaAcademico),
+      label: displayName || 'Estudiante Universitario',
+      sublabel: record.academic_label || buildUniversityGradeLabel(up.semestre, up.programaAcademico),
       badge: 'UNI',
       badgeTone: 'is-uni',
       group: includeGroup ? 'Estudiantes Universitarios' : ''
@@ -186,8 +184,8 @@ export function buildAulaStudentSelectOption(record, { includeGroup = true } = {
   }
   return {
     value: record.id,
-    label: record.nombre || 'Estudiante',
-    sublabel: `Grado ${record.grado || 'S/A'}`,
+    label: displayName || 'Estudiante',
+    sublabel: record.academic_label || `Grado ${record.grado || 'S/A'}`,
     badge: 'PIAR',
     badgeTone: 'is-piar',
     group: includeGroup ? 'Estudiantes PIAR (Secundaria)' : ''

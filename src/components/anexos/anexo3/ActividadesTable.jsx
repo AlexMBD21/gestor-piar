@@ -4,7 +4,12 @@ import CustomSelect from '../../ui/CustomSelect';
 import ConfirmModal from '../../ui/ConfirmModal';
 import { prefersReducedMotion, scrollBelowQuickNav } from '../../../lib/motionCraft';
 
-export default function ActividadesTable({ list, studentData, onUpdate }) {
+export default function ActividadesTable({
+  list,
+  studentData,
+  onUpdate,
+  isUniversityPiar = false
+}) {
   const actividades = list || studentData?.anexo3?.actividadesHogar || [];
 
   const [deleteModalActividad, setDeleteModalActividad] = useState(null);
@@ -93,14 +98,20 @@ export default function ActividadesTable({ list, studentData, onUpdate }) {
   return (
     <CollaborativeSection sectionKey="anexo3-actividades" className="print-page">
       <div className="card-title-container">
-        <h3 className="card-title">Y en casa apoyará con las siguientes actividades:</h3>
+        <h3 className="card-title">
+          {isUniversityPiar
+            ? 'Plan de trabajo autónomo y apoyos'
+            : 'Y en casa apoyará con las siguientes actividades:'}
+        </h3>
         <button type="button" id="btn-add-actividad" className="btn btn-primary btn-sm no-print" onClick={handleAddField}>
           <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>add</span>
           <span>Agregar Actividad</span>
         </button>
       </div>
       <p className="card-description no-print" style={{ marginBottom: 16 }}>
-        Especifique las actividades acordadas con la familia para el acompañamiento y refuerzo escolar en el hogar.
+        {isUniversityPiar
+          ? 'Especifique las estrategias de trabajo autónomo, tutorías y apoyos acordados con el estudiante y Bienestar Universitario.'
+          : 'Especifique las actividades acordadas con la familia para el acompañamiento y refuerzo escolar en el hogar.'}
       </p>
 
       <div className="table-wrapper mobile-card-table-wrapper">
@@ -119,8 +130,18 @@ export default function ActividadesTable({ list, studentData, onUpdate }) {
                 <td colSpan="4" style={{ textAlign: 'center', padding: '28px 16px', color: 'var(--text-muted)' }}>
                   <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px' }}>
                     <span className="material-symbols-outlined" style={{ fontSize: '26px', color: 'var(--primary)', opacity: 0.8 }}>home_work</span>
-                    <span style={{ fontWeight: 600, color: 'var(--text-main)', fontSize: '0.9rem' }}>Sin actividades registradas para el hogar</span>
-                    <span style={{ fontSize: '0.8rem' }}>Haz clic en <strong>&ldquo;Agregar Actividad&rdquo;</strong> para definir compromisos familiares.</span>
+                    <span style={{ fontWeight: 600, color: 'var(--text-main)', fontSize: '0.9rem' }}>
+                      {isUniversityPiar
+                        ? 'Sin actividades registradas en el plan de trabajo autónomo'
+                        : 'Sin actividades registradas para el hogar'}
+                    </span>
+                    <span style={{ fontSize: '0.8rem' }}>
+                      {isUniversityPiar ? (
+                        <>Haz clic en <strong>&ldquo;Agregar Actividad&rdquo;</strong> para definir estrategias de trabajo autónomo y apoyos.</>
+                      ) : (
+                        <>Haz clic en <strong>&ldquo;Agregar Actividad&rdquo;</strong> para definir compromisos familiares.</>
+                      )}
+                    </span>
                   </div>
                 </td>
               </tr>
@@ -195,8 +216,9 @@ export default function ActividadesTable({ list, studentData, onUpdate }) {
       >
         <p>
           Se eliminará{' '}
-          <strong>&ldquo;{deleteModalActividad?.actividad || 'esta actividad'}&rdquo;</strong> de
-          los compromisos del hogar. Esta acción no se puede deshacer.
+          <strong>&ldquo;{deleteModalActividad?.actividad || 'esta actividad'}&rdquo;</strong>{' '}
+          {isUniversityPiar ? 'del plan de trabajo autónomo.' : 'de los compromisos del hogar.'}{' '}
+          Esta acción no se puede deshacer.
         </p>
       </ConfirmModal>
     </CollaborativeSection>

@@ -24,7 +24,7 @@ function isValidPiarAnalysis(parsed) {
   );
 }
 
-function buildPiarAnalysisPrompt(piar, profile) {
+function buildPiarAnalysisPrompt(piar, profile, latestLinkedPiar = null) {
   if (profile.isUniversity) {
     const realSubjects =
       profile.ajustesPorArea.length > 0
@@ -66,7 +66,7 @@ PERFIL UNIVERSITARIO REAL:
 ${realSubjects}`;
   }
 
-  const data = piar?.data || {};
+  const data = latestLinkedPiar?.data || piar?.data || {};
   const est = data?.anexo1?.estudiante || {};
   const salud = data?.anexo1?.salud || {};
   const hogar = data?.anexo1?.hogar || {};
@@ -138,9 +138,9 @@ ${realAreas}
 - Compromisos de aula / hogar (Anexo 3): ${realCompromisos}`;
 }
 
-function buildLocalPiarAnalysisFallback(piar, profile) {
+function buildLocalPiarAnalysisFallback(piar, profile, latestLinkedPiar = null) {
   if (profile.isUniversity) {
-    const up = piar?.data?.universityProfile || {};
+    const up = piar?.profile_data || piar?.data?.universityProfile || {};
     const subjectsCount = profile.ajustesPorArea.length;
     const subjectNames = profile.ajustesPorArea
       .slice(0, 4)
@@ -203,7 +203,7 @@ function buildLocalPiarAnalysisFallback(piar, profile) {
     };
   }
 
-  const data = piar?.data || {};
+  const data = latestLinkedPiar?.data || piar?.data || {};
   const flags = profile.realDataFlags || {};
   const areasCount = profile.ajustesPorArea.length;
   const areaNames = profile.ajustesPorArea
@@ -234,7 +234,9 @@ function buildLocalPiarAnalysisFallback(piar, profile) {
     }
   });
   if (barrerasClave.length === 0 && flags.hasCharacteristics) {
-    barrerasClave.push(data.anexo2.caracteristicasEstudiante.trim().slice(0, 140));
+    const charText =
+      data?.anexo2?.caracteristicasEstudiante?.trim() || profile.caracteristicas?.trim() || '';
+    if (charText) barrerasClave.push(charText.slice(0, 140));
   }
   if (barrerasClave.length === 0) {
     barrerasClave.push('Aún no se han descrito barreras específicas en el Anexo 2.');
@@ -283,10 +285,25 @@ function buildLocalPiarAnalysisFallback(piar, profile) {
  * Ejecuta bajo demanda el análisis psicopedagógico del expediente PIAR (Anexos 1, 2 y 3)
  * usando el Agente IA (Gemini) con respaldo local honesto si la IA no responde.
  */
-export async function analyzeStudentPiarWithGemini(piar, { onProgress = null } = {}) {
-  const profile = extractStudentPedagogicalProfile(piar);
-  const fingerprint = computePiarAnalysisFingerprint(piar);
-  const promptText = buildPiarAnalysisPrompt(piar, profile);
+export async function analyzeStudentPiarWithGemini(
+  studentOrPiar,
+  latestLinkedPiarOrOptions = null,
+  optionsArg = {}
+) {
+  const isLegacyOptionsArg =
+    latestLinkedPiarOrOptions &&
+    typeof latestLinkedPiarOrOptions === 'object' &&
+    'onProgress' in latestLinkedPiarOrOptions &&
+    !('data' in latestLinkedPiarOrOptions) &&
+    !('id' in latestLinkedPiarOrOptions);
+  const latestLinkedPiar = isLegacyOptionsArg ? null : latestLinkedPiarOrOptions;
+  const { onProgress = null } = isLegacyOptionsArg
+    ? latestLinkedPiarOrOptions
+    : optionsArg || {};
+
+  const profile = extractStudentPedagogicalProfile(studentOrPiar, latestLinkedPiar);
+  const fingerprint = computePiarAnalysisFingerprint(studentOrPiar, latestLinkedPiar);
+  const promptText = buildPiarAnalysisPrompt(studentOrPiar, profile, latestLinkedPiar);
 
   onProgress?.('Analizando Anexos 1, 2 y 3 con el Agente IA...');
   const remote =
@@ -310,7 +327,7 @@ export async function analyzeStudentPiarWithGemini(piar, { onProgress = null } =
   }
 
   onProgress?.('Gemini no respondió; generando resumen directo desde los datos reales del PIAR...');
-  const fallback = buildLocalPiarAnalysisFallback(piar, profile);
+  const fallback = buildLocalPiarAnalysisFallback(studentOrPiar, profile, latestLinkedPiar);
   return {
     ...fallback,
     analyzedAt: new Date().toISOString(),

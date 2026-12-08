@@ -1,10 +1,11 @@
 import { usePiar } from '../../../context/PiarContext';
 import { PLantillasPIAR } from '../../../lib/piarTemplates';
+import { isUniversityRecord } from '../../../lib/studentUtils';
 import ActividadesTable from './ActividadesTable';
 import SignaturePad from '../../ui/SignaturePad';
 import AnexoQuickNav from '../AnexoQuickNav';
 
-const ANEXO3_SECTIONS = [
+const ANEXO3_SECTIONS_SCHOOL = [
   { id: 'anexo3-sec-general', icon: 'history_edu', label: '1. Datos del Acta' },
   { id: 'anexo3-sec-familia', icon: 'family_restroom', label: '2. Familiares / Acudientes' },
   { id: 'anexo3-sec-compromisos', icon: 'handshake', label: '3. Compromisos de Aula' },
@@ -12,10 +13,21 @@ const ANEXO3_SECTIONS = [
   { id: 'anexo3-sec-firmas', icon: 'draw', label: '5. Firmas del Acuerdo' }
 ];
 
+const ANEXO3_SECTIONS_UNIVERSITY = [
+  { id: 'anexo3-sec-general', icon: 'history_edu', label: '1. Datos del Acta' },
+  { id: 'anexo3-sec-familia', icon: 'family_restroom', label: '2. Red de Apoyo' },
+  { id: 'anexo3-sec-compromisos', icon: 'handshake', label: '3. Compromisos Universitarios' },
+  { id: 'anexo3-sec-actividades', icon: 'home_work', label: '4. Trabajo Autónomo' },
+  { id: 'anexo3-sec-firmas', icon: 'draw', label: '5. Firmas del Acuerdo' }
+];
+
 export default function Anexo3Form({ switchTab }) {
   const { getActiveStudent, updateLocalPiarData } = usePiar();
   const activeStudent = getActiveStudent();
   const isBlankTemplate = !activeStudent;
+  const isUniversityPiar =
+    activeStudent?.piar_type === 'university' || isUniversityRecord(activeStudent);
+  const quickNavSections = isUniversityPiar ? ANEXO3_SECTIONS_UNIVERSITY : ANEXO3_SECTIONS_SCHOOL;
 
   const displayStudent = activeStudent || {
     id: 'blanco-temp',
@@ -68,7 +80,7 @@ export default function Anexo3Form({ switchTab }) {
 
   return (
     <>
-      <AnexoQuickNav sections={ANEXO3_SECTIONS} ariaLabel="Secciones del Anexo 3" />
+      <AnexoQuickNav sections={quickNavSections} ariaLabel="Secciones del Anexo 3" />
 
       <div className="card print-page">
         <div className="card-title-container">
@@ -76,7 +88,11 @@ export default function Anexo3Form({ switchTab }) {
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
             ANEXO 3: Acta de Acuerdo (Plan Inclusivo)
           </h3>
-          <span className="card-description no-print">Compromisos de Familia y Colegio</span>
+          <span className="card-description no-print">
+            {isUniversityPiar
+              ? 'Compromisos Estudiante, Docentes y Bienestar Universitario'
+              : 'Compromisos de Familia y Colegio'}
+          </span>
         </div>
 
         {isBlankTemplate && (
@@ -94,7 +110,10 @@ export default function Anexo3Form({ switchTab }) {
         <div className="info-banner no-print">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
           <div>
-            <strong>Acta de Acuerdo:</strong> Este documento formaliza los compromisos del establecimiento educativo y de la familia para el acompañamiento y desarrollo de los procesos escolares.
+            <strong>Acta de Acuerdo:</strong>{' '}
+            {isUniversityPiar
+              ? 'Este documento formaliza los compromisos entre el estudiante, los docentes y Bienestar Universitario para el desarrollo del plan de trabajo autónomo y apoyos académicos.'
+              : 'Este documento formaliza los compromisos del establecimiento educativo y de la familia para el acompañamiento y desarrollo de los procesos escolares.'}
           </div>
         </div>
 
@@ -129,7 +148,9 @@ export default function Anexo3Form({ switchTab }) {
               <span className="material-symbols-outlined" style={{ fontSize: '20px' }}>school</span>
             </div>
             <div className="student-summary-content">
-              <span className="student-summary-label">Grado / Edad</span>
+              <span className="student-summary-label">
+                {isUniversityPiar ? 'Programa / Edad' : 'Grado / Edad'}
+              </span>
               <div className={`student-summary-value ${!isBlankTemplate && (displayStudent.grado || data.anexo1?.estudiante?.edad) ? '' : 'student-summary-empty'}`}>
                 {!isBlankTemplate && (displayStudent.grado || data.anexo1?.estudiante?.edad)
                   ? `${displayStudent.grado || '—'} / ${data.anexo1?.estudiante?.edad ? `${data.anexo1.estudiante.edad} años` : '—'}`
@@ -155,23 +176,37 @@ export default function Anexo3Form({ switchTab }) {
                 />
               </div>
               <div className="form-group col-span-2">
-                <label htmlFor="anexo3-general-institucionSede">Institución Educativa y Sede</label>
+                <label htmlFor="anexo3-general-institucionSede">
+                  {isUniversityPiar ? 'Universidad y Facultad / Campus' : 'Institución Educativa y Sede'}
+                </label>
                 <input
                   type="text"
                   id="anexo3-general-institucionSede"
                   className="form-control"
-                  placeholder="Ej. Institución Educativa El Vallejo - Sede Principal"
+                  placeholder={
+                    isUniversityPiar
+                      ? 'Ej. Universidad Nacional - Facultad de Ingeniería'
+                      : 'Ej. Institución Educativa El Vallejo - Sede Principal'
+                  }
                   value={general.institucionSede || ''}
                   onChange={e => handleGeneralChange('institucionSede', e.target.value)}
                 />
               </div>
               <div className="form-group col-span-3">
-                <label htmlFor="anexo3-general-docentesEquipo">Nombres del Equipo Directivo y Docentes comprometidos</label>
+                <label htmlFor="anexo3-general-docentesEquipo">
+                  {isUniversityPiar
+                    ? 'Nombres de Docentes, Coordinación y Bienestar Universitario comprometidos'
+                    : 'Nombres del Equipo Directivo y Docentes comprometidos'}
+                </label>
                 <input
                   type="text"
                   id="anexo3-general-docentesEquipo"
                   className="form-control"
-                  placeholder="Nombres completos y roles (Ej. Lic. Manuel Salvador, Psicóloga, etc.)"
+                  placeholder={
+                    isUniversityPiar
+                      ? 'Nombres completos y roles (Ej. Docente titular, Consejería, Bienestar Universitario)'
+                      : 'Nombres completos y roles (Ej. Lic. Manuel Salvador, Psicóloga, etc.)'
+                  }
                   value={general.docentesEquipo || ''}
                   onChange={e => handleGeneralChange('docentesEquipo', e.target.value)}
                 />
@@ -181,10 +216,12 @@ export default function Anexo3Form({ switchTab }) {
 
           {/* 2. Familiares / Acudientes */}
           <div id="anexo3-sec-familia" className="anexo-section-anchor">
-            <h5 className="section-subtitle">Familiar / Acudiente 1</h5>
+            <h5 className="section-subtitle">
+              {isUniversityPiar ? 'Contacto de Apoyo / Emergencia 1 (Opcional)' : 'Familiar / Acudiente 1'}
+            </h5>
             <div className="form-grid-2">
               <div className="form-group">
-                <label>Nombre del Acudiente</label>
+                <label>{isUniversityPiar ? 'Nombre del contacto' : 'Nombre del Acudiente'}</label>
                 <input
                   type="text"
                   className="form-control"
@@ -194,21 +231,23 @@ export default function Anexo3Form({ switchTab }) {
                 />
               </div>
               <div className="form-group">
-                <label>Parentesco</label>
+                <label>{isUniversityPiar ? 'Relación / Vínculo' : 'Parentesco'}</label>
                 <input
                   type="text"
                   className="form-control"
-                  placeholder="Ej. Madre, Padre, Abuelo"
+                  placeholder={isUniversityPiar ? 'Ej. Familiar, Pareja, Tutor par' : 'Ej. Madre, Padre, Abuelo'}
                   value={general.familiaEstudiante?.[0]?.parentesco || ''}
                   onChange={e => handleFamiliaChange(0, 'parentesco', e.target.value)}
                 />
               </div>
             </div>
 
-            <h5 className="section-subtitle">Familiar / Acudiente 2 (Opcional)</h5>
+            <h5 className="section-subtitle">
+              {isUniversityPiar ? 'Contacto de Apoyo / Emergencia 2 (Opcional)' : 'Familiar / Acudiente 2 (Opcional)'}
+            </h5>
             <div className="form-grid-2">
               <div className="form-group">
-                <label>Nombre del Acudiente</label>
+                <label>{isUniversityPiar ? 'Nombre del contacto' : 'Nombre del Acudiente'}</label>
                 <input
                   type="text"
                   className="form-control"
@@ -218,11 +257,11 @@ export default function Anexo3Form({ switchTab }) {
                 />
               </div>
               <div className="form-group">
-                <label>Parentesco</label>
+                <label>{isUniversityPiar ? 'Relación / Vínculo' : 'Parentesco'}</label>
                 <input
                   type="text"
                   className="form-control"
-                  placeholder="Ej. Madre, Padre, Abuelo"
+                  placeholder={isUniversityPiar ? 'Ej. Familiar, Pareja, Tutor par' : 'Ej. Madre, Padre, Abuelo'}
                   value={general.familiaEstudiante?.[1]?.parentesco || ''}
                   onChange={e => handleFamiliaChange(1, 'parentesco', e.target.value)}
                 />
@@ -234,14 +273,26 @@ export default function Anexo3Form({ switchTab }) {
 
           {/* 3. Compromisos de Aula */}
           <div id="anexo3-sec-compromisos" className="anexo-section-anchor">
-            <h5 className="section-subtitle">Compromisos del Colegio y la Familia</h5>
+            <h5 className="section-subtitle">
+              {isUniversityPiar
+                ? 'Compromisos Estudiante, Docentes y Bienestar Universitario'
+                : 'Compromisos del Colegio y la Familia'}
+            </h5>
             <div className="form-group">
-              <label htmlFor="anexo3-compromisosAula">Compromisos específicos para el aula (Establecimiento Educativo):</label>
+              <label htmlFor="anexo3-compromisosAula">
+                {isUniversityPiar
+                  ? 'Compromisos específicos del estudiante, docentes y Bienestar Universitario:'
+                  : 'Compromisos específicos para el aula (Establecimiento Educativo):'}
+              </label>
               <textarea
                 id="anexo3-compromisosAula"
                 className="form-control"
                 style={{ minHeight: 120 }}
-                placeholder="Describa los compromisos y responsabilidades del colegio..."
+                placeholder={
+                  isUniversityPiar
+                    ? 'Describa los compromisos del estudiante, los docentes del programa y Bienestar Universitario...'
+                    : 'Describa los compromisos y responsabilidades del colegio...'
+                }
                 value={compromisosAula || ''}
                 onChange={e => handleChange('compromisosAula', e.target.value)}
               />
@@ -253,6 +304,7 @@ export default function Anexo3Form({ switchTab }) {
             <ActividadesTable
               list={data.anexo3.actividadesHogar || []}
               onUpdate={newList => handleTableUpdate('anexo3', 'actividadesHogar', newList)}
+              isUniversityPiar={isUniversityPiar}
             />
           </div>
 
@@ -273,7 +325,11 @@ export default function Anexo3Form({ switchTab }) {
               {/* Acudiente */}
               <div className="signature-input-card">
                 <SignaturePad
-                  label="Firma de la Familia o Acudiente"
+                  label={
+                    isUniversityPiar
+                      ? 'Firma de Contacto de Apoyo (Opcional)'
+                      : 'Firma de la Familia o Acudiente'
+                  }
                   savedSignature={firmas?.acudienteSignature || ''}
                   onSave={val => handleFirmaChange('acudienteSignature', val)}
                   onClear={() => handleFirmaChange('acudienteSignature', '')}
@@ -303,7 +359,11 @@ export default function Anexo3Form({ switchTab }) {
               {/* Directivo */}
               <div className="signature-input-card">
                 <SignaturePad
-                  label="Firma de Directivo docente"
+                  label={
+                    isUniversityPiar
+                      ? 'Firma de Coordinación / Bienestar Universitario'
+                      : 'Firma de Directivo docente'
+                  }
                   savedSignature={firmas?.directivoSignature || ''}
                   onSave={val => handleFirmaChange('directivoSignature', val)}
                   onClear={() => handleFirmaChange('directivoSignature', '')}

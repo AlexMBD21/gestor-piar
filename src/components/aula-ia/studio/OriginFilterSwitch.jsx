@@ -1,22 +1,33 @@
 import { useRef, useLayoutEffect, useState, useCallback } from 'react';
+import { STUDENT_AREAS } from '../../../lib/studentUtils';
 
-const FILTER_OPTIONS = [
-  { id: 'piar', label: 'PIAR', icon: 'assignment', tone: 'is-piar' },
-  { id: 'university', label: 'Univ.', icon: 'school', tone: 'is-uni' }
+const AREA_OPTIONS = [
+  { id: STUDENT_AREAS.SCHOOL, label: 'Colegio', icon: 'domain', tone: 'is-piar' },
+  { id: STUDENT_AREAS.UNIVERSITY, label: 'Universidad', icon: 'school', tone: 'is-uni' }
 ];
 
 export default function OriginFilterSwitch({
-  value = 'piar',
+  value = STUDENT_AREAS.SCHOOL,
   onChange,
-  counts = { piar: 0, university: 0 }
+  counts = { school: 0, university: 0 },
+  eyebrow = 'ÁREA ACADÉMICA',
+  showEyebrow = true,
+  labels = null,
+  ariaLabel = 'Seleccionar área académica'
 }) {
   const trackRef = useRef(null);
   const btnRefs = useRef({});
   const [indicator, setIndicator] = useState({ left: 0, width: 0, ready: false });
 
+  const normalizedValue =
+    value === STUDENT_AREAS.UNIVERSITY ? STUDENT_AREAS.UNIVERSITY : STUDENT_AREAS.SCHOOL;
+
+  const schoolCount = counts?.school ?? counts?.piar ?? 0;
+  const universityCount = counts?.university ?? 0;
+
   const measure = useCallback(() => {
     const track = trackRef.current;
-    const activeBtn = btnRefs.current[value];
+    const activeBtn = btnRefs.current[normalizedValue];
     if (!track || !activeBtn) return;
     const trackRect = track.getBoundingClientRect();
     const btnRect = activeBtn.getBoundingClientRect();
@@ -25,26 +36,28 @@ export default function OriginFilterSwitch({
       width: Math.round(btnRect.width),
       ready: true
     });
-  }, [value]);
+  }, [normalizedValue]);
 
   useLayoutEffect(() => {
     measure();
     const handleResize = () => measure();
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
-  }, [measure, counts.piar, counts.university]);
+  }, [measure, schoolCount, universityCount]);
 
   const activeTone =
-    FILTER_OPTIONS.find((opt) => opt.id === value)?.tone || 'is-piar';
+    AREA_OPTIONS.find((opt) => opt.id === normalizedValue)?.tone || 'is-piar';
 
   return (
     <div className="aia-origin-filter-wrap">
-      <span className="aia-context-eyebrow aia-origin-eyebrow">FILTRAR LISTADO</span>
+      {showEyebrow && eyebrow && (
+        <span className="aia-context-eyebrow aia-origin-eyebrow">{eyebrow}</span>
+      )}
       <div
         ref={trackRef}
         className="aia-origin-segmented"
         role="tablist"
-        aria-label="Filtrar estudiantes por origen"
+        aria-label={ariaLabel}
       >
         {indicator.ready && (
           <span
@@ -57,10 +70,10 @@ export default function OriginFilterSwitch({
           />
         )}
 
-        {FILTER_OPTIONS.map((opt) => {
-          const isActive = value === opt.id;
-          const count = counts[opt.id] ?? 0;
-          const isEmptyGroup = count === 0;
+        {AREA_OPTIONS.map((opt) => {
+          const isActive = normalizedValue === opt.id;
+          const count = opt.id === STUDENT_AREAS.UNIVERSITY ? universityCount : schoolCount;
+          const optionLabel = labels?.[opt.id] || opt.label;
           return (
             <button
               key={opt.id}
@@ -70,19 +83,14 @@ export default function OriginFilterSwitch({
               type="button"
               role="tab"
               aria-selected={isActive}
-              disabled={isEmptyGroup}
               className={`aia-origin-seg-btn ${opt.tone} ${isActive ? 'active' : ''}`}
               onClick={() => onChange && onChange(opt.id)}
-              title={
-                isEmptyGroup
-                  ? `No hay estudiantes en ${opt.label}`
-                  : `Mostrar ${opt.label === 'Univ.' ? 'estudiantes universitarios' : opt.label.toLowerCase()} (${count})`
-              }
+              title={`Ver ${optionLabel} (${count})`}
             >
               <span className="material-symbols-outlined aia-origin-seg-icon" aria-hidden="true">
                 {opt.icon}
               </span>
-              <span>{opt.label}</span>
+              <span>{optionLabel}</span>
               <span className="aia-origin-seg-count aia-tabular">{count}</span>
             </button>
           );

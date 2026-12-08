@@ -1,6 +1,7 @@
-import { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import localforage from 'localforage';
 import { supabase } from '../lib/supabaseClient';
+import { usePiar } from './PiarContext';
 import {
   generateAdaptivePackageWithGemini,
   analyzeStudentPiarWithGemini,
@@ -12,6 +13,21 @@ import { ensureVerifiedPackageYoutube } from '../lib/youtubeVerifier';
 import { buildCourseDocKey } from '../lib/studyDocumentUtils';
 
 const AulaIaContext = createContext(null);
+
+function resolveStudentId(recordOrId) {
+  if (!recordOrId) return null;
+  if (typeof recordOrId === 'string') return recordOrId;
+  return recordOrId.student_id || recordOrId.id || null;
+}
+
+function isPersistedStudentId(studentId) {
+  return Boolean(
+    studentId &&
+      studentId !== 'blanco-temp' &&
+      !String(studentId).startsWith('demo-') &&
+      !String(studentId).startsWith('student-')
+  );
+}
 
 const STORAGE_PACKAGES_KEY = 'piar_aula_ia_packages_v3';
 const STORAGE_ACTIVITY_KEY = 'piar_aula_ia_activity_v3';
@@ -57,6 +73,8 @@ function createInitialActivityState() {
 }
 
 export function AulaIaProvider({ children }) {
+  const piarContext = usePiar();
+  const students = useMemo(() => piarContext?.students || [], [piarContext?.students]);
   const [packagesByStudent, setPackagesByStudent] = useState({});
   const [activityByPackage, setActivityByPackage] = useState({});
   const [piarAnalysisByStudent, setPiarAnalysisByStudent] = useState({});
@@ -83,6 +101,10 @@ export function AulaIaProvider({ children }) {
       return resolved || null;
     });
   }, []);
+  const activeAulaStudent = useMemo(
+    () => students.find((s) => s.id === aulaStudentId) ?? null,
+    [students, aulaStudentId]
+  );
   const [ready, setReady] = useState(false);
   const deletedPackageIdsRef = useRef(new Set());
 
@@ -229,81 +251,83 @@ export function AulaIaProvider({ children }) {
     });
   }, []);
 
-  // Sincroniza los paquetes del estudiante en la base de datos Supabase dentro del registro del PIAR (sin tocar anexo1, anexo2 ni anexo3)
-  const syncStudentPackagesToDatabase = useCallback(async (piar, studentPackagesList) => {
-    if (!piar?.id || piar.id === 'blanco-temp' || String(piar.id).startsWith('demo-') || String(piar.id).startsWith('student-')) {
+  // Sincroniza los paquetes del estudiante en public.students.aula_data (NUNCA llama merge_piar_data)
+  const syncStudentPackagesToDatabase = useCallback(async (studentOrRecord, studentPackagesList) => {
+    const studentId = resolveStudentId(studentOrRecord);
+    if (!isPersistedStudentId(studentId)) {
       return;
     }
     try {
-      await supabase.rpc('merge_piar_data', {
-        p_piar_id: piar.id,
-        p_data: {
+      await supabase.rpc('merge_student_data', {
+        p_student_id: studentId,
+        p_aula_data: {
           aula_ia_packages: studentPackagesList
-        },
-        p_nombre: piar.nombre || piar.data?.estudianteNombre || 'Estudiante',
-        p_grado: piar.grado || piar.data?.grado || ''
+        }
       });
     } catch (err) {
       console.warn('[AulaIaContext] Sincronización con Supabase en espera:', err);
     }
   }, []);
 
-  // Sincroniza el análisis psicopedagógico guardado del PIAR en Supabase (sin tocar anexo1, anexo2 ni anexo3)
-  const syncStudentAnalysisToDatabase = useCallback(async (piar, analysisObj) => {
-    if (
-      !piar?.id ||
-      piar.id === 'blanco-temp' ||
-      String(piar.id).startsWith('demo-') ||
-      String(piar.id).startsWith('student-')
-    ) {
+  // Sincroniza el análisis psicopedagógico en public.students.aula_data (NUNCA llama merge_piar_data)
+  const syncStudentAnalysisToDatabase = useCallback(async (studentOrRecord, analysisObj) => {
+    const studentId = resolveStudentId(studentOrRecord);
+    if (!isPersistedStudentId(studentId)) {
       return;
     }
     try {
-      await supabase.rpc('merge_piar_data', {
-        p_piar_id: piar.id,
-        p_data: {
+      await supabase.rpc('merge_student_data', {
+        p_student_id: studentId,
+        p_aula_data: {
           aula_ia_piar_analysis: analysisObj
-        },
-        p_nombre: piar.nombre || piar.data?.estudianteNombre || 'Estudiante',
-        p_grado: piar.grado || piar.data?.grado || ''
+        }
       });
     } catch (err) {
-      console.warn('[AulaIaContext] Sincronización de análisis PIAR en espera:', err);
+      console.warn('[AulaIaContext] Sincronización de análisis en espera:', err);
     }
   }, []);
 
-  // Hidrata automáticamente los paquetes, la telemetría y el análisis guardado en la base de datos para ese estudiante
-  const hydrateFromPiarRecord = useCallback(
-    (piar) => {
-      if (!piar?.id) return;
-      const dbPackages = piar?.data?.aula_ia_packages;
+  // Hidrata paquetes, telemetría y análisis desde public.students.aula_data (con respaldo retrocompatible en .data)
+  const hydrateFromStudentRecord = useCallback(
+    (studentOrRecord) => {
+      const studentId = resolveStudentId(studentOrRecord);
+      if (!studentId) return;
+      const sourceAula =
+        (studentOrRecord?.aula_data && typeof studentOrRecord.aula_data === 'object'
+          ? studentOrRecord.aula_data
+          : null) ||
+        (studentOrRecord?.data && typeof studentOrRecord.data === 'object'
+          ? studentOrRecord.data
+          : {});
+
+      const dbPackages = sourceAula?.aula_ia_packages;
       if (Array.isArray(dbPackages) && dbPackages.length > 0) {
         const filteredDb = dbPackages.filter((p) => !deletedPackageIdsRef.current.has(p?.id));
         if (filteredDb.length > 0) {
           setPackagesByStudent((prev) => {
-            const localList = prev[piar.id] || [];
+            const localList = prev[studentId] || [];
             if (localList.length >= filteredDb.length) return prev;
-            const next = { ...prev, [piar.id]: filteredDb };
+            const next = { ...prev, [studentId]: filteredDb };
             persistPackages(next);
             return next;
           });
         }
       }
 
-      const dbAnalysis = piar?.data?.aula_ia_piar_analysis;
+      const dbAnalysis = sourceAula?.aula_ia_piar_analysis;
       if (dbAnalysis && typeof dbAnalysis === 'object' && dbAnalysis.resumenEjecutivo) {
         setPiarAnalysisByStudent((prev) => {
-          const localAnalysis = prev[piar.id];
+          const localAnalysis = prev[studentId];
           const remoteTs = Date.parse(dbAnalysis.analyzedAt || '') || 0;
           const localTs = Date.parse(localAnalysis?.analyzedAt || '') || 0;
           if (localAnalysis && localTs >= remoteTs) return prev;
-          const next = { ...prev, [piar.id]: dbAnalysis };
+          const next = { ...prev, [studentId]: dbAnalysis };
           persistAnalysis(next);
           return next;
         });
       }
 
-      const dbActivity = piar?.data?.aula_ia_activity;
+      const dbActivity = sourceAula?.aula_ia_activity;
       if (dbActivity && typeof dbActivity === 'object') {
         setActivityByPackage((prev) => {
           let changed = false;
@@ -334,39 +358,49 @@ export function AulaIaProvider({ children }) {
     [persistPackages, persistActivity, persistAnalysis]
   );
 
-  // Analiza bajo demanda el expediente PIAR con el Agente IA y guarda el resultado para evitar recalcularlo
+  // Alias retrocompatible para consumidores en transición
+  const hydrateFromPiarRecord = hydrateFromStudentRecord;
+
+  // Hidratar automáticamente desde public.students cada vez que cambie la lista de estudiantes
+  useEffect(() => {
+    if (!Array.isArray(students) || students.length === 0) return;
+    students.forEach((student) => {
+      if (student?.id && student?.aula_data && Object.keys(student.aula_data).length > 0) {
+        hydrateFromStudentRecord(student);
+      }
+    });
+  }, [students, hydrateFromStudentRecord]);
+
+  // Analiza bajo demanda el perfil/expediente del estudiante con el Agente IA y guarda en students.aula_data
   const analyzeStudentPiar = useCallback(
-    async (piar, { onProgress = null } = {}) => {
-      if (!piar?.id) return null;
-      const analysis = await analyzeStudentPiarWithGemini(piar, { onProgress });
+    async (studentOrPiar, latestLinkedPiar = null, { onProgress = null } = {}) => {
+      const studentId = resolveStudentId(studentOrPiar);
+      if (!studentId) return null;
+      const analysis = await analyzeStudentPiarWithGemini(studentOrPiar, latestLinkedPiar, {
+        onProgress
+      });
       setPiarAnalysisByStudent((prev) => {
-        const next = { ...prev, [piar.id]: analysis };
+        const next = { ...prev, [studentId]: analysis };
         persistAnalysis(next);
         return next;
       });
-      syncStudentAnalysisToDatabase(piar, analysis);
+      syncStudentAnalysisToDatabase(studentId, analysis);
       return analysis;
     },
     [persistAnalysis, syncStudentAnalysisToDatabase]
   );
 
-  // Consulta fresca directa desde Supabase para ver actividad e intentos en tiempo real sin recargar la página
+  // Consulta fresca directa desde public.students para ver actividad e intentos en tiempo real sin recargar la página
   const refreshActivityFromCloud = useCallback(
-    async (piarId) => {
-      if (
-        !piarId ||
-        piarId === 'blanco-temp' ||
-        String(piarId).startsWith('demo-') ||
-        String(piarId).startsWith('student-')
-      ) {
+    async (studentId) => {
+      if (!isPersistedStudentId(studentId)) {
         return false;
       }
       try {
-        // Solo se descarga el nodo de actividad (no todo el expediente PIAR con diapositivas y paquetes)
         const { data, error } = await supabase
-          .from('piars')
-          .select('aula_ia_activity:data->aula_ia_activity')
-          .eq('id', piarId)
+          .from('students')
+          .select('aula_ia_activity:aula_data->aula_ia_activity')
+          .eq('id', studentId)
           .single();
 
         if (error || !data) return false;
@@ -399,11 +433,12 @@ export function AulaIaProvider({ children }) {
 
   // Hidrata paquetes publicados y actividad directamente desde el inicio de sesión del estudiante
   const hydrateFromStudentLogin = useCallback(
-    ({ piarId, publishedPackages = [], activityMap = {} }) => {
-      if (!piarId) return;
+    ({ studentId, piarId, publishedPackages = [], activityMap = {} }) => {
+      const targetId = studentId || piarId;
+      if (!targetId) return;
       if (Array.isArray(publishedPackages)) {
         setPackagesByStudent((prev) => {
-          const next = { ...prev, [piarId]: publishedPackages };
+          const next = { ...prev, [targetId]: publishedPackages };
           persistPackages(next);
           return next;
         });
@@ -462,6 +497,7 @@ export function AulaIaProvider({ children }) {
   const createAdaptivePackage = useCallback(
     async ({
       piar,
+      latestPiar = null,
       subject,
       topic,
       carenciaObservada,
@@ -474,6 +510,7 @@ export function AulaIaProvider({ children }) {
     }) => {
       const newPkg = await generateAdaptivePackageWithGemini({
         piar,
+        latestPiar,
         subject,
         topic,
         carenciaObservada,
@@ -493,14 +530,15 @@ export function AulaIaProvider({ children }) {
         onProgress
       );
 
+      const targetStudentId = resolveStudentId(piar);
       const initialAct = createInitialActivityState();
 
       setPackagesByStudent((prev) => {
-        const list = (prev[piar.id] || []).filter((p) => p.subject !== newPkg.subject);
+        const list = (prev[targetStudentId] || []).filter((p) => p.subject !== newPkg.subject);
         const updatedList = [newPkg, ...list];
-        const next = { ...prev, [piar.id]: updatedList };
+        const next = { ...prev, [targetStudentId]: updatedList };
         persistPackages(next);
-        syncStudentPackagesToDatabase(piar, updatedList);
+        syncStudentPackagesToDatabase(targetStudentId, updatedList);
         return next;
       });
 
@@ -516,9 +554,11 @@ export function AulaIaProvider({ children }) {
   );
 
   const togglePackagePublishStatus = useCallback(
-    (piarId, packageId, piarObj = null) => {
+    (studentId, packageId, studentObj = null) => {
+      const targetId = resolveStudentId(studentObj) || studentId;
+      if (!targetId) return;
       setPackagesByStudent((prev) => {
-        const list = prev[piarId] || [];
+        const list = prev[targetId] || [];
         const updated = list.map((pkg) => {
           if (pkg.id !== packageId) return pkg;
           const nextStatus = pkg.status === 'published' ? 'draft' : 'published';
@@ -528,11 +568,9 @@ export function AulaIaProvider({ children }) {
             publishedAt: nextStatus === 'published' ? new Date().toISOString() : pkg.publishedAt
           };
         });
-        const next = { ...prev, [piarId]: updated };
+        const next = { ...prev, [targetId]: updated };
         persistPackages(next);
-        if (piarObj) {
-          syncStudentPackagesToDatabase(piarObj, updated);
-        }
+        syncStudentPackagesToDatabase(targetId, updated);
         return next;
       });
     },
@@ -540,18 +578,17 @@ export function AulaIaProvider({ children }) {
   );
 
   const deleteAdaptivePackage = useCallback(
-    (piarId, packageId, piarObj = null) => {
-      if (!piarId || !packageId) return;
+    (studentId, packageId, studentObj = null) => {
+      const targetId = resolveStudentId(studentObj) || studentId;
+      if (!targetId || !packageId) return;
       deletedPackageIdsRef.current.add(packageId);
 
       setPackagesByStudent((prev) => {
-        const list = prev[piarId] || [];
+        const list = prev[targetId] || [];
         const updated = list.filter((pkg) => pkg.id !== packageId);
-        const next = { ...prev, [piarId]: updated };
+        const next = { ...prev, [targetId]: updated };
         persistPackages(next);
-        if (piarObj) {
-          syncStudentPackagesToDatabase(piarObj, updated);
-        }
+        syncStudentPackagesToDatabase(targetId, updated);
         return next;
       });
 
@@ -575,16 +612,15 @@ export function AulaIaProvider({ children }) {
 
   // Actualizar enlace de video YouTube en un paquete existente (sin alojar video en el servidor)
   const updatePackageYoutubeVideo = useCallback(
-    (piarId, packageId, youtubeUrl, customTitle = '', piarObj = null) => {
+    (studentId, packageId, youtubeUrl, customTitle = '', studentObj = null) => {
       const videoId = extractYoutubeVideoId(youtubeUrl);
-      if (!piarId || !packageId || !videoId) return false;
+      const targetId = resolveStudentId(studentObj) || studentId;
+      if (!targetId || !packageId || !videoId) return false;
 
-      let targetPkgMeta = null;
       setPackagesByStudent((prev) => {
-        const list = prev[piarId] || [];
+        const list = prev[targetId] || [];
         const updated = list.map((pkg) => {
           if (pkg.id !== packageId) return pkg;
-          targetPkgMeta = pkg;
           const prevYt = pkg.youtubeVideo || {};
           return {
             ...pkg,
@@ -598,20 +634,9 @@ export function AulaIaProvider({ children }) {
             }
           };
         });
-        const next = { ...prev, [piarId]: updated };
+        const next = { ...prev, [targetId]: updated };
         persistPackages(next);
-        const syncRecord =
-          piarObj ||
-          (targetPkgMeta
-            ? {
-                id: piarId,
-                nombre: targetPkgMeta.studentName || 'Estudiante',
-                grado: targetPkgMeta.studentGrade || ''
-              }
-            : null);
-        if (syncRecord) {
-          syncStudentPackagesToDatabase(syncRecord, updated);
-        }
+        syncStudentPackagesToDatabase(targetId, updated);
         return next;
       });
 
@@ -819,12 +844,13 @@ export function AulaIaProvider({ children }) {
   );
 
   const grantExtraAttemptForPackage = useCallback(
-    async (piarId, packageId, piarObj = null) => {
-      if (!piarId || !packageId) return;
+    async (studentId, packageId, studentObj = null) => {
+      const targetId = resolveStudentId(studentObj) || studentId;
+      if (!targetId || !packageId) return;
       let updatedList = null;
 
       setPackagesByStudent((prev) => {
-        const list = prev[piarId] || [];
+        const list = prev[targetId] || [];
         updatedList = list.map((pkg) => {
           if (pkg.id !== packageId) return pkg;
           return {
@@ -832,20 +858,20 @@ export function AulaIaProvider({ children }) {
             maxAttempts: (Number(pkg.maxAttempts) || 3) + 1
           };
         });
-        const next = { ...prev, [piarId]: updatedList };
+        const next = { ...prev, [targetId]: updatedList };
         persistPackages(next);
         return next;
       });
 
-      if (piarObj && Array.isArray(updatedList)) {
-        await syncStudentPackagesToDatabase(piarObj, updatedList);
+      if (Array.isArray(updatedList)) {
+        await syncStudentPackagesToDatabase(targetId, updatedList);
       }
     },
     [persistPackages, syncStudentPackagesToDatabase]
   );
 
   const resetAttemptsForPackage = useCallback(
-    async (packageId, piarObj = null) => {
+    async (packageId, studentObj = null) => {
       if (!packageId) return;
       const existing = activityByPackage[packageId] || createInitialActivityState();
       const nowIso = new Date().toISOString();
@@ -870,28 +896,31 @@ export function AulaIaProvider({ children }) {
         return next;
       });
 
-      if (
-        piarObj?.id &&
-        piarObj.id !== 'blanco-temp' &&
-        !String(piarObj.id).startsWith('demo-')
-      ) {
+      const targetStudentId = resolveStudentId(studentObj);
+      if (isPersistedStudentId(targetStudentId)) {
         try {
-          await supabase.rpc('merge_piar_data', {
-            p_piar_id: piarObj.id,
-            p_data: {
-              aula_ia_activity: {
-                [packageId]: updated
-              }
-            },
-            p_nombre: piarObj.nombre || piarObj.data?.estudianteNombre || 'Estudiante',
-            p_grado: piarObj.grado || piarObj.data?.grado || ''
+          // Construir el mapa completo de actividad del estudiante para no sobreescribir otros paquetes al hacer merge top-level en aula_data
+          const studentPkgs = packagesByStudent[targetStudentId] || [];
+          const studentActivityMap = {};
+          studentPkgs.forEach((p) => {
+            if (p?.id && activityByPackage[p.id]) {
+              studentActivityMap[p.id] = activityByPackage[p.id];
+            }
+          });
+          studentActivityMap[packageId] = updated;
+
+          await supabase.rpc('merge_student_data', {
+            p_student_id: targetStudentId,
+            p_aula_data: {
+              aula_ia_activity: studentActivityMap
+            }
           });
         } catch (err) {
           console.warn('[AulaIaContext] Error sincronizando reinicio de intentos:', err);
         }
       }
     },
-    [activityByPackage, persistActivity]
+    [activityByPackage, packagesByStudent, persistActivity]
   );
 
   return (
@@ -900,6 +929,7 @@ export function AulaIaProvider({ children }) {
         ready,
         aulaStudentId,
         setAulaStudentId,
+        activeAulaStudent,
         packagesByStudent,
         activityByPackage,
         piarAnalysisByStudent,
@@ -907,6 +937,7 @@ export function AulaIaProvider({ children }) {
         saveCourseStudyDocument,
         removeCourseStudyDocument,
         analyzeCourseStudyDocument,
+        hydrateFromStudentRecord,
         hydrateFromPiarRecord,
         hydrateFromStudentLogin,
         refreshActivityFromCloud,

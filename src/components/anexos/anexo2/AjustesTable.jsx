@@ -6,11 +6,18 @@ import ConfirmModal from '../../ui/ConfirmModal';
 import AreaCatalogModal from './AreaCatalogModal';
 import { prefersReducedMotion, scrollBelowQuickNav } from '../../../lib/motionCraft';
 
-const TRIMESTRE_OPTIONS = [
+const SCHOOL_PERIOD_OPTIONS = [
   { value: 'Primer Cuatrimestre', label: '1er Trimestre' },
   { value: 'Segundo Cuatrimestre', label: '2do Trimestre' },
   { value: 'Tercer Cuatrimestre', label: '3er Trimestre' },
   { value: 'Transversal', label: 'Transversal' }
+];
+
+const UNIVERSITY_PERIOD_OPTIONS = [
+  { value: '1er Corte', label: '1er Corte' },
+  { value: '2do Corte', label: '2do Corte' },
+  { value: '3er Corte', label: '3er Corte' },
+  { value: 'Semestre Completo', label: 'Semestre Completo' }
 ];
 
 const STORAGE_KEY_AREAS = 'piar_areas_catalog_v1';
@@ -73,9 +80,16 @@ function loadSavedAreasCatalog() {
   return DEFAULT_AREAS_CATALOG;
 }
 
-function normalizeTrimestre(val) {
+function normalizeTrimestre(val, isUniversityPiar = false) {
   if (!val) return '';
   const s = String(val).trim().toLowerCase();
+  if (isUniversityPiar) {
+    if (s.includes('semestre') || s.includes('transversal')) return 'Semestre Completo';
+    if (s.includes('primer') || s.includes('1er') || s.includes('1°')) return '1er Corte';
+    if (s.includes('segundo') || s.includes('2do') || s.includes('2°')) return '2do Corte';
+    if (s.includes('tercer') || s.includes('3er') || s.includes('3°')) return '3er Corte';
+    return val;
+  }
   if (s.includes('primer') || s.includes('1er') || s.includes('1°')) return 'Primer Cuatrimestre';
   if (s.includes('segundo') || s.includes('2do') || s.includes('2°')) return 'Segundo Cuatrimestre';
   if (s.includes('tercer') || s.includes('3er') || s.includes('3°')) return 'Tercer Cuatrimestre';
@@ -83,7 +97,15 @@ function normalizeTrimestre(val) {
   return val;
 }
 
-export default function AjustesTable({ list, studentData, onUpdate, docentesElaboran = '' }) {
+export default function AjustesTable({
+  list,
+  studentData,
+  onUpdate,
+  docentesElaboran = '',
+  isUniversityPiar = false
+}) {
+  const periodOptions = isUniversityPiar ? UNIVERSITY_PERIOD_OPTIONS : SCHOOL_PERIOD_OPTIONS;
+  const defaultPeriodValue = periodOptions[0].value;
   const rawAjustes = useMemo(
     () => list || studentData?.anexo2?.ajustesRazonables || [],
     [list, studentData?.anexo2?.ajustesRazonables]
@@ -123,7 +145,7 @@ export default function AjustesTable({ list, studentData, onUpdate, docentesElab
       ...item,
       trimestres: rawTrimestres.map(t => ({
         ...t,
-        trimestre: normalizeTrimestre(t.trimestre)
+        trimestre: normalizeTrimestre(t.trimestre, isUniversityPiar)
       }))
     };
   });
@@ -445,7 +467,7 @@ export default function AjustesTable({ list, studentData, onUpdate, docentesElab
         trimestres: [
           {
             id: 't-' + Date.now(),
-            trimestre: 'Primer Cuatrimestre',
+            trimestre: defaultPeriodValue,
             objetivos: '',
             barreras: '',
             ajustes: '',
@@ -496,7 +518,7 @@ export default function AjustesTable({ list, studentData, onUpdate, docentesElab
       trimestres: [
         {
           id: 't-' + Date.now(),
-          trimestre: 'Primer Cuatrimestre',
+          trimestre: defaultPeriodValue,
           objetivos: '',
           barreras: '',
           ajustes: '',
@@ -517,7 +539,7 @@ export default function AjustesTable({ list, studentData, onUpdate, docentesElab
     const updated = ajustes.map(item => {
       if (item.id === areaId) {
         const usedValues = item.trimestres.map(t => t.trimestre);
-        const nextOption = TRIMESTRE_OPTIONS.find(opt => !usedValues.includes(opt.value));
+        const nextOption = periodOptions.find(opt => !usedValues.includes(opt.value));
         const autoPeriod = nextOption ? nextOption.value : '';
 
         const newTrimestre = {
@@ -546,7 +568,9 @@ export default function AjustesTable({ list, studentData, onUpdate, docentesElab
           .replace('Primer ', '1er ')
           .replace('Segundo ', '2do ')
           .replace('Tercer ', '3er ')
-      : 'este trimestre';
+      : isUniversityPiar
+        ? 'este corte'
+        : 'este trimestre';
     setDeleteModalTrimestre({ areaId, trimestreId, label });
   };
 
@@ -579,8 +603,8 @@ export default function AjustesTable({ list, studentData, onUpdate, docentesElab
   const handleChangeArea = (id, field, value) => {
     const updated = ajustes.map(item => {
       if (item.id !== id) return item;
-      if (field === 'area') {
-        // Al cambiar de Área en el desplegable, reiniciamos la asignatura para que elija una de la nueva área
+      if (field === 'area' && !isUniversityPiar) {
+        // Al cambiar de Área en el desplegable escolar, reiniciamos la asignatura para que elija una de la nueva área
         return { ...item, area: value, asignatura: '' };
       }
       return { ...item, [field]: value };
@@ -645,24 +669,26 @@ export default function AjustesTable({ list, studentData, onUpdate, docentesElab
               <span>{allAreasExpanded ? 'Contraer' : 'Expandir'}</span>
             </button>
           )}
-          <button
-            type="button"
-            className="btn-md3-outlined btn-sm"
-            onClick={() => handleOpenAreaModal(null, null)}
-            title="Crear nueva área o asociar asignaturas"
-          >
-            <span className="material-symbols-outlined" style={{ fontSize: '17px' }}>category</span>
-            <span>Catálogo</span>
-          </button>
+          {!isUniversityPiar && (
+            <button
+              type="button"
+              className="btn-md3-outlined btn-sm"
+              onClick={() => handleOpenAreaModal(null, null)}
+              title="Crear nueva área o asociar asignaturas"
+            >
+              <span className="material-symbols-outlined" style={{ fontSize: '17px' }}>category</span>
+              <span>Catálogo</span>
+            </button>
+          )}
           <button
             type="button"
             id="btn-add-ajuste"
             className="btn-md3-filled btn-sm"
             onClick={handleAddField}
-            title="Agregar nueva área al PIAR"
+            title={isUniversityPiar ? 'Agregar nuevo curso o asignatura al PIAR' : 'Agregar nueva área al PIAR'}
           >
             <span className="material-symbols-outlined" style={{ fontSize: '17px' }}>add</span>
-            <span>Nueva área</span>
+            <span>{isUniversityPiar ? 'Nuevo curso' : 'Nueva área'}</span>
           </button>
         </div>
       </div>
@@ -673,7 +699,13 @@ export default function AjustesTable({ list, studentData, onUpdate, docentesElab
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' }}>
               <span className="material-symbols-outlined" style={{ fontSize: '28px', color: 'var(--primary)', opacity: 0.8 }}>playlist_add</span>
               <span style={{ fontWeight: 600, color: 'var(--text-main)', fontSize: '0.92rem' }}>Sin ajustes razonables registrados</span>
-              <span style={{ fontSize: '0.82rem' }}>Haz clic en <strong>&ldquo;Agregar Área al PIAR&rdquo;</strong> para registrar la primera área o asignatura.</span>
+              <span style={{ fontSize: '0.82rem' }}>
+                {isUniversityPiar ? (
+                  <>Haz clic en <strong>&ldquo;Nuevo curso&rdquo;</strong> para registrar la primera asignatura del programa.</>
+                ) : (
+                  <>Haz clic en <strong>&ldquo;Agregar Área al PIAR&rdquo;</strong> para registrar la primera área o asignatura.</>
+                )}
+              </span>
             </div>
           </div>
         ) : (
@@ -682,7 +714,7 @@ export default function AjustesTable({ list, studentData, onUpdate, docentesElab
             ...ajustes.filter(item => item.area && item.area.toLowerCase().includes('otras'))
           ].map(item => {
             const activeTab = activeTabs[item.id] || 0;
-            const canAddMoreTrimestre = item.trimestres.length < TRIMESTRE_OPTIONS.length;
+            const canAddMoreTrimestre = item.trimestres.length < periodOptions.length;
             const isOtrasRow = Boolean(item.area && item.area.toLowerCase().includes('otras'));
 
             // Buscar el área seleccionada en el catálogo para saber si tiene asignaturas asociadas
@@ -708,7 +740,7 @@ export default function AjustesTable({ list, studentData, onUpdate, docentesElab
 
             const currentTrimestre = item.trimestres[activeTab] || item.trimestres[0] || {
               id: 't-' + Date.now(),
-              trimestre: 'Primer Cuatrimestre',
+              trimestre: defaultPeriodValue,
               objetivos: '',
               barreras: '',
               ajustes: '',
@@ -726,7 +758,9 @@ export default function AjustesTable({ list, studentData, onUpdate, docentesElab
               ? item.asignatura
                 ? `${item.area} · ${item.asignatura}`
                 : item.area
-              : 'Nueva área (sin seleccionar)';
+              : isUniversityPiar
+                ? 'Nuevo curso (sin nombre)'
+                : 'Nueva área (sin seleccionar)';
 
             return (
               <div
@@ -764,7 +798,14 @@ export default function AjustesTable({ list, studentData, onUpdate, docentesElab
                     </div>
                     <div className="ajuste-summary-badges">
                       <span className="ajuste-summary-pill aia-tabular">
-                        {item.trimestres.length} {item.trimestres.length === 1 ? 'trim.' : 'trims.'}
+                        {item.trimestres.length}{' '}
+                        {isUniversityPiar
+                          ? item.trimestres.length === 1
+                            ? 'corte'
+                            : 'cortes'
+                          : item.trimestres.length === 1
+                            ? 'trim.'
+                            : 'trims.'}
                       </span>
                       <span
                         className={`ajuste-summary-pill aia-tabular ${
@@ -800,18 +841,26 @@ export default function AjustesTable({ list, studentData, onUpdate, docentesElab
                   {/* Barra horizontal superior de datos del Área, Docente y Trimestres */}
                   <div className="ajuste-area-toolbar no-print">
                   <div className="ajuste-toolbar-left">
-                    {/* Área */}
+                    {/* Área o Curso Universitario */}
                     <div className="ajuste-toolbar-field ajuste-toolbar-field--area">
-                      <label className="ajuste-toolbar-label">
-                        <span className="material-symbols-outlined">category</span>
-                        Área
+                      <label className="ajuste-toolbar-label" htmlFor={`area-input-${item.id}`}>
+                        <span className="material-symbols-outlined">
+                          {isUniversityPiar ? 'menu_book' : 'category'}
+                        </span>
+                        {isUniversityPiar ? 'Curso / Asignatura' : 'Área'}
                       </label>
-                      {isOtrasRow ? (
+                      {isUniversityPiar || isOtrasRow ? (
                         <input
                           type="text"
+                          id={`area-input-${item.id}`}
                           className="table-input ajuste-docente-input-compact"
                           value={item.area || ''}
                           onChange={e => handleChangeArea(item.id, 'area', e.target.value)}
+                          placeholder={
+                            isUniversityPiar
+                              ? 'Ej. Cálculo Diferencial, Programación Web...'
+                              : ''
+                          }
                           style={{ fontWeight: 600 }}
                         />
                       ) : (
@@ -830,26 +879,43 @@ export default function AjustesTable({ list, studentData, onUpdate, docentesElab
                       )}
                     </div>
 
-                    {/* Asignatura (si el área tiene asignaturas) */}
-                    {item.area && hasAssociatedAsignaturas && (
+                    {/* Asignatura (escolar) o Componente / Código (universitario) */}
+                    {isUniversityPiar ? (
                       <div className="ajuste-toolbar-field ajuste-toolbar-field--asig">
-                        <label className="ajuste-toolbar-label">
-                          <span className="material-symbols-outlined">menu_book</span>
-                          Asignatura
+                        <label className="ajuste-toolbar-label" htmlFor={`asig-input-${item.id}`}>
+                          <span className="material-symbols-outlined">tag</span>
+                          Componente / Código
                         </label>
-                        <CustomSelect
+                        <input
+                          type="text"
+                          id={`asig-input-${item.id}`}
+                          className="table-input ajuste-docente-input-compact"
                           value={item.asignatura || ''}
-                          onChange={val => {
-                            if (val === '__manage_asignaturas__') {
-                              handleOpenAreaModal(matchedAreaObj || { area: item.area, asignaturas: [] }, item.id);
-                            } else {
-                              handleChangeArea(item.id, 'asignatura', val);
-                            }
-                          }}
-                          options={asignaturaSelectOptions}
-                          placeholder="Solo el área..."
+                          onChange={e => handleChangeArea(item.id, 'asignatura', e.target.value)}
+                          placeholder="Opcional (Ej. Núcleo básico)"
                         />
                       </div>
+                    ) : (
+                      item.area && hasAssociatedAsignaturas && (
+                        <div className="ajuste-toolbar-field ajuste-toolbar-field--asig">
+                          <label className="ajuste-toolbar-label">
+                            <span className="material-symbols-outlined">menu_book</span>
+                            Asignatura
+                          </label>
+                          <CustomSelect
+                            value={item.asignatura || ''}
+                            onChange={val => {
+                              if (val === '__manage_asignaturas__') {
+                                handleOpenAreaModal(matchedAreaObj || { area: item.area, asignaturas: [] }, item.id);
+                              } else {
+                                handleChangeArea(item.id, 'asignatura', val);
+                              }
+                            }}
+                            options={asignaturaSelectOptions}
+                            placeholder="Solo el área..."
+                          />
+                        </div>
+                      )
                     )}
 
                     {/* Docente como DESPLEGABLE con los docentes que elaboran */}
@@ -919,14 +985,16 @@ export default function AjustesTable({ list, studentData, onUpdate, docentesElab
                       Periodos:
                     </span>
                     {item.trimestres.map((t, index) => {
-                      const rawLabel = t.trimestre || TRIMESTRE_OPTIONS[index]?.value || `Trimestre ${index + 1}`;
-                      const pillLabel = rawLabel
-                        .replace('Primer Cuatrimestre', '1er Trimestre')
-                        .replace('Segundo Cuatrimestre', '2do Trimestre')
-                        .replace('Tercer Cuatrimestre', '3er Trimestre')
-                        .replace('Primer ', '1er ')
-                        .replace('Segundo ', '2do ')
-                        .replace('Tercer ', '3er ');
+                      const rawLabel = t.trimestre || periodOptions[index]?.value || (isUniversityPiar ? `Corte ${index + 1}` : `Trimestre ${index + 1}`);
+                      const pillLabel = isUniversityPiar
+                        ? rawLabel
+                        : rawLabel
+                            .replace('Primer Cuatrimestre', '1er Trimestre')
+                            .replace('Segundo Cuatrimestre', '2do Trimestre')
+                            .replace('Tercer Cuatrimestre', '3er Trimestre')
+                            .replace('Primer ', '1er ')
+                            .replace('Segundo ', '2do ')
+                            .replace('Tercer ', '3er ');
 
                       return (
                         <button
@@ -953,15 +1021,37 @@ export default function AjustesTable({ list, studentData, onUpdate, docentesElab
                       );
                     })}
 
+                    <select
+                      aria-label={isUniversityPiar ? 'Corte académico activo' : 'Periodo activo'}
+                      className="form-control"
+                      style={{
+                        width: 'auto',
+                        minWidth: '148px',
+                        padding: '4px 10px',
+                        fontSize: '0.8rem',
+                        height: '30px'
+                      }}
+                      value={currentTrimestre.trimestre || defaultPeriodValue}
+                      onChange={e =>
+                        handleChangeTrimestre(item.id, currentTrimestre.id, 'trimestre', e.target.value)
+                      }
+                    >
+                      {periodOptions.map(opt => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+
                     <button
                       type="button"
                       className="btn-add-trimestre-compact"
                       onClick={() => handleAddTrimestre(item.id)}
                       disabled={!canAddMoreTrimestre}
-                      title={canAddMoreTrimestre ? "Agregar otro periodo a esta área" : "Todos los periodos han sido agregados"}
+                      title={canAddMoreTrimestre ? 'Agregar otro periodo' : 'Todos los periodos han sido agregados'}
                     >
                       <span className="material-symbols-outlined">add</span>
-                      <span>Periodo</span>
+                      <span>{isUniversityPiar ? 'Corte' : 'Periodo'}</span>
                     </button>
                   </div>
                 </div>
@@ -969,7 +1059,11 @@ export default function AjustesTable({ list, studentData, onUpdate, docentesElab
                 {/* Grid de 4 columnas para los campos de este periodo */}
                 <div className="ajuste-area-fields-grid no-print">
                   <div className="ajuste-column">
-                    <div className="ajuste-column-header">Objetivos / Propósitos (Grado - DBA)</div>
+                    <div className="ajuste-column-header">
+                      {isUniversityPiar
+                        ? 'Objetivos / Resultados de Aprendizaje'
+                        : 'Objetivos / Propósitos (Grado - DBA)'}
+                    </div>
                     <textarea
                       className="table-textarea"
                       value={currentTrimestre.objetivos || ''}
@@ -984,7 +1078,11 @@ export default function AjustesTable({ list, studentData, onUpdate, docentesElab
                       className="table-textarea"
                       value={currentTrimestre.barreras || ''}
                       onChange={e => handleChangeTrimestre(item.id, currentTrimestre.id, 'barreras', e.target.value)}
-                      placeholder="Barreras que se evidencian en el contexto escolar..."
+                      placeholder={
+                        isUniversityPiar
+                          ? 'Barreras que se evidencian en el contexto universitario...'
+                          : 'Barreras que se evidencian en el contexto escolar...'
+                      }
                       rows={4}
                     />
                   </div>
@@ -1071,16 +1169,17 @@ export default function AjustesTable({ list, studentData, onUpdate, docentesElab
         isOpen={Boolean(deleteModalAjuste)}
         titleId="modal-delete-ajuste-title"
         icon="delete_forever"
-        title="¿Eliminar área?"
-        confirmLabel="Eliminar área"
+        title={isUniversityPiar ? '¿Eliminar curso?' : '¿Eliminar área?'}
+        confirmLabel={isUniversityPiar ? 'Eliminar curso' : 'Eliminar área'}
         confirmIcon="delete_forever"
         confirmVariant="danger"
         onCancel={handleCloseDeleteModal}
         onConfirm={handleConfirmDelete}
       >
         <p>
-          Se eliminará esta área del PIAR junto con todos sus trimestres. Esta acción no se puede
-          deshacer.
+          {isUniversityPiar
+            ? 'Se eliminará este curso del PIAR junto con todos sus cortes. Esta acción no se puede deshacer.'
+            : 'Se eliminará esta área del PIAR junto con todos sus trimestres. Esta acción no se puede deshacer.'}
         </p>
       </ConfirmModal>
 
@@ -1089,8 +1188,8 @@ export default function AjustesTable({ list, studentData, onUpdate, docentesElab
         isOpen={Boolean(deleteModalTrimestre)}
         titleId="modal-delete-trimestre-title"
         icon="delete_forever"
-        title="¿Eliminar trimestre?"
-        confirmLabel="Eliminar trimestre"
+        title={isUniversityPiar ? '¿Eliminar corte?' : '¿Eliminar trimestre?'}
+        confirmLabel={isUniversityPiar ? 'Eliminar corte' : 'Eliminar trimestre'}
         confirmIcon="delete_forever"
         confirmVariant="danger"
         onCancel={handleCloseDeleteTrimestreModal}
