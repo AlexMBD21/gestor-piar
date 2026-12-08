@@ -723,8 +723,8 @@ export default function AulaStudentsDashboard({
                         },
                         {
                           id: 'edit-subjects',
-                          label: isUniversity ? 'Editar cursos' : 'Editar materias',
-                          icon: 'menu_book',
+                          label: isUniversity ? 'Editar cursos' : 'Perfil de aprendizaje',
+                          icon: isUniversity ? 'menu_book' : 'psychology',
                           onClick: () => onOpenEdit(student, 2)
                         },
                         ...(typeof onOpenAccess === 'function'

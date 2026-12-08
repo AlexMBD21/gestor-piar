@@ -146,13 +146,13 @@ export default function StudioPiarCard({
               title={
                 isUniversity
                   ? 'Editar cursos, metas y criterios DUA de este estudiante universitario'
-                  : 'Editar asignaturas, metas y criterios DUA de este estudiante de colegio'
+                  : 'Editar perfil de aprendizaje y apoyos DUA de este estudiante de colegio'
               }
             >
               <span className="material-symbols-outlined aia-icon-15" aria-hidden="true">
-                edit
+                {isUniversity ? 'edit' : 'psychology'}
               </span>
-              <span>{isUniversity ? 'Editar cursos' : 'Editar materias'}</span>
+              <span>{isUniversity ? 'Editar cursos' : 'Perfil de aprendizaje'}</span>
             </button>
           )}
           <span
