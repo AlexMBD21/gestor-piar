@@ -526,6 +526,7 @@ export default function AulaAdaptativaSuite({
           initialArea={studentModalState.initialArea}
           editingStudent={studentModalState.editingStudent}
           initialStep={studentModalState.initialStep}
+          existingStudents={students}
           onSave={handleSaveStudent}
         />
 
@@ -617,6 +618,7 @@ export default function AulaAdaptativaSuite({
           initialArea={studentModalState.initialArea}
           editingStudent={studentModalState.editingStudent}
           initialStep={studentModalState.initialStep}
+          existingStudents={students}
           onSave={handleSaveStudent}
         />
       </div>
@@ -1003,6 +1005,7 @@ export default function AulaAdaptativaSuite({
         initialArea={studentModalState.initialArea}
         editingStudent={studentModalState.editingStudent}
         initialStep={studentModalState.initialStep}
+        existingStudents={students}
         onSave={handleSaveStudent}
       />
 

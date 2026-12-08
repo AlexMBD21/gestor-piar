@@ -10,7 +10,8 @@ import {
   createInitialStudentFormState,
   extractStudentFormState,
   createEmptySubject,
-  getStudentArea
+  getStudentArea,
+  findDuplicateStudent
 } from '../../../lib/studentUtils';
 import { prefersReducedMotion, runViewTransition } from '../../../lib/motionCraft';
 
@@ -60,6 +61,7 @@ export default function AulaStudentModal({
   initialArea = STUDENT_AREAS.SCHOOL,
   editingStudent = null,
   initialStep = 1,
+  existingStudents = [],
   onSave,
   onSaved = null
 }) {
@@ -179,6 +181,21 @@ export default function AulaStudentModal({
       setErrorMsg('Selecciona el grado escolar del estudiante.');
       return false;
     }
+
+    const duplicate = findDuplicateStudent(
+      existingStudents,
+      {
+        nombres: form.nombres,
+        apellidos: form.apellidos,
+        numeroIdentificacion: form.numeroIdentificacion
+      },
+      { excludeId: editingStudent?.id || null }
+    );
+    if (duplicate) {
+      setErrorMsg(duplicate.message);
+      return false;
+    }
+
     return true;
   };
 

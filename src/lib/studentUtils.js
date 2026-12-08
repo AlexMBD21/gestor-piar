@@ -340,3 +340,104 @@ export function buildStudentSelectOption(student, { includeGroup = false } = {})
     group: includeGroup ? 'Colegio' : ''
   };
 }
+
+/**
+ * Normaliza el nombre completo para comparación libre de tildes, mayúsculas y espacios extras.
+ */
+export function normalizeStudentNameForCompare(rawName = '') {
+  return cleanStr(rawName)
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ')
+    .toLowerCase();
+}
+
+/**
+ * Normaliza el número de documento quitando espacios, puntos y guiones.
+ */
+export function normalizeStudentDocumentForCompare(rawDoc = '') {
+  return cleanStr(rawDoc).replace(/[\s.-]+/g, '').toLowerCase();
+}
+
+/**
+ * Valida si ya existe un estudiante registrado (en Colegio o Universidad) con el mismo
+ * número de documento o con el mismo nombre completo normalizado.
+ *
+ * @param {Array<object>} existingStudents Lista global de estudiantes (Colegio + Universidad)
+ * @param {{ full_name?: string, nombres?: string, apellidos?: string, document_number?: string, numeroIdentificacion?: string }} candidate
+ * @param {{ excludeId?: string | null }} [options]
+ * @returns {{ reason: 'document' | 'name', existing: object, message: string } | null}
+ */
+export function findDuplicateStudent(existingStudents = [], candidate = {}, { excludeId = null } = {}) {
+  if (!Array.isArray(existingStudents) || existingStudents.length === 0 || !candidate) {
+    return null;
+  }
+
+  const candidateRawDoc =
+    candidate.document_number ??
+    candidate.numeroIdentificacion ??
+    candidate.profile_data?.numeroIdentificacion ??
+    '';
+  const candidateDoc = normalizeStudentDocumentForCompare(candidateRawDoc);
+
+  const candidateRawName =
+    cleanStr(candidate.full_name) ||
+    `${cleanStr(candidate.nombres)} ${cleanStr(candidate.apellidos)}`.trim();
+  const candidateName = normalizeStudentNameForCompare(candidateRawName);
+
+  // 1. Coincidencia exacta por documento (prioridad alta, aplica en Colegio y Universidad)
+  if (candidateDoc) {
+    const byDoc = existingStudents.find((s) => {
+      if (!s || (excludeId && s.id === excludeId)) return false;
+      const existingDoc = normalizeStudentDocumentForCompare(
+        s.document_number ?? s.profile_data?.numeroIdentificacion ?? ''
+      );
+      return Boolean(existingDoc) && existingDoc === candidateDoc;
+    });
+
+    if (byDoc) {
+      const existingArea = isUniversityRecord(byDoc) ? 'Universidad' : 'Colegio';
+      const existingName = cleanStr(byDoc.full_name || byDoc.nombre) || 'otro estudiante';
+      return {
+        reason: 'document',
+        existing: byDoc,
+        message: `Ya existe un estudiante registrado con el documento ${cleanStr(candidateRawDoc)} (${existingName} · ${existingArea}).`
+      };
+    }
+  }
+
+  // 2. Coincidencia por nombre completo normalizado (salvo que ambos tengan documentos distintos verificados)
+  if (candidateName) {
+    const byName = existingStudents.find((s) => {
+      if (!s || (excludeId && s.id === excludeId)) return false;
+      const existingName = normalizeStudentNameForCompare(
+        s.full_name ||
+          s.nombre ||
+          `${cleanStr(s.profile_data?.nombres)} ${cleanStr(s.profile_data?.apellidos)}`.trim()
+      );
+      if (!existingName || existingName !== candidateName) return false;
+
+      const existingDoc = normalizeStudentDocumentForCompare(
+        s.document_number ?? s.profile_data?.numeroIdentificacion ?? ''
+      );
+      if (candidateDoc && existingDoc && candidateDoc !== existingDoc) {
+        return false;
+      }
+      return true;
+    });
+
+    if (byName) {
+      const existingArea = isUniversityRecord(byName) ? 'Universidad' : 'Colegio';
+      const existingName = cleanStr(byName.full_name || byName.nombre) || candidateRawName;
+      const existingRawDoc = cleanStr(byName.document_number ?? byName.profile_data?.numeroIdentificacion);
+      const docHint = existingRawDoc ? ` · Doc: ${existingRawDoc}` : '';
+      return {
+        reason: 'name',
+        existing: byName,
+        message: `El estudiante "${existingName}" ya está registrado en ${existingArea}${docHint}.`
+      };
+    }
+  }
+
+  return null;
+}

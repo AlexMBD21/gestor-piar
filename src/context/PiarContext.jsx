@@ -8,7 +8,8 @@ import {
   STUDENT_AREAS,
   buildStudentPayload,
   getStudentArea,
-  buildDefaultPeriodLabel
+  buildDefaultPeriodLabel,
+  findDuplicateStudent
 } from '../lib/studentUtils';
 import {
   createPiarFromStudent,
@@ -576,6 +577,17 @@ export function PiarProvider({ children }) {
     const resolvedArea = area || resolvedForm.area || STUDENT_AREAS.SCHOOL;
     const payload = buildStudentPayload(resolvedArea, resolvedForm);
 
+    const duplicate = findDuplicateStudent(studentsRef.current, payload);
+    if (duplicate) {
+      return {
+        error: {
+          code: 'DUPLICATE_STUDENT',
+          message: duplicate.message,
+          existingStudent: duplicate.existing
+        }
+      };
+    }
+
     const row = {
       owner_id: user.id,
       area: payload.area,
@@ -619,6 +631,17 @@ export function PiarProvider({ children }) {
     const existingStudent = studentsRef.current.find((s) => s.id === studentId) || null;
     const preservedArea = existingStudent ? getStudentArea(existingStudent) : getStudentArea(formState);
     const payload = buildStudentPayload(preservedArea, formState, existingStudent);
+
+    const duplicate = findDuplicateStudent(studentsRef.current, payload, { excludeId: studentId });
+    if (duplicate) {
+      return {
+        error: {
+          code: 'DUPLICATE_STUDENT',
+          message: duplicate.message,
+          existingStudent: duplicate.existing
+        }
+      };
+    }
 
     const { error } = await supabase.rpc('merge_student_data', {
       p_student_id: studentId,

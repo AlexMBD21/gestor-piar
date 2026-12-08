@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import AulaStudentModal from '../components/aula-ia/students/AulaStudentModal';
+import { findDuplicateStudent } from '../lib/studentUtils';
 
 vi.mock('../lib/motionCraft', () => ({
   prefersReducedMotion: () => true,
@@ -146,5 +147,83 @@ describe('AulaStudentModal', () => {
     expect(savedArg.formState.materias).toEqual([]);
     expect(onSaved).toHaveBeenCalledWith({ id: 'stu-school-1', area: 'school', full_name: 'Sofía Gómez' });
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('bloquea el registro en el Paso 1 si el estudiante ya existe en Colegio o Universidad (por documento o nombre)', () => {
+    const onSave = vi.fn();
+    const existingStudents = [
+      {
+        id: 'stu-uni-99',
+        area: 'university',
+        full_name: 'Alex Miguel Bello Doria',
+        document_number: '123456789'
+      },
+      {
+        id: 'stu-col-88',
+        area: 'school',
+        full_name: 'María José Pérez',
+        document_number: ''
+      }
+    ];
+
+    render(
+      <AulaStudentModal
+        isOpen={true}
+        onClose={vi.fn()}
+        initialArea="school"
+        existingStudents={existingStudents}
+        onSave={onSave}
+      />
+    );
+
+    // Intento 1: documento duplicado con estudiante registrado en Universidad
+    fireEvent.change(screen.getByLabelText(/Nombres/i), { target: { value: 'Otro' } });
+    fireEvent.change(screen.getByLabelText(/Apellidos/i), { target: { value: 'Nombre' } });
+    fireEvent.change(screen.getByLabelText(/Documento/i), { target: { value: '123.456.789' } });
+    fireEvent.click(screen.getByRole('button', { name: /Seleccionar grado/i }));
+    fireEvent.click(screen.getByRole('option', { name: '10°' }));
+    fireEvent.click(screen.getByRole('button', { name: /Siguiente/i }));
+
+    expect(screen.getByText(/Ya existe un estudiante registrado con el documento/i)).toBeInTheDocument();
+    expect(screen.getByText(/Universidad/i)).toBeInTheDocument();
+    expect(onSave).not.toHaveBeenCalled();
+
+    // Intento 2: mismo nombre normalizado (sin tildes ni mayúsculas) con estudiante de Colegio sin documento
+    fireEvent.change(screen.getByLabelText(/Nombres/i), { target: { value: 'maria jose' } });
+    fireEvent.change(screen.getByLabelText(/Apellidos/i), { target: { value: 'perez' } });
+    fireEvent.change(screen.getByLabelText(/Documento/i), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: /Siguiente/i }));
+
+    expect(screen.getByText(/ya está registrado en Colegio/i)).toBeInTheDocument();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it('findDuplicateStudent excluye el propio id al editar y permite homónimos con documentos distintos verificados', () => {
+    const existing = [
+      {
+        id: 'stu-1',
+        area: 'school',
+        full_name: 'Santiago Gómez',
+        document_number: '1065987234'
+      }
+    ];
+
+    // Al editar el mismo estudiante no debe marcar duplicado
+    expect(
+      findDuplicateStudent(
+        existing,
+        { nombres: 'Santiago', apellidos: 'Gómez', numeroIdentificacion: '1065987234' },
+        { excludeId: 'stu-1' }
+      )
+    ).toBeNull();
+
+    // Homónimo con documento distinto verificado sí se permite
+    expect(
+      findDuplicateStudent(existing, {
+        nombres: 'Santiago',
+        apellidos: 'Gómez',
+        numeroIdentificacion: '9988776655'
+      })
+    ).toBeNull();
   });
 });
