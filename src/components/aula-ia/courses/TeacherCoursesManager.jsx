@@ -299,6 +299,43 @@ export default function TeacherCoursesManager({
     runViewTransition(() => setPeriodFilter(nextVal));
   };
 
+  const hasMountedScrollRef = useRef(false);
+
+  const scrollCoursesViewToTop = () => {
+    if (typeof window === 'undefined') return;
+    let node = dashboardRef.current?.parentElement || null;
+    while (node && node !== document.body && node !== document.documentElement) {
+      if (node.scrollTop > 0) {
+        node.scrollTop = 0;
+      }
+      node = node.parentElement;
+    }
+    const mainScrollEl = document.querySelector('.main-content, .content-area, main');
+    if (mainScrollEl && mainScrollEl.scrollTop > 0) {
+      mainScrollEl.scrollTop = 0;
+    }
+    if (document.documentElement) document.documentElement.scrollTop = 0;
+    if (document.body) document.body.scrollTop = 0;
+    if (
+      typeof window.scrollTo === 'function' &&
+      !/jsdom/i.test(window.navigator?.userAgent || '')
+    ) {
+      window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+    }
+  };
+
+  useEffect(() => {
+    if (!hasMountedScrollRef.current) {
+      hasMountedScrollRef.current = true;
+      if (!openedCourseId) return undefined;
+    }
+    scrollCoursesViewToTop();
+    const rafId = window.requestAnimationFrame(() => {
+      scrollCoursesViewToTop();
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [openedCourseId]);
+
   const handleOpenCourse = (courseId) => {
     if (!courseId) return;
     runViewTransition(() => setOpenedCourseId(courseId));
