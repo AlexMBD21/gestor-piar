@@ -1,5 +1,8 @@
 import { useState, useRef, useEffect } from 'react';
-import CourseStudyDocPanel from './CourseStudyDocPanel';
+import {
+  buildAggregatedUnitsStudyPayload,
+  countLoadedMaterialSlots
+} from '../../../lib/studyDocumentUtils';
 
 function formatAnalysisDate(isoString) {
   if (!isoString) return '';
@@ -33,9 +36,9 @@ export default function StudioPiarCard({
   isAnalyzingPiar = false,
   onAnalyzePiar,
   activeCourseDoc = null,
-  isAnalyzingCourseDoc = false,
-  onSaveCourseDoc = null,
-  onRemoveCourseDoc = null,
+  courseMaterialsBucket = null,
+  linkedTeacherCourse = null,
+  onOpenCourseManager = null,
   onEditStudent = null,
   onEditUniversity = null,
   linkedPiarCount = 0,
@@ -100,6 +103,20 @@ export default function StudioPiarCard({
       ? profile.grado
       : `Grado ${profile.grado}`
     : '';
+
+  const resolvedMaterialBucket = courseMaterialsBucket ?? activeCourseDoc;
+  const loadedMaterialsCount = countLoadedMaterialSlots(resolvedMaterialBucket);
+  const aggregatedMaterials = buildAggregatedUnitsStudyPayload(resolvedMaterialBucket, {
+    onlyUnlocked: true
+  });
+  const unlockedUnitLabels = Array.isArray(aggregatedMaterials?.unitLabels)
+    ? aggregatedMaterials.unitLabels
+    : [];
+  const isDocMismatch = Boolean(aggregatedMaterials?.allMismatched);
+  const linkedPeriodBadge = linkedTeacherCourse
+    ? linkedTeacherCourse.semestre || linkedTeacherCourse.grado || ''
+    : '';
+  const isPkgPublished = activeAreaPackage?.status === 'published';
 
   return (
     <div className="aia-bento-card aia-studio-main-card">
@@ -457,102 +474,149 @@ export default function StudioPiarCard({
         )}
       </div>
 
-      {/* Ingreso, Verificación Disciplinar y Plan DUA del Documento de Estudio (Colegio y Universidad) */}
-      {activeArea && onSaveCourseDoc && (
-        <CourseStudyDocPanel
-          key={activeArea.displayArea || activeArea.area}
-          activeArea={activeArea}
-          activeCourseDoc={activeCourseDoc}
-          isGenerating={isGenerating}
-          isAnalyzingCourseDoc={isAnalyzingCourseDoc}
-          onSaveCourseDoc={onSaveCourseDoc}
-          onRemoveCourseDoc={onRemoveCourseDoc}
-        />
+      {/* Franja compacta de vinculación con Cursos y Materias */}
+      {activeArea && (
+        <div
+          className={`aia-studio-course-link-bar ${linkedTeacherCourse ? 'is-linked' : 'is-unlinked'} ${isDocMismatch ? 'is-mismatch' : ''}`}
+        >
+          <div className="aia-studio-course-link-main">
+            <span className="aia-studio-course-link-icon" aria-hidden="true">
+              <span className="material-symbols-outlined aia-icon-18">menu_book</span>
+            </span>
+            <div className="aia-studio-course-link-body">
+              <div className="aia-studio-course-link-title-row">
+                <strong className="aia-studio-course-link-title">
+                  {linkedTeacherCourse
+                    ? `Curso vinculado: ${linkedTeacherCourse.nombre}`
+                    : `Material del curso: ${activeAreaLabel}`}
+                </strong>
+                {linkedPeriodBadge && (
+                  <span className="aia-studio-course-link-pill">{linkedPeriodBadge}</span>
+                )}
+                {isDocMismatch && (
+                  <span className="aia-studio-course-link-warning">
+                    <span className="material-symbols-outlined aia-icon-13" aria-hidden="true">
+                      error
+                    </span>
+                    <span>Material incompatible — revisar en Cursos y Materias</span>
+                  </span>
+                )}
+              </div>
+
+              <p className="aia-studio-course-link-meta aia-tabular">
+                {linkedTeacherCourse
+                  ? isUniversity
+                    ? `${loadedMaterialsCount}/5 materiales cargados · ${
+                        unlockedUnitLabels.length > 0
+                          ? `Habilitadas: ${unlockedUnitLabels.join(', ')}`
+                          : 'Sin unidades habilitadas con material'
+                      }`
+                    : loadedMaterialsCount > 0
+                      ? 'Material de estudio listo'
+                      : 'Sin material adjunto aún'
+                  : loadedMaterialsCount > 0
+                    ? `${loadedMaterialsCount} material(es) previos disponibles`
+                    : "Sin curso vinculado en 'Cursos y Materias' (puedes gestionar sus unidades allí o generar directo con el perfil DUA)"}
+              </p>
+            </div>
+          </div>
+
+          {onOpenCourseManager && (
+            <button
+              type="button"
+              className="aia-studio-course-link-btn"
+              disabled={isGenerating}
+              onClick={() =>
+                onOpenCourseManager(linkedTeacherCourse ? linkedTeacherCourse.id : null)
+              }
+            >
+              <span>
+                {linkedTeacherCourse
+                  ? isUniversity
+                    ? 'Gestionar unidades →'
+                    : 'Gestionar material →'
+                  : 'Ir a Cursos y Materias →'}
+              </span>
+            </button>
+          )}
+        </div>
       )}
 
       {/* Barra de Acción Balanceada: Contexto del área + Botón Único de Generación */}
-      {(() => {
-        const isDocMismatch = Boolean(
-          activeCourseDoc?.analysis && activeCourseDoc.analysis.perteneceAlCurso === false
-        );
-        const isPkgPublished = activeAreaPackage?.status === 'published';
-        return (
-          <div className="aia-studio-generate-row">
-            <div className="aia-studio-generate-context">
-              {isDocMismatch ? (
-                <>
-                  <span className="aia-pkg-status-dot is-danger" aria-hidden="true" />
-                  <span>Cambia o retira el documento incompatible para habilitar la generación.</span>
-                </>
-              ) : hasExistingForActiveArea ? (
-                <>
-                  <span
-                    className={`aia-pkg-status-dot ${isPkgPublished ? 'is-published' : 'is-draft'}`}
-                    aria-hidden="true"
-                  />
-                  <span>
-                    <strong>{isPkgPublished ? 'Publicado' : 'En revisión'}</strong> · Incluye
-                    Diapositivas, Video, Juegos y Examen
-                  </span>
-                </>
-              ) : (
-                <>
-                  <span className="aia-pkg-status-dot is-idle" aria-hidden="true" />
-                  <span>
-                    Sin generar aún · Creará Diapositivas, Video, Juegos didácticos y Examen
-                  </span>
-                </>
-              )}
-            </div>
+      <div className="aia-studio-generate-row">
+        <div className="aia-studio-generate-context">
+          {isDocMismatch ? (
+            <>
+              <span className="aia-pkg-status-dot is-danger" aria-hidden="true" />
+              <span>Cambia o retira el documento incompatible para habilitar la generación.</span>
+            </>
+          ) : hasExistingForActiveArea ? (
+            <>
+              <span
+                className={`aia-pkg-status-dot ${isPkgPublished ? 'is-published' : 'is-draft'}`}
+                aria-hidden="true"
+              />
+              <span>
+                <strong>{isPkgPublished ? 'Publicado' : 'En revisión'}</strong> · Incluye
+                Diapositivas, Video, Juegos y Examen
+              </span>
+            </>
+          ) : (
+            <>
+              <span className="aia-pkg-status-dot is-idle" aria-hidden="true" />
+              <span>
+                Sin generar aún · Creará Diapositivas, Video, Juegos didácticos y Examen
+              </span>
+            </>
+          )}
+        </div>
 
-            <button
-              type="button"
-              className={`${justCompletedAction ? 'aia-btn-success' : 'aia-btn-primary'} aia-studio-generate-btn ${isGenerating ? 'aia-btn-generating' : ''}`}
-              disabled={isGenerating || isAnalyzingCourseDoc || isDocMismatch}
-              aria-busy={isGenerating}
-              onClick={() => onGenerate(activeArea)}
-            >
-              {isGenerating ? (
-                <>
-                  <span className="aia-btn-spinner" aria-hidden="true" />
-                  <span>
-                    {isUpdatingRunRef.current && shortGenerationLabel.startsWith('Generando')
-                      ? shortGenerationLabel.replace(/^Generando/, 'Actualizando')
-                      : shortGenerationLabel}
-                  </span>
-                </>
-              ) : justCompletedAction ? (
-                <>
-                  <span className="material-symbols-outlined aia-icon-18" aria-hidden="true">
-                    check_circle
-                  </span>
-                  <span>
-                    {justCompletedAction === 'updated'
-                      ? 'Material actualizado'
-                      : 'Material generado'}
-                  </span>
-                </>
-              ) : isDocMismatch ? (
-                <>
-                  <span className="material-symbols-outlined aia-icon-18" aria-hidden="true">
-                    block
-                  </span>
-                  <span>Documento incompatible · Cambia o retira el archivo</span>
-                </>
-              ) : (
-                <>
-                  <span className="material-symbols-outlined aia-icon-18" aria-hidden="true">
-                    {hasExistingForActiveArea ? 'autorenew' : 'auto_awesome'}
-                  </span>
-                  <span>
-                    {hasExistingForActiveArea ? 'Actualizar Material IA' : 'Generar Material IA'}
-                  </span>
-                </>
-              )}
-            </button>
-          </div>
-        );
-      })()}
+        <button
+          type="button"
+          className={`${justCompletedAction ? 'aia-btn-success' : 'aia-btn-primary'} aia-studio-generate-btn ${isGenerating ? 'aia-btn-generating' : ''}`}
+          disabled={isGenerating || isDocMismatch}
+          aria-busy={isGenerating}
+          onClick={() => onGenerate(activeArea)}
+        >
+          {isGenerating ? (
+            <>
+              <span className="aia-btn-spinner" aria-hidden="true" />
+              <span>
+                {isUpdatingRunRef.current && shortGenerationLabel.startsWith('Generando')
+                  ? shortGenerationLabel.replace(/^Generando/, 'Actualizando')
+                  : shortGenerationLabel}
+              </span>
+            </>
+          ) : justCompletedAction ? (
+            <>
+              <span className="material-symbols-outlined aia-icon-18" aria-hidden="true">
+                check_circle
+              </span>
+              <span>
+                {justCompletedAction === 'updated'
+                  ? 'Material actualizado'
+                  : 'Material generado'}
+              </span>
+            </>
+          ) : isDocMismatch ? (
+            <>
+              <span className="material-symbols-outlined aia-icon-18" aria-hidden="true">
+                block
+              </span>
+              <span>Documento incompatible · Cambia o retira el archivo</span>
+            </>
+          ) : (
+            <>
+              <span className="material-symbols-outlined aia-icon-18" aria-hidden="true">
+                {hasExistingForActiveArea ? 'autorenew' : 'auto_awesome'}
+              </span>
+              <span>
+                {hasExistingForActiveArea ? 'Actualizar Material IA' : 'Generar Material IA'}
+              </span>
+            </>
+          )}
+        </button>
+      </div>
     </div>
   );
 }

@@ -34,8 +34,7 @@ export const UNIVERSITY_SEMESTERS = [
   '7° Semestre',
   '8° Semestre',
   '9° Semestre',
-  '10° Semestre',
-  'Posgrado / Especialización'
+  '10° Semestre'
 ];
 
 function cleanStr(value, fallback = '') {
@@ -69,6 +68,8 @@ export function isUniversityRecord(record) {
 export function createEmptySubject(index = 1) {
   return {
     id: `mat-${Date.now()}-${index}-${Math.random().toString(36).slice(2, 6)}`,
+    courseId: '',
+    semestre: '',
     asignatura: '',
     objetivos: '',
     barreras: '',
@@ -97,6 +98,8 @@ export function createInitialStudentFormState(area = STUDENT_AREAS.SCHOOL) {
     semestre: '1° Semestre',
     modalidad: 'Presencial',
     // Perfil DUA opcional
+    condicionEstudiante: '',
+    informacionEstudiante: '',
     estiloAprendizaje: '',
     fortalezas: '',
     necesidadesApoyo: '',
@@ -136,6 +139,8 @@ function sanitizeMaterias(rawMaterias) {
   return rawMaterias
     .map((m, idx) => ({
       id: cleanStr(m?.id) || `mat-${idx + 1}`,
+      ...(cleanStr(m?.courseId) ? { courseId: cleanStr(m?.courseId) } : {}),
+      ...(cleanStr(m?.semestre) ? { semestre: cleanStr(m?.semestre) } : {}),
       asignatura: cleanStr(m?.asignatura),
       objetivos: cleanStr(m?.objetivos),
       barreras: cleanStr(m?.barreras),
@@ -171,6 +176,8 @@ export function buildStudentPayload(area, formState = {}, existingStudent = null
     apellidos,
     numeroIdentificacion: cleanDoc,
     edad: cleanStr(safeForm.edad),
+    condicionEstudiante: cleanStr(safeForm.condicionEstudiante),
+    informacionEstudiante: cleanStr(safeForm.informacionEstudiante),
     estiloAprendizaje: cleanStr(safeForm.estiloAprendizaje),
     fortalezas: cleanStr(safeForm.fortalezas),
     necesidadesApoyo: cleanStr(safeForm.necesidadesApoyo),
@@ -233,6 +240,8 @@ export function extractStudentFormState(student) {
     rawMaterias.length > 0
       ? rawMaterias.map((m, idx) => ({
           id: cleanStr(m?.id) || `mat-${idx + 1}`,
+          courseId: cleanStr(m?.courseId),
+          semestre: cleanStr(m?.semestre),
           asignatura: cleanStr(m?.asignatura),
           objetivos: cleanStr(m?.objetivos),
           barreras: cleanStr(m?.barreras),
@@ -261,6 +270,8 @@ export function extractStudentFormState(student) {
     programaAcademico: cleanStr(profile.programaAcademico),
     semestre: cleanStr(profile.semestre, '1° Semestre') || '1° Semestre',
     modalidad: cleanStr(profile.modalidad, 'Presencial') || 'Presencial',
+    condicionEstudiante: cleanStr(profile.condicionEstudiante),
+    informacionEstudiante: cleanStr(profile.informacionEstudiante),
     estiloAprendizaje: cleanStr(profile.estiloAprendizaje),
     fortalezas: cleanStr(profile.fortalezas),
     necesidadesApoyo: cleanStr(profile.necesidadesApoyo),

@@ -25,7 +25,13 @@ const VALID_TABS = new Set([
   'tab-admin'
 ]);
 
-const VALID_IA_SUBTABS = new Set(['ia-university', 'ia-studio', 'ia-mirror', 'ia-analytics']);
+const VALID_IA_SUBTABS = new Set([
+  'ia-university',
+  'ia-courses',
+  'ia-studio',
+  'ia-mirror',
+  'ia-analytics'
+]);
 
 function loadSavedTab(isSuperAdmin) {
   try {
@@ -133,6 +139,7 @@ export default function AppPage() {
 
   const iaSubTabLabels = {
     'ia-university': 'Estudiantes',
+    'ia-courses': 'Cursos y Materias',
     'ia-studio': 'Estudio Docente',
     'ia-mirror': 'Supervisión',
     'ia-analytics': 'Analítica'
@@ -160,12 +167,14 @@ export default function AppPage() {
     'tab-aula-ia':
       activeIaSubTab === 'ia-university'
         ? { eyebrow: null, title: 'Estudiantes' }
-        : activeAulaStudent
-          ? {
-              eyebrow: currentIaLabel,
-              title: activeAulaStudent.full_name || activeAulaStudent.nombre || 'Estudiante'
-            }
-          : { eyebrow: null, title: currentIaLabel },
+        : activeIaSubTab === 'ia-courses'
+          ? { eyebrow: null, title: 'Cursos y Materias' }
+          : activeAulaStudent
+            ? {
+                eyebrow: currentIaLabel,
+                title: activeAulaStudent.full_name || activeAulaStudent.nombre || 'Estudiante'
+              }
+            : { eyebrow: null, title: currentIaLabel },
     'tab-admin': { eyebrow: null, title: 'Administración' }
   };
 

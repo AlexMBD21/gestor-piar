@@ -2,6 +2,7 @@ import { normalizeGames, deriveGamesFromPackage } from '../aulaGames';
 import { enrichQuizQuestionsWithImages } from '../quizImageResolver';
 import {
   sanitizeQuizQuestions,
+  sanitizeInfographic,
   resolveSubjectDomain,
   buildDefaultYoutubeVideo,
   extractStudentPedagogicalProfile
@@ -13,6 +14,7 @@ import {
 } from './geminiTransport';
 import {
   buildDomainMaterials,
+  buildFallbackInfographic,
   buildContextualPedagogicalContent
 } from './domainFallbacks';
 
@@ -64,22 +66,57 @@ PLAN DE TRATAMIENTO DUA APROBADO TRAS ANALIZAR EL DOCUMENTO:
   * Juegos y Examen: ${studyDocument.analysis.adaptacionesPorRecurso?.juegosYEvaluacion || 'Micro-retos aplicados sin carga innecesaria'}`
       : '';
 
-  const studyDocSection = studyDocument
+  const isUniversity = profile.isUniversity === true;
+  const hasUsableStudyDoc = Boolean(
+    studyDocument &&
+      studyDocument.hasMaterials !== false &&
+      (studyDocument.textContent || studyDocument.fileDataUrl)
+  );
+
+  const unitLabels =
+    isUniversity && Array.isArray(studyDocument?.unitLabels)
+      ? studyDocument.unitLabels.filter(Boolean)
+      : [];
+  const aggregatedTopics =
+    isUniversity && Array.isArray(studyDocument?.aggregatedTopics)
+      ? studyDocument.aggregatedTopics.filter(Boolean)
+      : [];
+  const multiUnitBlock =
+    isUniversity && unitLabels.length > 0
+      ? `
+INTEGRACIÓN MULTI-UNIDAD (OBLIGATORIA):
+- Unidades habilitadas para este curso: ${unitLabels.join(' | ')}
+${aggregatedTopics.length > 0 ? `- Temas y conceptos consolidados de las unidades habilitadas: ${aggregatedTopics.slice(0, 14).join(' | ')}` : ''}
+- La evaluación ("quizQuestions") y la infografía ("infographic") DEBEN integrar conceptos de TODAS las unidades habilitadas (${unitLabels.join(', ')}).
+- Etiqueta CADA pregunta en "quizQuestions" y CADA sección en "infographic.sections" con su campo "unitRef" correspondiente (ej. "${unitLabels[0]}"${unitLabels[1] ? `, "${unitLabels[1]}"` : ''}).`
+      : '';
+
+  const conditionGuide = profile.conditionGuide || {};
+  const conditionDirectiveBlock = `
+CRITERIO OBLIGATORIO SEGÚN CONDICIÓN E INFORMACIÓN DEL ESTUDIANTE:
+- Condición registrada: ${profile.condicionEstudiante || 'Perfil general DUA'}
+- Información del estudiante: ${profile.informacionEstudiante || profile.necesidadesApoyo || profile.caracteristicas || 'Sin observaciones adicionales'}
+- Directriz para resumen, diapositivas y audio: ${conditionGuide.summaryDirective || 'Lenguaje claro, estructurado y accesible paso a paso.'}
+- Directriz para video de YouTube ("youtubeVideo.searchQuery", "title", "keyMoments" y "adaptationRationale"): ${conditionGuide.videoDirective || 'Videos pausados, claros y visuales paso a paso.'}
+- Directriz para infografía ("infographic"): ${conditionGuide.infographicDirective || 'Bloques visuales ordenados y legibles con ideas clave.'}
+- Directriz para evaluación ("quizQuestions"): ${conditionGuide.quizDirective || 'Preguntas claras, concretas y sin ambigüedades.'}`;
+
+  const studyDocSection = hasUsableStudyDoc
     ? studyDocument.textContent
       ? `
 
 DOCUMENTO / MATERIAL DE ESTUDIO SUMINISTRADO POR EL DOCENTE PARA ESTE CURSO ("${studyDocument.fileName || 'Material de estudio'}"):
 """
 ${studyDocument.textContent}
-"""${approvedPlanBlock}
+"""${approvedPlanBlock}${multiUnitBlock}
 REGLA DE FIDELIDAD AL MATERIAL DE ESTUDIO (OBLIGATORIA):
-- Usa el documento suministrado arriba como FUENTE PRINCIPAL para construir las 5 diapositivas, los 4 bloques de audio, las 4 escenas del video-guía, los 4 juegos didácticos y las 5 preguntas del examen.
+- Usa el documento suministrado arriba como FUENTE PRINCIPAL para construir las 5 diapositivas, la infografía visual, los 4 bloques de audio, las 4 escenas del video-guía, los 4 juegos didácticos y las 5 preguntas del examen.
 - Adapta obligatoriamente el lenguaje, la estructura y los ejemplos aplicando la DIFICULTAD OBSERVADA ("${areaMatch.barreras}") y el APOYO DUA SUGERIDO ("${areaMatch.ajustes}") registrados para este estudiante y curso.`
       : `
 
 DOCUMENTO ADJUNTO SUMINISTRADO POR EL DOCENTE ("${studyDocument.fileName || 'Documento del curso'}"):
-- Se adjunta el documento guía del curso (${studyDocument.mimeType || 'archivo'}).${approvedPlanBlock}
-- REGLA DE FIDELIDAD AL MATERIAL DE ESTUDIO (OBLIGATORIA): Analiza el documento adjunto y construye las 5 diapositivas, la cápsula de audio, el video-guía, los 4 juegos y las 5 preguntas del examen con base en su contenido real, adaptándolo estrictamente a la DIFICULTAD OBSERVADA ("${areaMatch.barreras}") y al APOYO DUA SUGERIDO ("${areaMatch.ajustes}") de este estudiante.`
+- Se adjunta el documento guía del curso (${studyDocument.mimeType || 'archivo'}).${approvedPlanBlock}${multiUnitBlock}
+- REGLA DE FIDELIDAD AL MATERIAL DE ESTUDIO (OBLIGATORIA): Analiza el documento adjunto y construye las 5 diapositivas, la infografía visual, la cápsula de audio, el video-guía, los 4 juegos y las 5 preguntas del examen con base en su contenido real, adaptándolo estrictamente a la DIFICULTAD OBSERVADA ("${areaMatch.barreras}") y al APOYO DUA SUGERIDO ("${areaMatch.ajustes}") de este estudiante.`
     : '';
 
   const contextHeader = profile.isUniversity
@@ -136,6 +173,7 @@ ${hogarSummary || '  * Refuerzo cotidiano acompañado'}
 - Ajuste Razonable y Evaluación Estipulados en el PIAR: ${teacherNotes}`;
 
   return `${contextHeader}
+${conditionDirectiveBlock}
 
 REGLA DE COHERENCIA DISCIPLINAR ESTRICTA:
 Todo el contenido (las 5 diapositivas, los 4 bloques de audio, las 4 escenas del video-guía, los juegos didácticos y las 5 preguntas del examen) debe pertenecer 100% al dominio real de "${subject}" y al tema "${topic}". Por ejemplo, si el área es Educación Física o Artes, usa ejemplos motrices, deportivos o expresivos reales — nunca metas problemas matemáticos ni fórmulas fuera de contexto.
@@ -206,6 +244,7 @@ Responde ÚNICAMENTE con un objeto JSON válido con la siguiente estructura exac
     {
       "id": "q1",
       "skillTag": "Nombre corto de la micro-habilidad evaluada",
+      "unitRef": "${unitLabels[0] || ''}",
       "imageQuery": "2 a 4 palabras de un OBJETO VISUAL O DIAGRAMA CONCRETO (nunca términos abstractos como 'autorregulación' o 'conectores'; ej. 'corazón sistema circulatorio', 'mapa mental esquema', 'pirámide narrativa', 'cuaderno escritura', 'triángulo geometría')",
       "question": "Enunciado claro de la pregunta adaptada",
       "options": ["Opción A", "Opción B", "Opción C", "Opción D"],
@@ -215,6 +254,26 @@ Responde ÚNICAMENTE con un objeto JSON válido con la siguiente estructura exac
       "explanation": "Por qué esta respuesta es la correcta explicado con sencillez"
     }
   ],
+  "infographic": {
+    "title": "Título visual breve de la infografía para ${topic}",
+    "subtitle": "Subtítulo orientador adaptado a la condición del estudiante",
+    "conditionBadge": "${profile.condicionEstudiante || 'Apoyo Visual DUA'}",
+    "layoutStyle": "structured_steps | visual_map | comparison_cards",
+    "keyConcept": "Idea central resumida en 1 frase clara",
+    "sections": [
+      {
+        "number": 1,
+        "unitRef": "${unitLabels[0] || ''}",
+        "icon": "🧭",
+        "heading": "Título corto del bloque 1",
+        "summary": "Síntesis clara y concreta del bloque 1",
+        "bulletPoints": ["Punto visual 1", "Punto visual 2"],
+        "visualCue": "Apoyo gráfico sugerido"
+      }
+    ],
+    "visualFlow": ["Paso 1", "Paso 2", "Paso 3"],
+    "takeaway": "Frase final de cierre para recordar lo esencial"
+  },
   "games": [
     {
       "type": "memory",
@@ -255,9 +314,10 @@ Responde ÚNICAMENTE con un objeto JSON válido con la siguiente estructura exac
     }
   ],
   "youtubeVideo": {
-    "searchQuery": "Términos exactos en español para buscar un video explicativo de ${topic} en YouTube",
+    "searchQuery": "Términos exactos en español para buscar un video explicativo de ${topic} en YouTube adaptado a la condición del estudiante",
     "title": "Título sugerido del video de apoyo para ${topic}",
-    "keyMoments": ["0:30 Idea clave inicial", "1:15 Ejemplo paso a paso"]
+    "keyMoments": ["0:30 Idea clave inicial", "1:15 Ejemplo paso a paso"],
+    "adaptationRationale": "Por qué este tipo de video se ajusta a la condición e información del estudiante"
   }
 }`;
 }
@@ -312,8 +372,15 @@ export async function generateAdaptivePackageWithGemini({
     teacherNotes?.trim() ||
     `Barrera detectada en Anexo 2 del PIAR: "${areaMatch.barreras}". Ajuste Razonable del PIAR: "${areaMatch.ajustes}". Evaluación PIAR: "${areaMatch.evaluacion}".`;
 
+  const hasUsableStudyDoc = Boolean(
+    studyDocument &&
+      studyDocument.hasMaterials !== false &&
+      (studyDocument.textContent || studyDocument.fileDataUrl)
+  );
+
   {
-    const effectiveAttachment = studyDocument?.fileDataUrl || evidenceImageBase64 || null;
+    const effectiveAttachment =
+      (hasUsableStudyDoc ? studyDocument?.fileDataUrl : null) || evidenceImageBase64 || null;
     const promptText = buildGeminiPrompt({
       profile,
       subject: finalSubject,
@@ -324,7 +391,7 @@ export async function generateAdaptivePackageWithGemini({
     });
 
     onProgress?.(
-      profile.isUniversity && studyDocument
+      profile.isUniversity && hasUsableStudyDoc
         ? `Leyendo "${studyDocument.fileName}" y aplicando los criterios del curso...`
         : 'Leyendo el perfil y preparando la meta de aprendizaje para el Agente IA...'
     );
@@ -341,6 +408,7 @@ export async function generateAdaptivePackageWithGemini({
         carenciaObservada: finalCarencia,
         teacherNotes: finalNotes,
         evidenceImageBase64,
+        studyDocument,
         maxAttempts,
         areaMatch,
         generated: remote.data,
@@ -365,7 +433,8 @@ export async function generateAdaptivePackageWithGemini({
     topic: finalTopic,
     carenciaObservada: finalCarencia,
     teacherNotes: finalNotes,
-    areaMatch
+    areaMatch,
+    unitLabels: profile.isUniversity === true ? studyDocument?.unitLabels || [] : []
   });
 
   const fallbackPkg = buildCompletePackageObject({
@@ -375,6 +444,7 @@ export async function generateAdaptivePackageWithGemini({
     carenciaObservada: finalCarencia,
     teacherNotes: finalNotes,
     evidenceImageBase64,
+    studyDocument,
     maxAttempts,
     areaMatch,
     generated: fallbackGenerated,
@@ -397,6 +467,7 @@ function buildCompletePackageObject({
   carenciaObservada,
   teacherNotes,
   evidenceImageBase64,
+  studyDocument = null,
   maxAttempts,
   areaMatch,
   generated,
@@ -415,17 +486,43 @@ function buildCompletePackageObject({
     .slice(0, 4)
     .map((g, idx) => ({ ...g, id: `game-${idx + 1}-${g.type}` }));
 
-  const defaultYoutube = buildDefaultYoutubeVideo(subject, topic);
+  const defaultYoutube = buildDefaultYoutubeVideo(
+    subject,
+    topic,
+    profile?.conditionGuide || null
+  );
   // Nunca confiar en un videoId inventado por el LLM; conservar solo búsqueda, título y momentos clave de la IA + videoId verificado por defecto
   const youtubeVideo = {
     ...defaultYoutube,
     ...(generated.youtubeVideo || {}),
-    videoId: defaultYoutube.videoId
+    videoId: defaultYoutube.videoId,
+    adaptationRationale:
+      String(generated?.youtubeVideo?.adaptationRationale || defaultYoutube.adaptationRationale || '').trim()
   };
+
+  const isUniversity = profile.isUniversity === true;
+  const includedUnitLabels =
+    isUniversity && Array.isArray(studyDocument?.unitLabels)
+      ? studyDocument.unitLabels
+      : [];
+  const unitReadings =
+    isUniversity && Array.isArray(studyDocument?.unitReadings)
+      ? studyDocument.unitReadings
+      : [];
+
+  const fallbackInfographic = buildFallbackInfographic({
+    profile,
+    subject,
+    topic,
+    slides: generated.slides,
+    unitLabels: includedUnitLabels
+  });
+  const infographic = sanitizeInfographic(generated?.infographic, fallbackInfographic);
 
   return {
     id: `pkg-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     piarId: profile.piarId,
+    isUniversity: Boolean(profile.isUniversity),
     studentName: profile.nombreCompleto,
     studentFirstName: profile.primerNombre,
     studentAge: profile.edad,
@@ -447,6 +544,8 @@ function buildCompletePackageObject({
     publishedAt: null,
     piarContextSnapshot: {
       diagnosticoSalud: profile.diagnosticoSalud,
+      condicionEstudiante: profile.condicionEstudiante || '',
+      informacionEstudiante: profile.informacionEstudiante || '',
       caracteristicas: profile.caracteristicas,
       barrerasAplicadas: areaMatch.barreras,
       ajustesAplicados: areaMatch.ajustes,
@@ -456,6 +555,10 @@ function buildCompletePackageObject({
     teacherDiagnosis: generated.teacherDiagnosis,
     studentDiagnosis: generated.studentDiagnosis,
     slides: generated.slides,
+    infographic,
+    hasNativeInfographic: true,
+    unitReadings,
+    includedUnitLabels,
     audioCapsule: generated.audioCapsule,
     videoGuide: generated.videoGuide,
     quizQuestions,
@@ -478,16 +581,43 @@ export function hydrateCoherentPackage(pkg) {
   const hasMisclassifiedEduFisicaVideo =
     domain === 'edu_fisica' && pkg.youtubeVideo?.videoId === 'aG3j675kZbc';
 
-  if (!hasStaleMathFallback && !hasMisclassifiedEduFisicaVideo) {
-    return pkg;
-  }
+  const hasExistingInfographic = Boolean(
+    pkg.infographic &&
+      typeof pkg.infographic === 'object' &&
+      Array.isArray(pkg.infographic.sections) &&
+      pkg.infographic.sections.length >= 3
+  );
 
-  const coherent = buildDomainMaterials({
-    domain,
-    firstName: pkg.studentFirstName || 'Estudiante',
+  const coherent = hasStaleMathFallback
+    ? buildDomainMaterials({
+        domain,
+        firstName: pkg.studentFirstName || 'Estudiante',
+        subject: pkg.subject || 'Área General',
+        topic: pkg.topic || pkg.subject || 'Tema de refuerzo'
+      })
+    : null;
+
+  const effectiveSlides = coherent?.slides || pkg.slides || [];
+  const fallbackInfographic = buildFallbackInfographic({
+    profile: pkg.piarContextSnapshot?.condicionEstudiante
+      ? {
+          conditionGuide: {
+            conditionLabel: pkg.piarContextSnapshot.condicionEstudiante
+          }
+        }
+      : null,
     subject: pkg.subject || 'Área General',
-    topic: pkg.topic || pkg.subject || 'Tema de refuerzo'
+    topic: pkg.topic || pkg.subject || 'Tema de refuerzo',
+    slides: effectiveSlides,
+    unitLabels: Array.isArray(pkg.includedUnitLabels) ? pkg.includedUnitLabels : []
   });
+
+  const nextInfographic = hasExistingInfographic
+    ? sanitizeInfographic(pkg.infographic, fallbackInfographic)
+    : fallbackInfographic;
+  const nextHasNativeInfographic = hasExistingInfographic
+    ? pkg.hasNativeInfographic !== false
+    : false;
 
   const nextYoutube = hasMisclassifiedEduFisicaVideo
     ? buildDefaultYoutubeVideo(pkg.subject, pkg.topic)
@@ -495,12 +625,14 @@ export function hydrateCoherentPackage(pkg) {
 
   return {
     ...pkg,
-    ...(hasStaleMathFallback
+    ...(coherent
       ? {
           ...coherent,
           games: deriveGamesFromPackage(coherent)
         }
       : {}),
+    infographic: nextInfographic,
+    hasNativeInfographic: nextHasNativeInfographic,
     youtubeVideo: nextYoutube
   };
 }

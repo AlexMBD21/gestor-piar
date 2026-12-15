@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import AulaStudentModal from '../components/aula-ia/students/AulaStudentModal';
+import UniversityStudentModal from '../components/aula-ia/university/UniversityStudentModal';
+import { CUSTOM_CONDITIONS_STORAGE_KEY } from '../lib/studentConditions';
 import { findDuplicateStudent } from '../lib/studentUtils';
 
 vi.mock('../lib/motionCraft', () => ({
@@ -11,6 +13,7 @@ vi.mock('../lib/motionCraft', () => ({
 describe('AulaStudentModal', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    window.localStorage.removeItem(CUSTOM_CONDITIONS_STORAGE_KEY);
   });
 
   it('renderiza campos de Colegio o Universidad según el ámbito activo (initialArea) sin selector redundante de área', () => {
@@ -111,15 +114,18 @@ describe('AulaStudentModal', () => {
     fireEvent.click(screen.getByRole('button', { name: /Seleccionar grado/i }));
     fireEvent.click(screen.getByRole('option', { name: '10°' }));
 
-    // Ir al Paso 2 (Perfil de Aprendizaje DUA — sin asignaturas para Colegio)
+    // Ir al Paso 2 (Perfil de Aprendizaje DUA — sin asignaturas ni campo duplicado de condición)
     fireEvent.click(screen.getByRole('button', { name: /Siguiente/i }));
 
     expect(screen.queryByLabelText(/Área o asignatura/i)).not.toBeInTheDocument();
+    expect(
+      screen.queryByLabelText(/Condición, discapacidad o barreras/i)
+    ).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(/Estilo de aprendizaje/i), {
       target: { value: '  Visual y práctico  ' }
     });
-    fireEvent.change(screen.getByLabelText(/Condición, discapacidad o barreras/i), {
-      target: { value: '  TDAH leve  ' }
+    fireEvent.change(screen.getByLabelText(/Apoyos y acuerdos de acompañamiento/i), {
+      target: { value: '  Tiempo adicional y guías visuales  ' }
     });
 
     // Enviar formulario
@@ -142,7 +148,7 @@ describe('AulaStudentModal', () => {
       grado: '10°',
       jornada: 'Mañana',
       estiloAprendizaje: 'Visual y práctico',
-      necesidadesApoyo: 'TDAH leve'
+      acuerdosAcompanamiento: 'Tiempo adicional y guías visuales'
     });
     expect(savedArg.formState.materias).toEqual([]);
     expect(onSaved).toHaveBeenCalledWith({ id: 'stu-school-1', area: 'school', full_name: 'Sofía Gómez' });
@@ -278,5 +284,435 @@ describe('AulaStudentModal', () => {
       expect(onSave).toHaveBeenCalledTimes(1);
     });
     expect(onSave.mock.calls[0][1]).toEqual(editingStudent);
+  });
+
+  it('renderiza en el Paso 1 el bloque de condición con las opciones base y "+ Crear nueva condición..."', () => {
+    render(
+      <AulaStudentModal
+        isOpen={true}
+        onClose={vi.fn()}
+        initialArea="school"
+        onSave={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText(/Condición y perfil de apoyo para Aula IA/i)).toBeInTheDocument();
+    const conditionTrigger = screen.getByRole('button', {
+      name: /Seleccionar condición \(opcional\)\.\.\./i
+    });
+    fireEvent.click(conditionTrigger);
+
+    expect(
+      screen.getByRole('option', { name: 'Trastorno de discapacidad intelectual leve' })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('option', { name: 'Trastorno del espectro autista (TEA)' })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('option', { name: '+ Crear nueva condición...' })
+    ).toBeInTheDocument();
+  });
+
+  it('permite crear una nueva condición en línea, seleccionarla y persistirla', () => {
+    render(
+      <AulaStudentModal
+        isOpen={true}
+        onClose={vi.fn()}
+        initialArea="school"
+        onSave={vi.fn()}
+      />
+    );
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /Seleccionar condición \(opcional\)\.\.\./i })
+    );
+    fireEvent.click(screen.getByRole('option', { name: '+ Crear nueva condición...' }));
+
+    const newInput = screen.getByLabelText('Nueva condición del estudiante');
+    fireEvent.change(newInput, { target: { value: 'Dislexia fonológica' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar condición' }));
+
+    expect(screen.queryByLabelText('Nueva condición del estudiante')).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /Dislexia fonológica/i })
+    ).toBeInTheDocument();
+
+    const stored = JSON.parse(
+      window.localStorage.getItem(CUSTOM_CONDITIONS_STORAGE_KEY) || '[]'
+    );
+    expect(stored).toContain('Dislexia fonológica');
+  });
+
+  it('envía condicionEstudiante e informacionEstudiante en onSave al registrar en AulaStudentModal', async () => {
+    const onSave = vi.fn().mockResolvedValue({ id: 'stu-cond-1', area: 'school' });
+
+    render(
+      <AulaStudentModal
+        isOpen={true}
+        onClose={vi.fn()}
+        initialArea="school"
+        onSave={onSave}
+      />
+    );
+
+    fireEvent.change(screen.getByLabelText(/Nombres/i), { target: { value: 'Mateo' } });
+    fireEvent.change(screen.getByLabelText(/Apellidos/i), { target: { value: 'Ríos' } });
+    fireEvent.click(screen.getByRole('button', { name: /Seleccionar grado/i }));
+    fireEvent.click(screen.getByRole('option', { name: '8°' }));
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /Seleccionar condición \(opcional\)\.\.\./i })
+    );
+    fireEvent.click(
+      screen.getByRole('option', { name: 'Trastorno del espectro autista (TEA)' })
+    );
+
+    fireEvent.change(screen.getByLabelText(/Información del estudiante para adaptación IA/i), {
+      target: {
+        value: '  Le gustan los trenes y necesita instrucciones literales sin metáforas.  '
+      }
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Siguiente/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Registrar/i }));
+
+    await waitFor(() => {
+      expect(onSave).toHaveBeenCalledTimes(1);
+    });
+
+    expect(onSave.mock.calls[0][0].formState).toMatchObject({
+      condicionEstudiante: 'Trastorno del espectro autista (TEA)',
+      informacionEstudiante:
+        'Le gustan los trenes y necesita instrucciones literales sin metáforas.'
+    });
+  });
+
+  it('conserva la condición personalizada del estudiante al editar aunque no esté en localStorage', () => {
+    const editingStudent = {
+      id: 'stu-edit-cond',
+      area: 'school',
+      full_name: 'Ana Pérez',
+      profile_data: {
+        nombres: 'Ana',
+        apellidos: 'Pérez',
+        grado: '7°',
+        jornada: 'Mañana',
+        condicionEstudiante: 'Hipoacusia bilateral moderada',
+        informacionEstudiante: 'Requiere apoyo visual continuo.'
+      }
+    };
+
+    render(
+      <AulaStudentModal
+        isOpen={true}
+        onClose={vi.fn()}
+        editingStudent={editingStudent}
+        onSave={vi.fn()}
+      />
+    );
+
+    expect(
+      screen.getByRole('button', { name: /Hipoacusia bilateral moderada/i })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByLabelText(/Información del estudiante para adaptación IA/i)
+    ).toHaveValue('Requiere apoyo visual continuo.');
+  });
+
+  it('UniversityStudentModal también incluye el selector de condición e información IA y los envía en onSave', async () => {
+    const onSave = vi.fn().mockResolvedValue({ id: 'uni-1' });
+
+    render(
+      <UniversityStudentModal
+        isOpen={true}
+        onClose={vi.fn()}
+        onSave={onSave}
+      />
+    );
+
+    fireEvent.change(screen.getByLabelText(/Nombres/i), { target: { value: 'Camila' } });
+    fireEvent.change(screen.getByLabelText(/Apellidos/i), { target: { value: 'Díaz' } });
+    fireEvent.change(screen.getByLabelText(/Programa académico/i), {
+      target: { value: 'Psicología' }
+    });
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /Seleccionar condición \(opcional\)\.\.\./i })
+    );
+    fireEvent.click(
+      screen.getByRole('option', { name: 'Trastorno de discapacidad intelectual leve' })
+    );
+    fireEvent.change(screen.getByLabelText(/Información del estudiante para adaptación IA/i), {
+      target: { value: 'Ejemplos cotidianos y pasos cortos.' }
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Siguiente: Cursos/i }));
+    fireEvent.change(screen.getByLabelText(/Curso o materia del programa/i), {
+      target: { value: 'Neuropsicología' }
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Agendar/i }));
+
+    await waitFor(() => {
+      expect(onSave).toHaveBeenCalledTimes(1);
+    });
+
+    expect(onSave.mock.calls[0][0].universityProfile).toMatchObject({
+      condicionEstudiante: 'Trastorno de discapacidad intelectual leve',
+      informacionEstudiante: 'Ejemplos cotidianos y pasos cortos.'
+    });
+  });
+
+  it('muestra error de validación si la nueva condición es muy corta y Cancelar mantiene la selección previa', () => {
+    render(
+      <AulaStudentModal
+        isOpen={true}
+        onClose={vi.fn()}
+        initialArea="school"
+        onSave={vi.fn()}
+      />
+    );
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /Seleccionar condición \(opcional\)\.\.\./i })
+    );
+    fireEvent.click(
+      screen.getByRole('option', { name: 'Trastorno del espectro autista (TEA)' })
+    );
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /Trastorno del espectro autista \(TEA\)/i })
+    );
+    fireEvent.click(screen.getByRole('option', { name: '+ Crear nueva condición...' }));
+
+    const newInput = screen.getByLabelText('Nueva condición del estudiante');
+    fireEvent.change(newInput, { target: { value: 'ab' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar condición' }));
+
+    expect(screen.getByRole('alert')).toHaveTextContent(/al menos 3 caracteres/i);
+    expect(screen.getByLabelText('Nueva condición del estudiante')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    expect(screen.queryByLabelText('Nueva condición del estudiante')).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /Trastorno del espectro autista \(TEA\)/i })
+    ).toBeInTheDocument();
+  });
+
+  it('filtra teacherCourses por semestre en el Paso 2 de Universidad y asocia curso del catálogo en onSave', async () => {
+    const onSave = vi.fn().mockResolvedValue({ id: 'stu-uni-cat-1', area: 'university' });
+    const teacherCourses = [
+      {
+        id: 'tc-soft-5',
+        area: 'university',
+        nombre: 'Software project',
+        semestre: '5° Semestre',
+        objetivos: 'Gestionar un proyecto de software ágil de inicio a fin',
+        materialsBucket: {
+          slots: { u1: { fileName: 'u1.pdf' }, u2: { fileName: 'u2.pdf' }, u3: null, u4: null, tcc: null },
+          unlockedSlots: { u1: true, u2: true, u3: false, u4: false, tcc: false }
+        }
+      },
+      {
+        id: 'tc-calc-1',
+        area: 'university',
+        nombre: 'Cálculo I',
+        semestre: '1° Semestre',
+        objetivos: 'Límites y derivadas',
+        materialsBucket: {
+          slots: { u1: null, u2: null, u3: null, u4: null, tcc: null },
+          unlockedSlots: { u1: true, u2: false, u3: false, u4: false, tcc: false }
+        }
+      }
+    ];
+
+    render(
+      <AulaStudentModal
+        isOpen={true}
+        onClose={vi.fn()}
+        initialArea="university"
+        teacherCourses={teacherCourses}
+        onSave={onSave}
+      />
+    );
+
+    fireEvent.change(screen.getByLabelText(/Nombres/i), { target: { value: 'Andrés' } });
+    fireEvent.change(screen.getByLabelText(/Apellidos/i), { target: { value: 'Castro' } });
+    fireEvent.change(screen.getByLabelText(/Programa académico/i), {
+      target: { value: 'Ingeniería de Software' }
+    });
+
+    // Seleccionar 5° Semestre en CustomSelect
+    fireEvent.click(screen.getByRole('button', { name: /1° Semestre/i }));
+    fireEvent.click(screen.getByRole('option', { name: '5° Semestre' }));
+
+    // Ir al Paso 2
+    fireEvent.click(screen.getByRole('button', { name: /Siguiente: Cursos/i }));
+
+    // No debe mostrar campo duplicado de condición/discapacidad en el Paso 2
+    expect(
+      screen.queryByLabelText(/Condición, discapacidad o barreras de aprendizaje/i)
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /Apoyos DUA adicionales \(opcional\)/i })
+    ).toHaveAttribute('aria-expanded', 'false');
+
+    // Abrir desplegable de "Curso o materia del programa" filtrado por 5° Semestre
+    const courseSelectTrigger = screen.getByRole('button', {
+      name: /Seleccionar curso de 5° Semestre/i
+    });
+    fireEvent.click(courseSelectTrigger);
+
+    // Lista "Software project (2/5 unid.)" y NO "Cálculo I"
+    const softOption = screen.getByRole('option', { name: /Software project \(2\/5 unid\.\)/i });
+    expect(softOption).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: /Cálculo I/i })).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('option', { name: /\+ Escribir otro curso manualmente/i })
+    ).toBeInTheDocument();
+
+    // Seleccionar curso del catálogo
+    fireEvent.click(softOption);
+    expect(screen.getByText(/Vinculado al catálogo/i)).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /Software project \(2\/5 unid\.\)/i })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByDisplayValue('Gestionar un proyecto de software ágil de inicio a fin')
+    ).toBeInTheDocument();
+
+    // Guardar
+    fireEvent.click(screen.getByRole('button', { name: /Registrar/i }));
+
+    await waitFor(() => {
+      expect(onSave).toHaveBeenCalledTimes(1);
+    });
+
+    expect(onSave.mock.calls[0][0].formState.materias).toHaveLength(1);
+    expect(onSave.mock.calls[0][0].formState.materias[0]).toMatchObject({
+      courseId: 'tc-soft-5',
+      asignatura: 'Software project',
+      semestre: '5° Semestre',
+      objetivos: 'Gestionar un proyecto de software ágil de inicio a fin'
+    });
+  });
+
+  it('muestra nota informativa cuando no hay cursos en el catálogo para el semestre y permite crear curso manual', async () => {
+    const onSave = vi.fn().mockResolvedValue({ id: 'stu-uni-manual-1', area: 'university' });
+    const teacherCourses = [
+      {
+        id: 'tc-calc-1',
+        area: 'university',
+        nombre: 'Cálculo I',
+        semestre: '1° Semestre',
+        objetivos: 'Límites y derivadas'
+      }
+    ];
+
+    render(
+      <AulaStudentModal
+        isOpen={true}
+        onClose={vi.fn()}
+        initialArea="university"
+        teacherCourses={teacherCourses}
+        onSave={onSave}
+      />
+    );
+
+    fireEvent.change(screen.getByLabelText(/Nombres/i), { target: { value: 'Valeria' } });
+    fireEvent.change(screen.getByLabelText(/Apellidos/i), { target: { value: 'Salazar' } });
+    fireEvent.change(screen.getByLabelText(/Programa académico/i), {
+      target: { value: 'Derecho' }
+    });
+    fireEvent.click(screen.getByRole('button', { name: /1° Semestre/i }));
+    fireEvent.click(screen.getByRole('option', { name: '4° Semestre' }));
+
+    fireEvent.click(screen.getByRole('button', { name: /Siguiente: Cursos/i }));
+
+    expect(
+      screen.getByText(/No hay cursos en 'Cursos y Materias' para 4° Semestre/i)
+    ).toBeInTheDocument();
+
+    // Permite agregar manualmente sin bloquear
+    fireEvent.change(screen.getByLabelText(/Curso o materia del programa/i), {
+      target: { value: 'Derecho Constitucional' }
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Registrar/i }));
+
+    await waitFor(() => {
+      expect(onSave).toHaveBeenCalledTimes(1);
+    });
+    expect(onSave.mock.calls[0][0].formState.materias[0]).toMatchObject({
+      asignatura: 'Derecho Constitucional'
+    });
+  });
+
+  it('UniversityStudentModal filtra teacherCourses por semestre en el desplegable y envía courseId al asociar', async () => {
+    const onSave = vi.fn().mockResolvedValue({ id: 'uni-cat-1' });
+    const teacherCourses = [
+      {
+        id: 'tc-soft-5',
+        area: 'university',
+        nombre: 'Software project',
+        semestre: '5° Semestre',
+        objetivos: 'Metodologías ágiles'
+      },
+      {
+        id: 'tc-calc-1',
+        area: 'university',
+        nombre: 'Cálculo I',
+        semestre: '1° Semestre',
+        objetivos: 'Derivadas'
+      }
+    ];
+
+    render(
+      <UniversityStudentModal
+        isOpen={true}
+        onClose={vi.fn()}
+        teacherCourses={teacherCourses}
+        onSave={onSave}
+      />
+    );
+
+    fireEvent.change(screen.getByLabelText(/Nombres/i), { target: { value: 'Diego' } });
+    fireEvent.change(screen.getByLabelText(/Apellidos/i), { target: { value: 'Pardo' } });
+    fireEvent.change(screen.getByLabelText(/Programa académico/i), {
+      target: { value: 'Sistemas' }
+    });
+    fireEvent.click(screen.getByRole('button', { name: /1° Semestre/i }));
+    fireEvent.click(screen.getByRole('option', { name: '5° Semestre' }));
+
+    fireEvent.click(screen.getByRole('button', { name: /Siguiente: Cursos/i }));
+
+    expect(
+      screen.queryByLabelText(/Condición, discapacidad o barreras de aprendizaje/i)
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByLabelText(/Necesidades de apoyo o barreras/i)
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /Seleccionar curso de 5° Semestre/i })
+    );
+    expect(
+      screen.getByRole('option', { name: /Software project \(0\/5 unid\.\)/i })
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: /Cálculo I/i })).not.toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole('option', { name: /Software project \(0\/5 unid\.\)/i })
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Agendar/i }));
+
+    await waitFor(() => {
+      expect(onSave).toHaveBeenCalledTimes(1);
+    });
+
+    expect(onSave.mock.calls[0][0].universityProfile.materias[0]).toMatchObject({
+      courseId: 'tc-soft-5',
+      asignatura: 'Software project',
+      semestre: '5° Semestre',
+      objetivos: 'Metodologías ágiles'
+    });
   });
 });

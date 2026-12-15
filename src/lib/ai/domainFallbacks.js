@@ -1,6 +1,7 @@
 import {
   resolveSubjectDomain,
-  buildDefaultYoutubeVideo
+  buildDefaultYoutubeVideo,
+  sanitizeInfographic
 } from './pedagogicalProfile';
 
 export function buildDomainMaterials({ domain, firstName, subject, topic }) {
@@ -1372,25 +1373,150 @@ export function buildDomainMaterials({ domain, firstName, subject, topic }) {
   };
 }
 
+const FALLBACK_INFOGRAPHIC_ICONS = ['🧭', '🧩', '🔎', '⚡', '🎯'];
+
+/**
+ * Construye una infografía visual coherente a partir de las diapositivas, el tema,
+ * las unidades habilitadas y la guía de adaptación por condición del estudiante.
+ */
+export function buildFallbackInfographic({
+  profile = null,
+  subject = '',
+  topic = '',
+  slides = [],
+  unitLabels = []
+} = {}) {
+  const cleanSubject = String(subject || 'Área de Estudio').trim();
+  const cleanTopic = String(topic || cleanSubject).trim();
+  const cleanUnits = (Array.isArray(unitLabels) ? unitLabels : [])
+    .map((u) => String(u || '').trim())
+    .filter(Boolean);
+  const conditionLabel = String(profile?.conditionGuide?.conditionLabel || '').trim();
+  const lowerCond = conditionLabel.toLowerCase();
+
+  let layoutStyle = 'structured_steps';
+  if (lowerCond.includes('intelectual')) {
+    layoutStyle = 'comparison_cards';
+  } else if (cleanUnits.length > 1) {
+    layoutStyle = 'visual_map';
+  }
+
+  const validSlides = Array.isArray(slides)
+    ? slides.filter((s) => s && typeof s === 'object' && (s.title || s.content))
+    : [];
+
+  const derivedSections = validSlides.slice(0, 5).map((slide, idx) => {
+    const unitRef = cleanUnits.length > 0 ? cleanUnits[idx % cleanUnits.length] : '';
+    const bullets = (Array.isArray(slide.bullets) ? slide.bullets : [])
+      .map((b) => String(b || '').trim())
+      .filter(Boolean)
+      .slice(0, 3);
+    const heading = String(slide.title || `Bloque ${idx + 1}`).replace(/^\d+\.\s*/, '').trim();
+    const summary =
+      String(slide.content || slide.keyTakeaway || bullets[0] || `Idea clave ${idx + 1} sobre ${cleanTopic}.`).trim();
+    return {
+      number: idx + 1,
+      unitRef,
+      icon: FALLBACK_INFOGRAPHIC_ICONS[idx % FALLBACK_INFOGRAPHIC_ICONS.length],
+      heading,
+      summary,
+      bulletPoints: bullets.length > 0 ? bullets : [summary],
+      visualCue: String(slide.badge || slide.visualAnalogy || `Paso visual ${idx + 1}`).trim()
+    };
+  });
+
+  const baseFallbackSections = [
+    {
+      number: 1,
+      unitRef: cleanUnits[0] || '',
+      icon: '🧭',
+      heading: `Concepto central: ${cleanTopic}`,
+      summary: `Comprende la idea principal de ${cleanTopic} en ${cleanSubject} antes de abordar detalles secundarios.`,
+      bulletPoints: [
+        `Identifica los conceptos base de ${cleanTopic}`,
+        'Relaciona el tema con un ejemplo cotidiano'
+      ],
+      visualCue: 'Tarjeta de entrada'
+    },
+    {
+      number: 2,
+      unitRef: cleanUnits[1] || cleanUnits[0] || '',
+      icon: '🧩',
+      heading: 'Secuencia ordenada paso a paso',
+      summary: 'Organiza el procedimiento en bloques breves para reducir la carga cognitiva.',
+      bulletPoints: [
+        'Resuelve una idea por bloque',
+        'Verifica cada paso antes de avanzar'
+      ],
+      visualCue: 'Ruta numerada'
+    },
+    {
+      number: 3,
+      unitRef: cleanUnits[2] || cleanUnits[cleanUnits.length - 1] || '',
+      icon: '🎯',
+      heading: 'Aplicación y verificación final',
+      summary: `Aplica lo aprendido de ${cleanTopic} en un caso práctico y comprueba tu resultado.`,
+      bulletPoints: [
+        'Contrasta tu respuesta con la idea clave',
+        'Repasa los puntos importantes antes del examen'
+      ],
+      visualCue: 'Lista de comprobación'
+    }
+  ];
+
+  const sections = derivedSections.length >= 3 ? derivedSections : baseFallbackSections;
+  const visualFlow = sections.slice(0, 5).map((sec) => sec.heading);
+  const lastSlideTakeaway = String(validSlides[validSlides.length - 1]?.keyTakeaway || '').trim();
+  const firstSlideSummary = String(
+    validSlides[0]?.keyTakeaway || validSlides[0]?.content || ''
+  ).trim();
+
+  return sanitizeInfographic({
+    title: `Infografía Visual: ${cleanTopic}`,
+    subtitle:
+      cleanUnits.length > 1
+        ? `${cleanSubject} · Síntesis integradora (${cleanUnits.join(' · ')})`
+        : `${cleanSubject} · Mapa visual adaptado paso a paso`,
+    conditionBadge: conditionLabel || 'Apoyo Visual DUA',
+    layoutStyle,
+    keyConcept:
+      firstSlideSummary ||
+      `Domina ${cleanTopic} organizando sus conceptos clave en bloques visuales claros.`,
+    sections,
+    visualFlow,
+    takeaway:
+      lastSlideTakeaway ||
+      `Repasa los ${sections.length} bloques en orden para afianzar ${cleanTopic} con seguridad.`
+  });
+}
+
 export function buildContextualPedagogicalContent({
   profile,
   subject,
   topic,
   carenciaObservada,
   teacherNotes,
-  areaMatch
+  areaMatch,
+  unitLabels = []
 }) {
   const firstName = profile.primerNombre;
   const age = profile.edad || '13';
   const domain = resolveSubjectDomain(subject, topic);
   const domainContent = buildDomainMaterials({ domain, firstName, subject, topic });
+  const infographic = buildFallbackInfographic({
+    profile,
+    subject,
+    topic,
+    slides: domainContent.slides,
+    unitLabels
+  });
 
   return {
     teacherDiagnosis: {
       deficitType: carenciaObservada || 'Metodológica y de Memoria de Trabajo',
-      cognitiveCalibration: `Contenido calibrado para ${age} años (Grado ${profile.grado}) en el área de ${subject}. Se redujo la densidad léxica de los enunciados y se estructuró el tema "${topic}" en 5 diapositivas visuales con lectura en voz alta, video de apoyo en YouTube y práctica interactiva.`,
+      cognitiveCalibration: `Contenido calibrado para ${age} años (Grado ${profile.grado}) en el área de ${subject}. Se redujo la densidad léxica de los enunciados y se estructuró el tema "${topic}" en 5 diapositivas visuales con lectura en voz alta, infografía adaptada, video de apoyo en YouTube y práctica interactiva.`,
       rootCauseAnalysis: `Al cruzar el desempeño actual con el Anexo 2 del PIAR de ${profile.nombreCompleto}, se identifica que el estudiante comprende la noción inicial del tema, pero experimenta sobrecarga ejecutiva al encadenar pasos sin apoyo gráfico (${areaMatch.barreras}). ${teacherNotes ? `Observación docente integrada: "${teacherNotes}".` : ''}`,
-      pedagogicalStrategy: `Aplicación directa del Ajuste Razonable pactado en su PIAR: "${areaMatch.ajustes}". Se diseñaron 5 láminas de presentación visual (con voz y descarga PowerPoint), un video de apoyo en YouTube con puntos clave y 4 juegos didácticos antes de la evaluación multi-intento.`,
+      pedagogicalStrategy: `Aplicación directa del Ajuste Razonable pactado en su PIAR: "${areaMatch.ajustes}". Se diseñaron 5 láminas de presentación visual (con voz y descarga PowerPoint), una infografía adaptada, un video de apoyo en YouTube con puntos clave y 4 juegos didácticos antes de la evaluación multi-intento.`,
       detectedStrengths: [
         'Excelente receptividad cuando el concepto se conecta con ejemplos visuales y cercanos',
         'Capacidad para resolver el primer paso operativo cuando la instrucción está resaltada',
@@ -1403,12 +1529,13 @@ export function buildContextualPedagogicalContent({
     },
     studentDiagnosis: {
       greetingTitle: `¡Hola, ${firstName}! Preparé esta ruta especial para ti`,
-      encouragementMessage: `Revisamos tu avance en ${subject} y vimos que tienes muy buena base. Para que "${topic}" te resulte súper claro y práctico, organizamos 5 diapositivas con voz y descarga PowerPoint, un video de apoyo en YouTube y juegos interactivos.`,
+      encouragementMessage: `Revisamos tu avance en ${subject} y vimos que tienes muy buena base. Para que "${topic}" te resulte súper claro y práctico, organizamos 5 diapositivas con voz y descarga PowerPoint, una infografía visual, un video de apoyo en YouTube y juegos interactivos.`,
       learningGoal: `Dominar "${topic}" en pasos sencillos y superar tu reto interactivo a tu propio ritmo.`,
-      superpowerTip: `Usa tu superpoder visual: primero explora las 5 láminas (puedes escucharlas en voz alta), mira el video de YouTube y luego diviértete con los juegos antes de tu examen.`
+      superpowerTip: `Usa tu superpoder visual: primero explora las 5 láminas y tu infografía, mira el video de YouTube y luego diviértete con los juegos antes de tu examen.`
     },
     ...domainContent,
-    youtubeVideo: buildDefaultYoutubeVideo(subject, topic)
+    infographic,
+    youtubeVideo: buildDefaultYoutubeVideo(subject, topic, profile?.conditionGuide || null)
   };
 }
 

@@ -1,6 +1,14 @@
 import { useState, useEffect, useRef } from 'react';
 import { GAME_TYPES } from '../../../lib/aulaGames';
-import { getScoreTone, computePackageMetrics } from '../../../lib/aulaProgress';
+import {
+  getScoreTone,
+  computePackageMetrics,
+  computeAttemptGradeScale5,
+  formatGradeScale5,
+  getQuestionPointValue,
+  formatQuestionPointValue,
+  getGradePerformanceLabel
+} from '../../../lib/aulaProgress';
 import { useAulaIa } from '../../../context/AulaIaContext';
 import { animateStaggerIn, runViewTransition } from '../../../lib/motionCraft';
 import ConfirmModal from '../../ui/ConfirmModal';
@@ -35,7 +43,8 @@ export default function TeacherTelemetryAnalytics({ pkg, activity, studentPiar }
     gamesPct,
     attempts,
     maxAttempts,
-    bestQuizPct
+    bestQuizPct,
+    bestQuizGrade5
   } = computePackageMetrics(pkg, activity);
   const archivedCount = Array.isArray(activity?.archivedAttempts)
     ? activity.archivedAttempts.length
@@ -115,6 +124,13 @@ export default function TeacherTelemetryAnalytics({ pkg, activity, studentPiar }
     activeAttempt && previousAttempt
       ? (activeAttempt.percentage || 0) - (previousAttempt.percentage || 0)
       : null;
+  const activeAttemptGrade5 = activeAttempt ? computeAttemptGradeScale5(activeAttempt) : 0;
+  const activeAttemptGradeLabel = formatGradeScale5(activeAttemptGrade5);
+  const activeAttemptPerfLabel = getGradePerformanceLabel(activeAttemptGrade5);
+  const activePointsPerQuestion =
+    activeAttempt?.pointsPerQuestion ||
+    getQuestionPointValue(activeAttempt?.totalQuestions || questions.length);
+  const activePointsLabel = formatQuestionPointValue(activePointsPerQuestion);
 
   const lastAttempt = attempts[attempts.length - 1] || null;
   const lastInteractionMs = activity?.lastInteractionAt
@@ -223,7 +239,8 @@ export default function TeacherTelemetryAnalytics({ pkg, activity, studentPiar }
           aria-expanded={isOpen}
           title={isOpen ? `Contraer pregunta ${qIdx + 1}` : `Ver detalle de pregunta ${qIdx + 1}`}
         >
-          <span className="aia-attempt-q-num aia-tabular">P{qIdx + 1}</span>
+          <span className="aia-attempt-q-num aia-tabular">#{qIdx + 1}</span>
+          {q.unitRef && <span className="aia-unit-ref-chip">{q.unitRef}</span>}
           <span className="aia-attempt-q-skill">{q.skillTag}</span>
           {!isOpen && (
             <span className="aia-attempt-q-slim-answer">
@@ -231,6 +248,9 @@ export default function TeacherTelemetryAnalytics({ pkg, activity, studentPiar }
             </span>
           )}
           <div className="aia-attempt-q-badges">
+            <span className={`aia-question-earned-pts aia-tabular ${isCorrect ? 'ok' : 'fail'}`}>
+              {isCorrect ? `+${activePointsLabel}` : '0.0'}
+            </span>
             {recoveredNow && (
               <span className="aia-attempt-recovered-pill">
                 {isOpen
@@ -387,6 +407,7 @@ export default function TeacherTelemetryAnalytics({ pkg, activity, studentPiar }
                 <span className="aia-telemetry-slim-title">Examen</span>
                 <span className="aia-telemetry-slim-meta aia-tabular">
                   {attempts.length}/{maxAttempts} intentos
+                  {bestQuizPct !== null ? ` · ${bestQuizPct}%` : ''}
                   {bestQuizPct === 100 ? ' · Dominado' : ''}
                 </span>
               </div>
@@ -395,7 +416,7 @@ export default function TeacherTelemetryAnalytics({ pkg, activity, studentPiar }
                   bestQuizPct !== null && bestQuizPct >= 80 ? 'high' : 'mid'
                 }`}
               >
-                {bestQuizPct !== null ? `Mejor ${bestQuizPct}%` : 'Sin intentos'}
+                {bestQuizGrade5 !== null ? `${formatGradeScale5(bestQuizGrade5)} / 5.0` : 'Pendiente'}
               </span>
             </div>
             <div className="aia-progress-track aia-slim-track">
@@ -536,6 +557,7 @@ export default function TeacherTelemetryAnalytics({ pkg, activity, studentPiar }
                   {attempts.map((att) => {
                     const isActive = activeAttempt?.attemptNumber === att.attemptNumber;
                     const tone = getScoreTone(att.percentage || 0);
+                    const attGradeLabel = formatGradeScale5(computeAttemptGradeScale5(att));
                     return (
                       <button
                         key={att.attemptNumber}
@@ -548,14 +570,11 @@ export default function TeacherTelemetryAnalytics({ pkg, activity, studentPiar }
                         <span className="aia-attempt-seg-top">
                           <span className={`aia-attempt-dot ${tone}`} aria-hidden="true" />
                           <span className="aia-attempt-seg-title">
-                            <span className="aia-hide-mobile-s">Intento </span>#{att.attemptNumber}
+                            Intento {att.attemptNumber}
                           </span>
                         </span>
                         <span className={`aia-attempt-seg-score ${tone}`}>
-                          <span className="aia-hide-mobile-s">
-                            {att.score}/{att.totalQuestions} ·{' '}
-                          </span>
-                          {att.percentage}%
+                          {attGradeLabel}/5.0 ({att.percentage}%)
                         </span>
                       </button>
                     );
@@ -580,6 +599,7 @@ export default function TeacherTelemetryAnalytics({ pkg, activity, studentPiar }
                       <span className="aia-attempt-kpi-label">
                         Resultado · Intento #{activeAttempt.attemptNumber}
                       </span>
+                      <span className="aia-grade-perf-pill">{activeAttemptPerfLabel}</span>
                       {activeAttemptDelta !== null && (
                         <span
                           className={`aia-attempt-delta-pill aia-tabular ${
@@ -597,9 +617,12 @@ export default function TeacherTelemetryAnalytics({ pkg, activity, studentPiar }
                     </div>
 
                     <div className="aia-attempt-score-row aia-tabular">
-                      <strong className="aia-attempt-score-big">{activeAttempt.percentage}%</strong>
+                      <strong className="aia-attempt-score-big">
+                        {activeAttemptGradeLabel} / 5.0
+                      </strong>
                       <span className="aia-attempt-score-frac">
-                        {activeAttempt.score} de {activeAttempt.totalQuestions} aciertos
+                        {activeAttempt.score} de {activeAttempt.totalQuestions} aciertos (
+                        {activeAttempt.percentage}%)
                       </span>
                     </div>
 
@@ -656,12 +679,12 @@ export default function TeacherTelemetryAnalytics({ pkg, activity, studentPiar }
                               }`}
                               title={
                                 att
-                                  ? `Intento #${num}: ${pct}% (${att.score}/${att.totalQuestions}) — Clic para inspeccionar`
+                                  ? `Intento #${num}: ${formatGradeScale5(computeAttemptGradeScale5(att))}/5.0 (${pct}%, ${att.score}/${att.totalQuestions}) — Clic para inspeccionar`
                                   : `Intento #${num}: Pendiente`
                               }
                             >
                               <span className="aia-chart-val aia-tabular">
-                                {att ? `${pct}%` : '—'}
+                                {att ? formatGradeScale5(computeAttemptGradeScale5(att)) : '—'}
                               </span>
                               <div className="aia-chart-track">
                                 <div
@@ -686,7 +709,8 @@ export default function TeacherTelemetryAnalytics({ pkg, activity, studentPiar }
                     </h4>
                     <div className="aia-attempt-q-head-actions">
                       <span className="aia-attempt-q-counter aia-tabular">
-                        {activeAttempt.score}/{questions.length} correctas
+                        {activeAttemptGradeLabel} / 5.0 · {activeAttempt.score}/{questions.length}{' '}
+                        correctas
                       </span>
                       {questions.length > 0 && (
                         <button

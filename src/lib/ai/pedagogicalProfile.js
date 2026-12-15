@@ -1,4 +1,5 @@
 import { isUniversityStudent, buildUniversityGradeLabel } from '../universityStudentUtils';
+import { resolveConditionAdaptationGuide } from '../studentConditions';
 
 const YT_ID_REGEX = /^[A-Za-z0-9_-]{11}$/;
 
@@ -60,6 +61,7 @@ export function sanitizeQuizQuestions(rawQuestions) {
         ...q,
         id: q.id || `q${i + 1}`,
         skillTag: String(q.skillTag || `Habilidad ${i + 1}`).trim(),
+        unitRef: String(q?.unitRef || '').trim(),
         question,
         options,
         correctIndex
@@ -67,6 +69,144 @@ export function sanitizeQuizQuestions(rawQuestions) {
     })
     .filter(Boolean)
     .slice(0, 6);
+}
+
+const VALID_INFOGRAPHIC_LAYOUTS = new Set([
+  'structured_steps',
+  'visual_map',
+  'comparison_cards'
+]);
+
+const DEFAULT_INFOGRAPHIC_ICONS = ['🧭', '🧩', '🔎', '⚡', '🎯'];
+
+function sanitizeInfographicSection(section, index) {
+  if (!section || typeof section !== 'object') return null;
+  const heading = String(section.heading || section.title || '').trim();
+  const summary = String(section.summary || section.content || '').trim();
+  const bulletPoints = (Array.isArray(section.bulletPoints || section.bullets)
+    ? section.bulletPoints || section.bullets
+    : []
+  )
+    .map((item) => String(item ?? '').trim())
+    .filter(Boolean)
+    .slice(0, 4);
+
+  if (!heading || (!summary && bulletPoints.length === 0)) {
+    return null;
+  }
+
+  return {
+    number: Number.isInteger(Number(section.number)) && Number(section.number) > 0
+      ? Number(section.number)
+      : index + 1,
+    unitRef: String(section.unitRef || '').trim(),
+    icon: String(section.icon || DEFAULT_INFOGRAPHIC_ICONS[index % DEFAULT_INFOGRAPHIC_ICONS.length]).trim(),
+    heading,
+    summary: summary || bulletPoints[0],
+    bulletPoints: bulletPoints.length > 0 ? bulletPoints : [summary],
+    visualCue: String(section.visualCue || `Bloque visual ${index + 1}`).trim()
+  };
+}
+
+/**
+ * Normaliza y valida una infografía adaptativa, garantizando 3 a 5 secciones válidas
+ * y un flujo visual de al menos 3 pasos mediante respaldo coherente.
+ */
+export function sanitizeInfographic(rawInfographic, fallbackInfographic = null) {
+  const raw = rawInfographic && typeof rawInfographic === 'object' ? rawInfographic : {};
+  const fb = fallbackInfographic && typeof fallbackInfographic === 'object' ? fallbackInfographic : {};
+
+  const defaultSections = [
+    {
+      number: 1,
+      unitRef: '',
+      icon: '🧭',
+      heading: 'Idea central del tema',
+      summary: 'Identifica el concepto principal antes de pasar a los detalles.',
+      bulletPoints: ['Lee el objetivo central', 'Ubica las palabras clave'],
+      visualCue: 'Mapa de entrada'
+    },
+    {
+      number: 2,
+      unitRef: '',
+      icon: '🧩',
+      heading: 'Desarrollo paso a paso',
+      summary: 'Divide el procedimiento en bloques cortos y ordenados.',
+      bulletPoints: ['Avanza una idea a la vez', 'Conecta causa y efecto'],
+      visualCue: 'Secuencia numerada'
+    },
+    {
+      number: 3,
+      unitRef: '',
+      icon: '🎯',
+      heading: 'Aplicación y repaso',
+      summary: 'Verifica lo aprendido con un ejemplo concreto antes de evaluar.',
+      bulletPoints: ['Comprueba con un caso real', 'Resume en una frase'],
+      visualCue: 'Lista de verificación'
+    }
+  ];
+
+  const cleanRawSections = (Array.isArray(raw.sections) ? raw.sections : [])
+    .map((sec, idx) => sanitizeInfographicSection(sec, idx))
+    .filter(Boolean)
+    .slice(0, 5);
+
+  const cleanFallbackSections = (Array.isArray(fb.sections) ? fb.sections : [])
+    .map((sec, idx) => sanitizeInfographicSection(sec, idx))
+    .filter(Boolean)
+    .slice(0, 5);
+
+  const sections = (
+    cleanRawSections.length >= 3
+      ? cleanRawSections
+      : cleanFallbackSections.length >= 3
+        ? cleanFallbackSections
+        : defaultSections
+  ).map((sec, idx) => ({ ...sec, number: idx + 1 }));
+
+  const cleanRawFlow = (Array.isArray(raw.visualFlow) ? raw.visualFlow : [])
+    .map((step) => String(step ?? '').trim())
+    .filter(Boolean)
+    .slice(0, 5);
+
+  const cleanFallbackFlow = (Array.isArray(fb.visualFlow) ? fb.visualFlow : [])
+    .map((step) => String(step ?? '').trim())
+    .filter(Boolean)
+    .slice(0, 5);
+
+  const visualFlow =
+    cleanRawFlow.length >= 3
+      ? cleanRawFlow
+      : cleanFallbackFlow.length >= 3
+        ? cleanFallbackFlow
+        : sections.slice(0, 4).map((sec) => sec.heading);
+
+  const rawLayout = String(raw.layoutStyle || '').trim();
+  const fallbackLayout = String(fb.layoutStyle || '').trim();
+  const layoutStyle = VALID_INFOGRAPHIC_LAYOUTS.has(rawLayout)
+    ? rawLayout
+    : VALID_INFOGRAPHIC_LAYOUTS.has(fallbackLayout)
+      ? fallbackLayout
+      : 'structured_steps';
+
+  return {
+    title: String(raw.title || fb.title || 'Infografía Visual de Apoyo').trim(),
+    subtitle: String(
+      raw.subtitle || fb.subtitle || 'Síntesis gráfica estructurada para estudiar paso a paso'
+    ).trim(),
+    conditionBadge: String(
+      raw.conditionBadge || fb.conditionBadge || 'Apoyo Visual DUA'
+    ).trim(),
+    layoutStyle,
+    keyConcept: String(
+      raw.keyConcept || fb.keyConcept || sections[0]?.summary || 'Concepto clave del tema.'
+    ).trim(),
+    sections,
+    visualFlow,
+    takeaway: String(
+      raw.takeaway || fb.takeaway || 'Revisa cada bloque en orden antes de resolver tu evaluación.'
+    ).trim()
+  };
 }
 
 /** Verifica que la respuesta de la IA tenga los materiales mínimos completos. */
@@ -147,18 +287,44 @@ export function resolveSubjectDomain(subject = '', topic = '') {
 
 /**
  * Provee un recurso de video educativo en español acorde a la asignatura sin alojar video en el servidor.
+ * Cuando recibe `conditionGuide`, enriquece la búsqueda y añade `adaptationRationale`.
  */
-export function buildDefaultYoutubeVideo(subject = '', topic = '') {
+export function buildDefaultYoutubeVideo(subject = '', topic = '', conditionGuide = null) {
   const norm = `${subject} ${topic}`.toLowerCase();
   const cleanSubject = subject?.trim() || 'Refuerzo Escolar';
   const cleanTopic = topic?.trim() || cleanSubject;
   const domain = resolveSubjectDomain(subject, topic);
-  const searchQuery = `${cleanSubject} ${cleanTopic} explicación fácil paso a paso español`
+
+  let searchCue = 'explicación fácil paso a paso español';
+  let adaptationRationale = '';
+
+  if (conditionGuide && typeof conditionGuide === 'object') {
+    const condLabel = String(conditionGuide.conditionLabel || '').trim();
+    const directive = String(conditionGuide.videoDirective || '').trim();
+    const lowerCond = condLabel.toLowerCase();
+
+    if (lowerCond.includes('autista') || lowerCond.includes('tea')) {
+      searchCue = 'explicación clara paso a paso visual español';
+    } else if (lowerCond.includes('intelectual')) {
+      searchCue = 'explicación clara y concreta paso a paso ejemplos cotidianos español';
+    } else {
+      searchCue = 'explicación clara y concreta paso a paso visual español';
+    }
+
+    adaptationRationale = condLabel
+      ? `Seleccionado según criterio para ${condLabel}: ${directive || 'ritmo pausado, estructura visual clara y secuencia paso a paso.'}`
+      : directive || 'Seleccionado bajo criterio DUA con explicación pausada, visual y concreta.';
+  }
+
+  const searchQuery = `${cleanSubject} ${cleanTopic} ${searchCue}`
     .replace(/\s+/g, ' ')
     .trim();
 
+  const attachRationale = (videoObj) =>
+    adaptationRationale ? { ...videoObj, adaptationRationale } : videoObj;
+
   if (domain === 'edu_fisica') {
-    return {
+    return attachRationale({
       videoId: 'F5nGQTnoacQ',
       fallbackVideoIds: ['wUxWiu5Veg8'],
       title: `Guía Práctica: ${cleanTopic} (${cleanSubject})`,
@@ -169,11 +335,11 @@ export function buildDefaultYoutubeVideo(subject = '', topic = '') {
         '1:15 Ejercicio progresivo de coordinación ritmo-movimiento',
         '2:10 Aplicación en equipo y pautas de comunicación clara'
       ]
-    };
+    });
   }
 
   if (domain === 'artes') {
-    return {
+    return attachRationale({
       videoId: 'Jh5LAEcWVZs',
       fallbackVideoIds: ['MNKRUoKcWb0'],
       title: `Taller Visual: ${cleanTopic} (${cleanSubject})`,
@@ -184,11 +350,11 @@ export function buildDefaultYoutubeVideo(subject = '', topic = '') {
         '1:15 Aplicación de color, contraste y proporción paso a paso',
         '2:15 Revisión final y detalles expresivos de la obra'
       ]
-    };
+    });
   }
 
   if (domain === 'convivencia') {
-    return {
+    return attachRationale({
       videoId: 'ZjZHxOEv1p8',
       fallbackVideoIds: ['hsECYeYB2po'],
       title: `Análisis Participativo: ${cleanTopic} (${cleanSubject})`,
@@ -199,11 +365,11 @@ export function buildDefaultYoutubeVideo(subject = '', topic = '') {
         '1:20 Diálogo respetuoso, roles y toma de acuerdos',
         '2:15 Conclusiones clave para aplicar en comunidad'
       ]
-    };
+    });
   }
 
   if (domain === 'ciencias' && (norm.includes('químic') || norm.includes('quimic') || norm.includes('materia') || norm.includes('físic') || norm.includes('fisic'))) {
-    return {
+    return attachRationale({
       videoId: 'swcjamDFsn0',
       fallbackVideoIds: ['3y0dPYDLXPY'],
       title: `La Materia y sus Propiedades (${cleanSubject})`,
@@ -214,11 +380,11 @@ export function buildDefaultYoutubeVideo(subject = '', topic = '') {
         '1:45 Propiedades generales y específicas paso a paso',
         '2:30 Resumen visual para repasar antes del examen'
       ]
-    };
+    });
   }
 
   if (domain === 'ciencias') {
-    return {
+    return attachRationale({
       videoId: '3y0dPYDLXPY',
       fallbackVideoIds: ['vrZIYVjR0js', 'ru6rZNQg3eM', 'swcjamDFsn0'],
       title: `Ecosistemas y Procesos Naturales (${cleanSubject})`,
@@ -229,11 +395,11 @@ export function buildDefaultYoutubeVideo(subject = '', topic = '') {
         '1:25 Cómo se relacionan los elementos entre sí',
         '2:15 Ideas clave para responder tu examen'
       ]
-    };
+    });
   }
 
   if (domain === 'espanol') {
-    return {
+    return attachRationale({
       videoId: 'B-Gt430Y-GY',
       fallbackVideoIds: ['aA-O5WW6dRQ'],
       title: `Comprensión Lectora y Estructura Narrativa (${cleanSubject})`,
@@ -244,10 +410,10 @@ export function buildDefaultYoutubeVideo(subject = '', topic = '') {
         '1:50 Ejemplos prácticos paso a paso',
         '2:40 Trucos para evitar errores en lectura'
       ]
-    };
+    });
   }
 
-  return {
+  return attachRationale({
     videoId: 'bhGa-GNlBT0',
     title: `Resolución de Problemas y Ecuaciones Paso a Paso (${cleanSubject})`,
     channelTitle: 'Daniel Carreón',
@@ -257,7 +423,7 @@ export function buildDefaultYoutubeVideo(subject = '', topic = '') {
       '1:15 Ejemplo guiado en cámara lenta paso a paso',
       '2:20 Verificación final antes de marcar la respuesta'
     ]
-  };
+  });
 }
 
 /**
@@ -424,6 +590,24 @@ export function extractStudentPedagogicalProfile(studentOrRecord, latestPiar = n
         ? saludUni.diagnosticoCual
         : necesidadesApoyo;
 
+    const condicionEstudiante = String(
+      up.condicionEstudiante ||
+        piar?.profile_data?.condicionEstudiante ||
+        saludUni.diagnosticoCual ||
+        ''
+    ).trim();
+    const informacionEstudiante = String(
+      up.informacionEstudiante ||
+        piar?.profile_data?.informacionEstudiante ||
+        up.necesidadesApoyo ||
+        piarAnexo2?.caracteristicasEstudiante ||
+        ''
+    ).trim();
+    const conditionGuide = resolveConditionAdaptationGuide(
+      condicionEstudiante,
+      informacionEstudiante
+    );
+
     let filledSignals = 0;
     const hasIdentity = Boolean(
       up.nombres?.trim() || up.apellidos?.trim() || numeroIdentificacion?.trim()
@@ -472,6 +656,9 @@ export function extractStudentPedagogicalProfile(studentOrRecord, latestPiar = n
       estiloAprendizaje,
       fortalezasUniversitarias,
       necesidadesApoyo,
+      condicionEstudiante,
+      informacionEstudiante,
+      conditionGuide,
       caracteristicas,
       ajustesPorArea,
       pmiRecomendaciones,
@@ -530,6 +717,24 @@ export function extractStudentPedagogicalProfile(studentOrRecord, latestPiar = n
       ? salud.diagnosticoCual
       : profileData.necesidadesApoyo?.trim() ||
         'Ritmo y estilo de aprendizaje particular en observación pedagógica';
+
+  const condicionEstudiante = String(
+    profileData.condicionEstudiante ||
+      piar?.profile_data?.condicionEstudiante ||
+      salud.diagnosticoCual ||
+      ''
+  ).trim();
+  const informacionEstudiante = String(
+    profileData.informacionEstudiante ||
+      piar?.profile_data?.informacionEstudiante ||
+      profileData.necesidadesApoyo ||
+      anexo2.caracteristicasEstudiante ||
+      ''
+  ).trim();
+  const conditionGuide = resolveConditionAdaptationGuide(
+    condicionEstudiante,
+    informacionEstudiante
+  );
 
   const tratamientoMedico =
     salud.tratamientoMedico === 'SI' && salud.tratamientoCual
@@ -715,6 +920,9 @@ export function extractStudentPedagogicalProfile(studentOrRecord, latestPiar = n
     observacionesTrayectoria:
       trayectoria.observaciones || 'Trayectoria académica en seguimiento continuo.',
     programasComplementarios: trayectoria.programasCuales || '',
+    condicionEstudiante,
+    informacionEstudiante,
+    conditionGuide,
     caracteristicas,
     ajustesPorArea,
     pmiRecomendaciones,

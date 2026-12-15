@@ -3,7 +3,14 @@ import { createPortal } from 'react-dom';
 import gsap from 'gsap';
 import { useAulaIa } from '../../../context/AulaIaContext';
 import { speakTextSequence, stopSpeaking } from '../../../lib/speechHelper';
-import { getScoreTone } from '../../../lib/aulaProgress';
+import {
+  getScoreTone,
+  computeAttemptGradeScale5,
+  formatGradeScale5,
+  getQuestionPointValue,
+  formatQuestionPointValue,
+  getGradePerformanceLabel
+} from '../../../lib/aulaProgress';
 import {
   prefersReducedMotion,
   runViewTransition,
@@ -11,6 +18,7 @@ import {
 } from '../../../lib/motionCraft';
 import { buildStudentQuizFeedback } from '../../../lib/quizFeedbackMessages';
 import { enrichQuizQuestionsWithImages } from '../../../lib/quizImageResolver';
+import AdaptiveInfographicViewer from './AdaptiveInfographicViewer';
 
 const RING_RADIUS = 34;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
@@ -211,6 +219,7 @@ export default function AdaptiveQuizMultiAttempt({
   const [loadedImageUrls, setLoadedImageUrls] = useState({});
   const [brokenImageUrls, setBrokenImageUrls] = useState({});
   const [zoomedImage, setZoomedImage] = useState(null);
+  const [showInfographicSupport, setShowInfographicSupport] = useState(false);
   const revealModalRef = useRef(null);
   const shellRef = useRef(null);
   const confettiCanvasRef = useRef(null);
@@ -240,6 +249,7 @@ export default function AdaptiveQuizMultiAttempt({
     userStartedAttemptRef.current = false;
     if (gradingTimeoutRef.current) window.clearTimeout(gradingTimeoutRef.current);
     setRevealPhase('closed');
+    setShowInfographicSupport(false);
     if (attempts.length > 0) {
       setLastSubmittedAttempt(attempts[attempts.length - 1]);
       setIsTakingNewAttempt(false);
@@ -544,6 +554,8 @@ export default function AdaptiveQuizMultiAttempt({
 
   const bestScorePct =
     attempts.length > 0 ? Math.max(...attempts.map((a) => a.percentage || 0)) : 0;
+  const bestGrade5 =
+    attempts.length > 0 ? Math.max(...attempts.map(computeAttemptGradeScale5)) : 0;
   const attemptsUsed = attempts.length;
   const remainingAttempts = Math.max(0, maxAttempts - attemptsUsed);
   const hasMastered = bestScorePct === 100;
@@ -551,6 +563,15 @@ export default function AdaptiveQuizMultiAttempt({
 
   const safeQIdx = Math.min(Math.max(0, currentQIdx), questions.length - 1);
   const currentQuestion = questions[safeQIdx];
+  const pointsPerQuestion = getQuestionPointValue(questions.length);
+  const pointsPerQuestionLabel = formatQuestionPointValue(pointsPerQuestion);
+  const displayedGrade5 = displayedAttempt ? computeAttemptGradeScale5(displayedAttempt) : 0;
+  const displayedGradeLabel = formatGradeScale5(displayedGrade5);
+  const displayedPerformanceLabel = getGradePerformanceLabel(displayedGrade5);
+  const displayedPointsPerQuestion =
+    displayedAttempt?.pointsPerQuestion ||
+    getQuestionPointValue(displayedAttempt?.totalQuestions || questions.length);
+  const displayedPointsLabel = formatQuestionPointValue(displayedPointsPerQuestion);
 
   const handleSelectOption = (qIdx, optIdx) => {
     setSelectedAnswers((prev) => ({ ...prev, [qIdx]: optIdx }));
@@ -593,6 +614,7 @@ export default function AdaptiveQuizMultiAttempt({
     stopSpeech();
     if (gradingTimeoutRef.current) window.clearTimeout(gradingTimeoutRef.current);
     setRevealPhase('closed');
+    setShowInfographicSupport(false);
     userStartedAttemptRef.current = true;
     setSelectedAnswers({});
     setCurrentQIdx(0);
@@ -714,7 +736,7 @@ export default function AdaptiveQuizMultiAttempt({
       {/* Cabecera de intentos y mejor puntaje (o modo vista previa no evaluativo para el docente) */}
       <div className="aia-media-header">
         <div className="aia-media-title-group">
-          <span className="aia-step-pill">PASO 04 · Mi Examen de Refuerzo</span>
+          <span className="aia-step-pill">PASO 05 · Mi Examen de Refuerzo</span>
           {isMirrorPreview ? (
             <span className="aia-badge-soft aia-tabular">
               Vista previa · {questions.length} preguntas ({maxAttempts} intentos)
@@ -744,6 +766,20 @@ export default function AdaptiveQuizMultiAttempt({
         </div>
 
         <div className="aia-media-header-right">
+          <button
+            type="button"
+            className={`aia-btn-secondary aia-quiz-infographic-toggle ${showInfographicSupport ? 'is-open' : ''}`}
+            onClick={() => setShowInfographicSupport((prev) => !prev)}
+            aria-expanded={showInfographicSupport}
+            aria-controls="aia-quiz-infographic-drawer"
+            title="Consultar la infografía visual del tema sin perder tus respuestas"
+          >
+            <span className="material-symbols-outlined aia-icon-16" aria-hidden="true">
+              {showInfographicSupport ? 'visibility_off' : 'schema'}
+            </span>
+            <span>{showInfographicSupport ? 'Ocultar infografía' : 'Ver infografía de apoyo'}</span>
+          </button>
+
           {isMirrorPreview ? (
             <div className="aia-telemetry-chip">
               <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>
@@ -756,12 +792,32 @@ export default function AdaptiveQuizMultiAttempt({
               <span className="material-symbols-outlined aia-icon-15" aria-hidden="true">
                 emoji_events
               </span>
-              <span className="aia-tabular">Mejor logro: {bestScorePct}%</span>
+              <span className="aia-tabular">
+                Mejor logro:{' '}
+                {attemptsUsed > 0
+                  ? `${formatGradeScale5(bestGrade5)} / 5.0 (${bestScorePct}%)`
+                  : '0.0 / 5.0'}
+              </span>
             </div>
           )}
           {fullscreenButton}
         </div>
       </div>
+
+      {showInfographicSupport && (
+        <div
+          id="aia-quiz-infographic-drawer"
+          className="aia-quiz-infographic-drawer"
+          role="region"
+          aria-label="Infografía de apoyo rápido"
+        >
+          <AdaptiveInfographicViewer
+            pkg={pkg}
+            isMirrorPreview={isMirrorPreview}
+            compact={true}
+          />
+        </div>
+      )}
 
       {/* Modo 1: Estudiante respondiendo 1 pregunta a la vez (o docente revisando preguntas en modo vista previa) */}
       {(isTakingNewAttempt || isMirrorPreview) && currentQuestion ? (
@@ -771,8 +827,8 @@ export default function AdaptiveQuizMultiAttempt({
             <div className="aia-quiz-stepper-info">
               <strong>
                 {isMirrorPreview
-                  ? `Vista previa · Pregunta ${safeQIdx + 1} de ${questions.length}`
-                  : `Intento #${attemptsUsed + 1} de ${maxAttempts} · Pregunta ${safeQIdx + 1} de ${questions.length}`}
+                  ? `Vista previa · Pregunta #${safeQIdx + 1} de ${questions.length}`
+                  : `Intento #${attemptsUsed + 1} de ${maxAttempts} · Pregunta #${safeQIdx + 1} de ${questions.length}`}
               </strong>
               <span className="aia-tabular">
                 {answeredCount}/{questions.length} respondidas
@@ -792,11 +848,13 @@ export default function AdaptiveQuizMultiAttempt({
                     key={q.id || idx}
                     type="button"
                     onClick={() => handleJumpQuestion(idx)}
+                    aria-label={`Pregunta ${idx + 1}`}
+                    title={`Pregunta #${idx + 1}`}
                     className={`aia-quiz-q-pill aia-tabular ${isCurrent ? 'current' : ''} ${
                       isAnswered ? 'answered' : ''
                     }`}
                   >
-                    {isAnswered ? `✓ P${idx + 1}` : `P${idx + 1}`}
+                    {isAnswered ? `✓ ${idx + 1}` : `${idx + 1}`}
                   </button>
                 );
               })}
@@ -806,8 +864,18 @@ export default function AdaptiveQuizMultiAttempt({
           <div className="aia-question-card aia-question-card-focus">
             <div className="aia-question-card-top">
               <div className="aia-question-meta">
-                <span className="aia-question-num aia-tabular">P{safeQIdx + 1}</span>
-                <span className="aia-question-skill">{currentQuestion.skillTag}</span>
+                <span className="aia-question-num aia-tabular">
+                  Pregunta #{safeQIdx + 1} de {questions.length}
+                </span>
+                <span className="aia-grade-points-chip aia-tabular">
+                  Valor: {pointsPerQuestionLabel} / 5.0
+                </span>
+                {currentQuestion.unitRef && (
+                  <span className="aia-unit-ref-chip">{currentQuestion.unitRef}</span>
+                )}
+                {currentQuestion.skillTag && (
+                  <span className="aia-question-skill">{currentQuestion.skillTag}</span>
+                )}
               </div>
 
               <button
@@ -1002,7 +1070,7 @@ export default function AdaptiveQuizMultiAttempt({
                   {/* Anillo SVG sereno animado (reemplaza la caja naranja sólida) */}
                   <div
                     className={`aia-result-ring-wrap ${resultTier}`}
-                    aria-label={`Calificación: ${displayedAttempt.percentage}% (${correctCount} de ${displayedAttempt.totalQuestions} aciertos)`}
+                    aria-label={`Calificación: ${displayedGradeLabel} / 5.0 — ${displayedPerformanceLabel} (${correctCount} de ${displayedAttempt.totalQuestions || questions.length} correctas, ${displayedAttempt.percentage}%)`}
                   >
                     <svg className="aia-result-ring-svg" viewBox="0 0 84 84" width="84" height="84" aria-hidden="true">
                       <circle className="aia-result-ring-track" cx="42" cy="42" r={RING_RADIUS} />
@@ -1016,10 +1084,8 @@ export default function AdaptiveQuizMultiAttempt({
                       />
                     </svg>
                     <div className="aia-result-ring-center aia-tabular">
-                      <strong>{animatedPct}%</strong>
-                      <span>
-                        {correctCount}/{displayedAttempt.totalQuestions}
-                      </span>
+                      <strong>{displayedGradeLabel}</strong>
+                      <span>/ 5.0</span>
                     </div>
                   </div>
 
@@ -1032,16 +1098,25 @@ export default function AdaptiveQuizMultiAttempt({
                         <span className="material-symbols-outlined aia-icon-14" aria-hidden="true">
                           {displayedFeedback.icon}
                         </span>
-                        <span>{displayedFeedback.badgeLabel}</span>
+                        <span>{displayedPerformanceLabel}</span>
                       </span>
                     </div>
-                    <h4>
+                    <h4 className="aia-tabular">
+                      Calificación: {displayedGradeLabel} / 5.0 ·{' '}
                       {displayedFeedback.outcome === 'mastered'
                         ? 'Dominio completo del tema'
                         : displayedFeedback.outcome === 'passed'
                           ? 'Examen superado'
                           : 'Resumen de tu práctica'}
                     </h4>
+                    <div className="aia-result-grade-meta aia-tabular">
+                      <span>
+                        {correctCount} de {displayedAttempt.totalQuestions || questions.length}{' '}
+                        correctas ({displayedAttempt.percentage}%)
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span>Valor por pregunta: {displayedPointsLabel} pts</span>
+                    </div>
                     <p className="aia-result-action-note">{displayedFeedback.actionNote}</p>
                   </div>
 
@@ -1119,7 +1194,8 @@ export default function AdaptiveQuizMultiAttempt({
                                 title={`Revisar respuestas y pistas del Intento #${att.attemptNumber} (${att.score}/${att.totalQuestions})`}
                               >
                                 <span>Intento {att.attemptNumber}:</span>
-                                <strong>{att.percentage}%</strong>
+                                <strong>{formatGradeScale5(computeAttemptGradeScale5(att))}/5.0</strong>
+                                <span>({att.percentage}%)</span>
                                 {improved && (
                                   <span className="aia-improvement-tag">
                                     +{att.percentage - prevPct}% ↑
@@ -1233,13 +1309,17 @@ export default function AdaptiveQuizMultiAttempt({
                         aria-expanded={isOpen}
                       >
                         <div className="aia-question-meta">
-                          <span className="aia-question-num aia-tabular">P{qIdx + 1}</span>
+                          <span className="aia-question-num aia-tabular">#{qIdx + 1}</span>
+                          {q.unitRef && <span className="aia-unit-ref-chip">{q.unitRef}</span>}
                           <span className="aia-question-skill">{q.skillTag}</span>
                         </div>
                         {!isOpen && (
                           <span className="aia-review-card-preview">{q.question}</span>
                         )}
                         <div className="aia-review-card-right">
+                          <span className={`aia-question-earned-pts aia-tabular ${isCorrect ? 'ok' : 'fail'}`}>
+                            {isCorrect ? `+${displayedPointsLabel} pts` : '0.0 pts'}
+                          </span>
                           <span className={`aia-review-status ${isCorrect ? 'ok' : 'fail'}`}>
                             {isCorrect ? '✓ Acertada' : 'Para reforzar'}
                           </span>
@@ -1437,10 +1517,11 @@ export default function AdaptiveQuizMultiAttempt({
 
                 {revealPhase === 'reveal' && (
                   <div className="aia-quiz-reveal-score-badge aia-tabular">
-                    <strong>{displayedAttempt.percentage}%</strong>
+                    <strong>{displayedGradeLabel} / 5.0</strong>
                     <span>
-                      {displayedAttempt.score || 0}/{displayedAttempt.totalQuestions || questions.length}{' '}
-                      aciertos
+                      {displayedPerformanceLabel} · {displayedAttempt.score || 0} de{' '}
+                      {displayedAttempt.totalQuestions || questions.length} correctas (
+                      {displayedAttempt.percentage}%)
                     </span>
                   </div>
                 )}
@@ -1481,8 +1562,8 @@ export default function AdaptiveQuizMultiAttempt({
                   </>
                 ) : (
                   <>
-                    <span className={`aia-result-outcome-pill ${displayedFeedback.tier}`}>
-                      {displayedFeedback.badgeLabel}
+                    <span className={`aia-result-outcome-pill ${displayedFeedback.tier} aia-tabular`}>
+                      Calificación: {displayedGradeLabel} / 5.0 · {displayedPerformanceLabel}
                     </span>
                     <h3 id="aia-quiz-reveal-title" className="aia-quiz-reveal-title">
                       {displayedFeedback.title}

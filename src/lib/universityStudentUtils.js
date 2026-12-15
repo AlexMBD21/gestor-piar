@@ -25,6 +25,8 @@ export function isUniversityStudent(record) {
 export function createEmptyUniversitySubject(index = 1) {
   return {
     id: `uni-mat-${Date.now()}-${index}-${Math.random().toString(36).slice(2, 6)}`,
+    courseId: '',
+    semestre: '',
     asignatura: '',
     objetivos: '',
     barreras: '',
@@ -44,6 +46,8 @@ export function createInitialUniversityFormState() {
     programaAcademico: '',
     semestre: '1° Semestre',
     modalidad: 'Presencial',
+    condicionEstudiante: '',
+    informacionEstudiante: '',
     estiloAprendizaje: '',
     fortalezas: '',
     necesidadesApoyo: '',
@@ -75,14 +79,20 @@ export function buildUniversityRecordPayload(formState, existingData = null) {
 
   const rawMaterias = Array.isArray(formState?.materias) ? formState.materias : [];
   const materias = rawMaterias
-    .map((m, idx) => ({
-      id: m?.id || `uni-mat-${idx + 1}`,
-      asignatura: String(m?.asignatura || '').trim(),
-      objetivos: String(m?.objetivos || '').trim(),
-      barreras: String(m?.barreras || '').trim(),
-      ajustes: String(m?.ajustes || '').trim(),
-      evaluacion: String(m?.evaluacion || '').trim()
-    }))
+    .map((m, idx) => {
+      const courseId = String(m?.courseId || '').trim();
+      const matSemestre = String(m?.semestre || '').trim();
+      return {
+        id: m?.id || `uni-mat-${idx + 1}`,
+        ...(courseId ? { courseId } : {}),
+        ...(matSemestre ? { semestre: matSemestre } : {}),
+        asignatura: String(m?.asignatura || '').trim(),
+        objetivos: String(m?.objetivos || '').trim(),
+        barreras: String(m?.barreras || '').trim(),
+        ajustes: String(m?.ajustes || '').trim(),
+        evaluacion: String(m?.evaluacion || '').trim()
+      };
+    })
     .filter((m) => m.asignatura.length > 0);
 
   const universityProfile = {
@@ -95,6 +105,8 @@ export function buildUniversityRecordPayload(formState, existingData = null) {
     programaAcademico,
     semestre,
     modalidad: String(formState?.modalidad || 'Presencial').trim() || 'Presencial',
+    condicionEstudiante: String(formState?.condicionEstudiante ?? '').trim(),
+    informacionEstudiante: String(formState?.informacionEstudiante ?? '').trim(),
     estiloAprendizaje: String(formState?.estiloAprendizaje || '').trim(),
     fortalezas: String(formState?.fortalezas || '').trim(),
     necesidadesApoyo: String(formState?.necesidadesApoyo || '').trim(),
@@ -125,6 +137,8 @@ export function extractUniversityFormState(record) {
     Array.isArray(up.materias) && up.materias.length > 0
       ? up.materias.map((m, idx) => ({
           id: m?.id || `uni-mat-${idx + 1}`,
+          courseId: String(m?.courseId || '').trim(),
+          semestre: String(m?.semestre || '').trim(),
           asignatura: m?.asignatura || '',
           objetivos: m?.objetivos || '',
           barreras: m?.barreras || '',
@@ -143,6 +157,8 @@ export function extractUniversityFormState(record) {
     programaAcademico: up.programaAcademico || '',
     semestre: up.semestre || '1° Semestre',
     modalidad: up.modalidad || 'Presencial',
+    condicionEstudiante: String(up.condicionEstudiante ?? '').trim(),
+    informacionEstudiante: String(up.informacionEstudiante ?? '').trim(),
     estiloAprendizaje: up.estiloAprendizaje || '',
     fortalezas: up.fortalezas || '',
     necesidadesApoyo: up.necesidadesApoyo || '',

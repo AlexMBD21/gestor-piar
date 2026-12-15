@@ -284,7 +284,7 @@ export default function AdaptiveVideoGuide({
               <p>
                 {isMirrorPreview
                   ? 'Haz clic en "Buscar en YouTube" para elegir un video activo de este tema, copia su URL y pégala en la barra superior para incrustarlo verificado al instante.'
-                  : 'Puedes abrir la búsqueda recomendada en YouTube para ver explicaciones de este tema o continuar a los Juegos Didácticos.'}
+                  : 'Puedes abrir la búsqueda recomendada en YouTube para ver explicaciones de este tema o continuar a la Infografía.'}
               </p>
               <div className="aia-yt-empty-actions">
                 <a
@@ -368,13 +368,13 @@ export default function AdaptiveVideoGuide({
         <span className="aia-slide-counter">
           {activity?.videoCompleted
             ? '✓ Excelente, ya registraste tu video de apoyo.'
-            : 'Cuando termines de verlo, marca "Marcar como visto" y avanza a los juegos.'}
+            : 'Cuando termines de verlo, marca "Marcar como visto" y avanza a la infografía.'}
         </span>
         {onCompleteVideo && (
           <button type="button" className="aia-btn-primary" onClick={onCompleteVideo}>
-            <span>Continuar a Juegos Didácticos</span>
+            <span>Continuar a Infografía</span>
             <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
-              sports_esports
+              schema
             </span>
           </button>
         )}

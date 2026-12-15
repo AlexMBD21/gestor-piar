@@ -10,7 +10,26 @@ import {
 } from '../lib/piarAiEngine';
 import { syncStudentActivityToCloud } from '../lib/studentAccessService';
 import { ensureVerifiedPackageYoutube } from '../lib/youtubeVerifier';
-import { buildCourseDocKey } from '../lib/studyDocumentUtils';
+import {
+  buildCourseDocKey,
+  normalizeCourseMaterialsBucket,
+  UNIVERSITY_CORTES,
+  UNIVERSITY_MATERIAL_SLOTS
+} from '../lib/studyDocumentUtils';
+import { computeGradeScale5, getQuestionPointValue } from '../lib/aulaProgress';
+import { getStudentArea } from '../lib/studentUtils';
+import {
+  STORAGE_TEACHER_COURSES_KEY,
+  createTeacherCourseRecord,
+  normalizeTeacherCourse,
+  findMatchingTeacherCourse,
+  findDuplicateTeacherCourse
+} from '../lib/teacherCourseUtils';
+
+const VALID_MATERIAL_SLOT_IDS = new Set(UNIVERSITY_MATERIAL_SLOTS.map((s) => s.id));
+function resolveMaterialSlotId(slotId = 'u1') {
+  return VALID_MATERIAL_SLOT_IDS.has(slotId) ? slotId : 'u1';
+}
 
 const AulaIaContext = createContext(null);
 
@@ -63,6 +82,7 @@ function createInitialActivityState() {
     videoScenesViewed: [],
     videoCompleted: false,
     videoWatchSec: 0,
+    infographicViewed: false,
     gamesCompleted: [],
     gamesPlayCount: 0,
     gamesMaxPercent: 0,
@@ -79,6 +99,8 @@ export function AulaIaProvider({ children }) {
   const [activityByPackage, setActivityByPackage] = useState({});
   const [piarAnalysisByStudent, setPiarAnalysisByStudent] = useState({});
   const [courseDocsByKey, setCourseDocsByKey] = useState({});
+  const [teacherCourses, setTeacherCourses] = useState([]);
+  const teacherCoursesRef = useRef([]);
   const [aulaStudentId, setAulaStudentIdState] = useState(() => {
     try {
       return window.sessionStorage.getItem(AULA_ACTIVE_STUDENT_STORAGE_KEY) || null;
@@ -117,6 +139,7 @@ export function AulaIaProvider({ children }) {
         const storedActivity = await localforage.getItem(STORAGE_ACTIVITY_KEY);
         const storedAnalysis = await localforage.getItem(STORAGE_ANALYSIS_KEY);
         const storedCourseDocs = await localforage.getItem(STORAGE_COURSE_DOCS_KEY);
+        const storedTeacherCourses = await localforage.getItem(STORAGE_TEACHER_COURSES_KEY);
         if (mounted) {
           if (storedPackages && typeof storedPackages === 'object') {
             setPackagesByStudent(storedPackages);
@@ -137,6 +160,16 @@ export function AulaIaProvider({ children }) {
             setCourseDocsByKey(storedCourseDocs);
           } else {
             setCourseDocsByKey({});
+          }
+          if (Array.isArray(storedTeacherCourses)) {
+            const normalizedCourses = storedTeacherCourses
+              .map((item) => normalizeTeacherCourse(item))
+              .filter(Boolean);
+            teacherCoursesRef.current = normalizedCourses;
+            setTeacherCourses(normalizedCourses);
+          } else {
+            teacherCoursesRef.current = [];
+            setTeacherCourses([]);
           }
           setReady(true);
         }
@@ -183,12 +216,317 @@ export function AulaIaProvider({ children }) {
     }
   }, []);
 
+  const persistTeacherCourses = useCallback(async (nextCourses) => {
+    try {
+      await localforage.setItem(STORAGE_TEACHER_COURSES_KEY, nextCourses);
+    } catch (err) {
+      console.warn('[AulaIaContext] Error guardando catálogo de cursos del docente:', err);
+    }
+  }, []);
+
+  const createTeacherCourse = useCallback(
+    (courseInput = {}) => {
+      const cleanName = String(courseInput?.nombre || '').trim();
+      if (!cleanName) {
+        return { ok: false, error: 'Ingresa el nombre del curso o materia.' };
+      }
+      const draft = createTeacherCourseRecord({ ...courseInput, nombre: cleanName });
+      const duplicate = findDuplicateTeacherCourse(teacherCoursesRef.current, {
+        area: draft.area,
+        nombre: draft.nombre,
+        semestre: draft.semestre,
+        grado: draft.grado
+      });
+      if (duplicate) {
+        const periodHint = draft.area === 'university' ? draft.semestre : `Grado ${draft.grado || 'actual'}`;
+        return {
+          ok: false,
+          error: `Ya existe el curso "${duplicate.nombre}" en ${periodHint}.`
+        };
+      }
+      const next = [draft, ...teacherCoursesRef.current];
+      teacherCoursesRef.current = next;
+      setTeacherCourses(next);
+      persistTeacherCourses(next);
+      return { ok: true, course: draft };
+    },
+    [persistTeacherCourses]
+  );
+
+  const updateTeacherCourse = useCallback(
+    (courseId, patch = {}) => {
+      if (!courseId) {
+        return { ok: false, error: 'Curso no encontrado.' };
+      }
+      const existing = teacherCoursesRef.current.find((c) => c.id === courseId);
+      if (!existing) {
+        return { ok: false, error: 'Curso no encontrado.' };
+      }
+      const mergedRaw = {
+        ...existing,
+        ...patch,
+        id: existing.id,
+        materialsBucket: patch?.materialsBucket ?? existing.materialsBucket,
+        createdAt: existing.createdAt,
+        updatedAt: new Date().toISOString()
+      };
+      const normalized = normalizeTeacherCourse(mergedRaw);
+      if (!normalized) {
+        return { ok: false, error: 'Ingresa el nombre del curso o materia.' };
+      }
+      const duplicate = findDuplicateTeacherCourse(teacherCoursesRef.current, {
+        area: normalized.area,
+        nombre: normalized.nombre,
+        semestre: normalized.semestre,
+        grado: normalized.grado,
+        excludeId: existing.id
+      });
+      if (duplicate) {
+        const periodHint =
+          normalized.area === 'university' ? normalized.semestre : `Grado ${normalized.grado || 'actual'}`;
+        return {
+          ok: false,
+          error: `Ya existe el curso "${duplicate.nombre}" en ${periodHint}.`
+        };
+      }
+      const next = teacherCoursesRef.current.map((c) => (c.id === courseId ? normalized : c));
+      teacherCoursesRef.current = next;
+      setTeacherCourses(next);
+      persistTeacherCourses(next);
+      return { ok: true, course: normalized };
+    },
+    [persistTeacherCourses]
+  );
+
+  const deleteTeacherCourse = useCallback(
+    (courseId) => {
+      if (!courseId) return;
+      setTeacherCourses((prev) => {
+        const next = prev.filter((c) => c.id !== courseId);
+        if (next.length === prev.length) return prev;
+        teacherCoursesRef.current = next;
+        persistTeacherCourses(next);
+        return next;
+      });
+    },
+    [persistTeacherCourses]
+  );
+
+  const saveTeacherCourseMaterial = useCallback(
+    (courseId, docObj, slotId = 'u1') => {
+      if (!courseId || !docObj) return;
+      const safeSlotId = resolveMaterialSlotId(slotId);
+      setTeacherCourses((prev) => {
+        let changed = false;
+        const nowIso = new Date().toISOString();
+        const next = prev.map((course) => {
+          if (course.id !== courseId) return course;
+          changed = true;
+          const bucket = normalizeCourseMaterialsBucket(course.materialsBucket);
+          return {
+            ...course,
+            materialsBucket: {
+              ...bucket,
+              slots: {
+                ...bucket.slots,
+                [safeSlotId]: { ...docObj, courseId, slotId: safeSlotId }
+              },
+              updatedAt: nowIso
+            },
+            updatedAt: nowIso
+          };
+        });
+        if (!changed) return prev;
+        teacherCoursesRef.current = next;
+        persistTeacherCourses(next);
+        return next;
+      });
+    },
+    [persistTeacherCourses]
+  );
+
+  const removeTeacherCourseMaterial = useCallback(
+    (courseId, slotId = 'u1') => {
+      if (!courseId) return;
+      const safeSlotId = resolveMaterialSlotId(slotId);
+      setTeacherCourses((prev) => {
+        let changed = false;
+        const nowIso = new Date().toISOString();
+        const next = prev.map((course) => {
+          if (course.id !== courseId) return course;
+          changed = true;
+          const bucket = normalizeCourseMaterialsBucket(course.materialsBucket);
+          return {
+            ...course,
+            materialsBucket: {
+              ...bucket,
+              slots: {
+                ...bucket.slots,
+                [safeSlotId]: null
+              },
+              updatedAt: nowIso
+            },
+            updatedAt: nowIso
+          };
+        });
+        if (!changed) return prev;
+        teacherCoursesRef.current = next;
+        persistTeacherCourses(next);
+        return next;
+      });
+    },
+    [persistTeacherCourses]
+  );
+
+  const toggleTeacherCourseUnitUnlock = useCallback(
+    (courseId, slotId, unlocked) => {
+      if (!courseId) return;
+      const safeSlotId = resolveMaterialSlotId(slotId);
+      setTeacherCourses((prev) => {
+        let changed = false;
+        const nowIso = new Date().toISOString();
+        const next = prev.map((course) => {
+          if (course.id !== courseId) return course;
+          changed = true;
+          const bucket = normalizeCourseMaterialsBucket(course.materialsBucket);
+          return {
+            ...course,
+            materialsBucket: {
+              ...bucket,
+              unlockedSlots: {
+                ...bucket.unlockedSlots,
+                [safeSlotId]: Boolean(unlocked)
+              },
+              updatedAt: nowIso
+            },
+            updatedAt: nowIso
+          };
+        });
+        if (!changed) return prev;
+        teacherCoursesRef.current = next;
+        persistTeacherCourses(next);
+        return next;
+      });
+    },
+    [persistTeacherCourses]
+  );
+
+  const setTeacherCourseCorteUnlock = useCallback(
+    (courseId, corteId, unlocked) => {
+      const corte = UNIVERSITY_CORTES.find((c) => c.id === corteId);
+      if (!courseId || !corte) return;
+      const nextFlag = Boolean(unlocked);
+      setTeacherCourses((prev) => {
+        let changed = false;
+        const nowIso = new Date().toISOString();
+        const next = prev.map((course) => {
+          if (course.id !== courseId) return course;
+          changed = true;
+          const bucket = normalizeCourseMaterialsBucket(course.materialsBucket);
+          const nextUnlocked = { ...bucket.unlockedSlots };
+          corte.slotIds.forEach((sid) => {
+            nextUnlocked[sid] = nextFlag;
+          });
+          return {
+            ...course,
+            materialsBucket: {
+              ...bucket,
+              unlockedSlots: nextUnlocked,
+              updatedAt: nowIso
+            },
+            updatedAt: nowIso
+          };
+        });
+        if (!changed) return prev;
+        teacherCoursesRef.current = next;
+        persistTeacherCourses(next);
+        return next;
+      });
+    },
+    [persistTeacherCourses]
+  );
+
+  const analyzeTeacherCourseMaterial = useCallback(
+    async (courseId, docObj, { slotId = 'u1', onProgress = null } = {}) => {
+      const course = teacherCoursesRef.current.find((c) => c.id === courseId);
+      if (!course || !docObj) return null;
+      const safeSlotId = resolveMaterialSlotId(slotId);
+      const syntheticCourseArea = {
+        displayArea: course.nombre,
+        asignatura: course.nombre,
+        area: course.nombre,
+        objetivos: course.objetivos || ''
+      };
+      const courseContext = {
+        data: {
+          studentOrigin: course.area,
+          universityProfile: {
+            programaAcademico: course.programaAcademico || '',
+            semestre: course.semestre || ''
+          }
+        }
+      };
+
+      const analysis = await analyzeUniversityStudyDocumentWithGemini({
+        piar: courseContext,
+        courseArea: syntheticCourseArea,
+        studyDocument: docObj,
+        onProgress
+      });
+
+      setTeacherCourses((prev) => {
+        let changed = false;
+        const nowIso = new Date().toISOString();
+        const next = prev.map((item) => {
+          if (item.id !== courseId) return item;
+          changed = true;
+          const bucket = normalizeCourseMaterialsBucket(item.materialsBucket);
+          const currentSlotDoc = bucket.slots[safeSlotId] || docObj;
+          return {
+            ...item,
+            materialsBucket: {
+              ...bucket,
+              slots: {
+                ...bucket.slots,
+                [safeSlotId]: {
+                  ...currentSlotDoc,
+                  analysis,
+                  courseId,
+                  slotId: safeSlotId
+                }
+              },
+              updatedAt: nowIso
+            },
+            updatedAt: nowIso
+          };
+        });
+        if (!changed) return prev;
+        teacherCoursesRef.current = next;
+        persistTeacherCourses(next);
+        return next;
+      });
+
+      return analysis;
+    },
+    [persistTeacherCourses]
+  );
+
   const saveCourseStudyDocument = useCallback(
-    (studentId, courseLabel, docObj) => {
+    (studentId, courseLabel, docObj, slotId = 'u1') => {
       const key = buildCourseDocKey(studentId, courseLabel);
       if (!key || !docObj) return;
+      const safeSlotId = resolveMaterialSlotId(slotId);
       setCourseDocsByKey((prev) => {
-        const next = { ...prev, [key]: { ...docObj, courseKey: key } };
+        const bucket = normalizeCourseMaterialsBucket(prev[key]);
+        const nextBucket = {
+          ...bucket,
+          slots: {
+            ...bucket.slots,
+            [safeSlotId]: { ...docObj, courseKey: key, slotId: safeSlotId }
+          },
+          updatedAt: new Date().toISOString()
+        };
+        const next = { ...prev, [key]: nextBucket };
         persistCourseDocs(next);
         return next;
       });
@@ -197,13 +535,70 @@ export function AulaIaProvider({ children }) {
   );
 
   const removeCourseStudyDocument = useCallback(
-    (studentId, courseLabel) => {
+    (studentId, courseLabel, slotId = 'u1') => {
       const key = buildCourseDocKey(studentId, courseLabel);
       if (!key) return;
+      const safeSlotId = resolveMaterialSlotId(slotId);
       setCourseDocsByKey((prev) => {
         if (!prev[key]) return prev;
-        const next = { ...prev };
-        delete next[key];
+        const bucket = normalizeCourseMaterialsBucket(prev[key]);
+        const nextBucket = {
+          ...bucket,
+          slots: {
+            ...bucket.slots,
+            [safeSlotId]: null
+          },
+          updatedAt: new Date().toISOString()
+        };
+        const next = { ...prev, [key]: nextBucket };
+        persistCourseDocs(next);
+        return next;
+      });
+    },
+    [persistCourseDocs]
+  );
+
+  const toggleCourseUnitUnlock = useCallback(
+    (studentId, courseLabel, slotId, unlocked) => {
+      const key = buildCourseDocKey(studentId, courseLabel);
+      if (!key) return;
+      const safeSlotId = resolveMaterialSlotId(slotId);
+      setCourseDocsByKey((prev) => {
+        const bucket = normalizeCourseMaterialsBucket(prev[key]);
+        const nextBucket = {
+          ...bucket,
+          unlockedSlots: {
+            ...bucket.unlockedSlots,
+            [safeSlotId]: Boolean(unlocked)
+          },
+          updatedAt: new Date().toISOString()
+        };
+        const next = { ...prev, [key]: nextBucket };
+        persistCourseDocs(next);
+        return next;
+      });
+    },
+    [persistCourseDocs]
+  );
+
+  const setCorteUnitsUnlock = useCallback(
+    (studentId, courseLabel, corteId, unlocked) => {
+      const key = buildCourseDocKey(studentId, courseLabel);
+      const corte = UNIVERSITY_CORTES.find((c) => c.id === corteId);
+      if (!key || !corte) return;
+      const nextFlag = Boolean(unlocked);
+      setCourseDocsByKey((prev) => {
+        const bucket = normalizeCourseMaterialsBucket(prev[key]);
+        const nextUnlocked = { ...bucket.unlockedSlots };
+        corte.slotIds.forEach((sid) => {
+          nextUnlocked[sid] = nextFlag;
+        });
+        const nextBucket = {
+          ...bucket,
+          unlockedSlots: nextUnlocked,
+          updatedAt: new Date().toISOString()
+        };
+        const next = { ...prev, [key]: nextBucket };
         persistCourseDocs(next);
         return next;
       });
@@ -212,10 +607,11 @@ export function AulaIaProvider({ children }) {
   );
 
   const analyzeCourseStudyDocument = useCallback(
-    async (piar, courseArea, docObj, { onProgress = null } = {}) => {
+    async (piar, courseArea, docObj, { slotId = 'u1', onProgress = null } = {}) => {
       const courseLabel = courseArea?.displayArea || courseArea?.asignatura || courseArea?.area || '';
       const key = buildCourseDocKey(piar?.id, courseLabel);
       if (!key || !docObj) return null;
+      const safeSlotId = resolveMaterialSlotId(slotId);
       const analysis = await analyzeUniversityStudyDocumentWithGemini({
         piar,
         courseArea,
@@ -223,21 +619,73 @@ export function AulaIaProvider({ children }) {
         onProgress
       });
       setCourseDocsByKey((prev) => {
-        const current = prev[key] || docObj;
-        const next = {
-          ...prev,
-          [key]: {
-            ...current,
-            analysis,
-            courseKey: key
-          }
+        const bucket = normalizeCourseMaterialsBucket(prev[key]);
+        const currentSlotDoc = bucket.slots[safeSlotId] || docObj;
+        const nextBucket = {
+          ...bucket,
+          slots: {
+            ...bucket.slots,
+            [safeSlotId]: {
+              ...currentSlotDoc,
+              analysis,
+              courseKey: key,
+              slotId: safeSlotId
+            }
+          },
+          updatedAt: new Date().toISOString()
         };
+        const next = { ...prev, [key]: nextBucket };
         persistCourseDocs(next);
         return next;
       });
       return analysis;
     },
     [persistCourseDocs]
+  );
+
+  const getCourseMaterialsBucket = useCallback(
+    (studentId, courseLabel) => {
+      const key = buildCourseDocKey(studentId, courseLabel);
+      return normalizeCourseMaterialsBucket(key ? courseDocsByKey[key] : null);
+    },
+    [courseDocsByKey]
+  );
+
+  const resolveStudentCourseMaterials = useCallback(
+    (student, areaObj) => {
+      const areaTitle = areaObj?.displayArea || areaObj?.asignatura || areaObj?.area || '';
+      const studentArea = getStudentArea(student);
+      const profile =
+        (student?.profile_data && typeof student.profile_data === 'object' ? student.profile_data : null) ||
+        (student?.data?.universityProfile && typeof student.data.universityProfile === 'object'
+          ? student.data.universityProfile
+          : null) ||
+        {};
+      const semestre = areaObj?.semestre || profile.semestre || '';
+      const grado = areaObj?.grado || profile.grado || student?.grado || '';
+      const courseId = areaObj?.courseId || '';
+
+      const matchedCourse = findMatchingTeacherCourse(teacherCourses, {
+        courseId,
+        area: studentArea,
+        subjectName: areaTitle,
+        semestre,
+        grado
+      });
+
+      if (matchedCourse) {
+        return {
+          course: matchedCourse,
+          bucket: normalizeCourseMaterialsBucket(matchedCourse.materialsBucket)
+        };
+      }
+
+      return {
+        course: null,
+        bucket: getCourseMaterialsBucket(student?.id, areaTitle)
+      };
+    },
+    [teacherCourses, getCourseMaterialsBucket]
   );
 
   const syncActivityIfStudent = useCallback((packageId, updatedActivity) => {
@@ -722,6 +1170,27 @@ export function AulaIaProvider({ children }) {
     [persistActivity, syncActivityIfStudent]
   );
 
+  // Telemetría 3.5: Infografía Nativa Interactiva
+  const markInfographicViewed = useCallback(
+    (packageId) => {
+      if (!packageId) return;
+      setActivityByPackage((prev) => {
+        const current = prev[packageId] || createInitialActivityState();
+        if (current.infographicViewed) return prev;
+        const updated = {
+          ...current,
+          infographicViewed: true,
+          lastInteractionAt: new Date().toISOString()
+        };
+        const next = { ...prev, [packageId]: updated };
+        persistActivity(next);
+        syncActivityIfStudent(packageId, updated);
+        return next;
+      });
+    },
+    [persistActivity, syncActivityIfStudent]
+  );
+
   // Telemetría 4: Juegos Didácticos Interactivos (realización + calificación por juego para el docente)
   const recordGameTelemetry = useCallback(
     (
@@ -798,6 +1267,8 @@ export function AulaIaProvider({ children }) {
       });
 
       const percentage = Math.round((score / totalQuestions) * 100);
+      const gradeScale5 = computeGradeScale5(score, totalQuestions);
+      const pointsPerQuestion = getQuestionPointValue(totalQuestions);
       const currentAct = activityByPackage[pkg.id] || createInitialActivityState();
       const totalSlides = pkg.slides?.length || 5;
       const slidesPercent = Math.min(
@@ -812,6 +1283,8 @@ export function AulaIaProvider({ children }) {
         score,
         totalQuestions,
         percentage,
+        gradeScale5,
+        pointsPerQuestion,
         answers: { ...selectedAnswers },
         failedQuestionIds,
         failedSkills,
@@ -934,9 +1407,22 @@ export function AulaIaProvider({ children }) {
         activityByPackage,
         piarAnalysisByStudent,
         courseDocsByKey,
+        teacherCourses,
+        createTeacherCourse,
+        updateTeacherCourse,
+        deleteTeacherCourse,
+        saveTeacherCourseMaterial,
+        removeTeacherCourseMaterial,
+        toggleTeacherCourseUnitUnlock,
+        setTeacherCourseCorteUnlock,
+        analyzeTeacherCourseMaterial,
+        resolveStudentCourseMaterials,
         saveCourseStudyDocument,
         removeCourseStudyDocument,
+        toggleCourseUnitUnlock,
+        setCorteUnitsUnlock,
         analyzeCourseStudyDocument,
+        getCourseMaterialsBucket,
         hydrateFromStudentRecord,
         hydrateFromPiarRecord,
         hydrateFromStudentLogin,
@@ -949,6 +1435,7 @@ export function AulaIaProvider({ children }) {
         recordSlideTelemetry,
         recordAudioTelemetry,
         recordVideoTelemetry,
+        markInfographicViewed,
         recordGameTelemetry,
         submitQuizAttempt,
         grantExtraAttemptForPackage,

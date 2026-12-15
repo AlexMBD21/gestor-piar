@@ -16,6 +16,7 @@ import SubjectDock from './studio/SubjectDock';
 import ConfirmModal from '../ui/ConfirmModal';
 import AulaStudentModal from './students/AulaStudentModal';
 import AulaStudentsDashboard from './students/AulaStudentsDashboard';
+import TeacherCoursesManager from './courses/TeacherCoursesManager';
 import {
   AulaMirrorSkeleton,
   AulaAnalyticsSkeleton,
@@ -24,7 +25,7 @@ import {
 import { LOCAL_CREDS_KEY } from '../../lib/studentAccessService';
 import { runViewTransition, animateStaggerIn } from '../../lib/motionCraft';
 import { STUDENT_AREAS, getStudentArea } from '../../lib/studentUtils';
-import { buildCourseDocKey } from '../../lib/studyDocumentUtils';
+import { buildAggregatedUnitsStudyPayload } from '../../lib/studyDocumentUtils';
 
 const AULA_ACTIVE_AREA_STORAGE_KEY = 'aula_ia_active_area';
 
@@ -83,10 +84,8 @@ export default function AulaAdaptativaSuite({
     packagesByStudent,
     activityByPackage,
     piarAnalysisByStudent,
-    courseDocsByKey,
-    saveCourseStudyDocument,
-    removeCourseStudyDocument,
-    analyzeCourseStudyDocument,
+    teacherCourses = [],
+    resolveStudentCourseMaterials,
     hydrateFromPiarRecord,
     refreshActivityFromCloud,
     analyzeStudentPiar,
@@ -159,6 +158,7 @@ export default function AulaAdaptativaSuite({
   }, [selectedPkgId]);
 
   const [expandedPkgId, setExpandedPkgId] = useState(null);
+  const [selectedCourseIdForManager, setSelectedCourseIdForManager] = useState(null);
   const [pendingDeletePkg, setPendingDeletePkg] = useState(null);
   const [pendingDeleteStudent, setPendingDeleteStudent] = useState(null);
   const [accessModalStudent, setAccessModalStudent] = useState(null);
@@ -177,6 +177,13 @@ export default function AulaAdaptativaSuite({
 
   const handleGoToDirectory = () => {
     runViewTransition(() => setActiveSubTab('ia-university'));
+  };
+
+  const handleOpenCourseManager = (courseId = null) => {
+    setSelectedCourseIdForManager(courseId || null);
+    if (setActiveSubTab) {
+      runViewTransition(() => setActiveSubTab('ia-courses'));
+    }
   };
 
   const handleDeselectStudent = () => {
@@ -369,7 +376,6 @@ export default function AulaAdaptativaSuite({
   const [isGenerating, setIsGenerating] = useState(false);
   const [generationStep, setGenerationStep] = useState('');
   const [isAnalyzingPiar, setIsAnalyzingPiar] = useState(false);
-  const [isAnalyzingCourseDoc, setIsAnalyzingCourseDoc] = useState(false);
   const studioFlowRef = useRef(null);
   const resultsSectionRef = useRef(null);
 
@@ -502,6 +508,20 @@ export default function AulaAdaptativaSuite({
     />
   );
 
+  // SUB-VISTA 0.5: GESTOR DE CURSOS Y MATERIAS (SEMESTRES, GRADOS Y UNIDADES)
+  if (activeSubTab === 'ia-courses') {
+    return (
+      <TeacherCoursesManager
+        students={students}
+        activeArea={activeArea}
+        onChangeArea={handleChangeActiveArea}
+        initialSelectedCourseId={selectedCourseIdForManager}
+        onClearInitialCourse={() => setSelectedCourseIdForManager(null)}
+        showToast={showToast}
+      />
+    );
+  }
+
   // SUB-VISTA 0: DIRECTORIO DE ESTUDIANTES (COLEGIO | UNIVERSIDAD)
   if (activeSubTab === 'ia-university') {
     return (
@@ -532,6 +552,7 @@ export default function AulaAdaptativaSuite({
           editingStudent={studentModalState.editingStudent}
           initialStep={studentModalState.initialStep}
           existingStudents={students}
+          teacherCourses={teacherCourses}
           onSave={handleSaveStudent}
         />
 
@@ -624,6 +645,7 @@ export default function AulaAdaptativaSuite({
           editingStudent={studentModalState.editingStudent}
           initialStep={studentModalState.initialStep}
           existingStudents={students}
+          teacherCourses={teacherCourses}
           onSave={handleSaveStudent}
         />
       </div>
@@ -665,11 +687,12 @@ export default function AulaAdaptativaSuite({
   }
 
   const activeSubjectArea = detectedAreas[selectedAreaIndex] || detectedAreas[0];
-  const activeCourseDocKey =
-    activeStudent?.id && activeSubjectArea
-      ? buildCourseDocKey(activeStudent.id, activeSubjectArea.displayArea || activeSubjectArea.area)
-      : '';
-  const activeCourseDoc = activeCourseDocKey ? courseDocsByKey[activeCourseDocKey] || null : null;
+  const resolvedCourseMaterials =
+    activeStudent && activeSubjectArea
+      ? resolveStudentCourseMaterials(activeStudent, activeSubjectArea)
+      : { course: null, bucket: null };
+  const linkedTeacherCourse = resolvedCourseMaterials.course;
+  const activeCourseBucket = resolvedCourseMaterials.bucket;
 
   const stepLower = String(generationStep || '').toLowerCase();
   const shortGenerationLabel =
@@ -703,40 +726,19 @@ export default function AulaAdaptativaSuite({
     }
   };
 
-  const handleAnalyzeCourseDoc = async (docObj, areaObj = activeSubjectArea) => {
-    if (!activeStudent || !areaObj || !docObj || isAnalyzingCourseDoc) return;
-    const areaTitle = areaObj.displayArea || areaObj.area;
-    setIsAnalyzingCourseDoc(true);
-    try {
-      const analysis = await analyzeCourseStudyDocument(activeStudent, areaObj, docObj);
-      if (showToast && analysis) {
-        if (analysis.perteneceAlCurso) {
-          showToast(
-            `Documento verificado para ${areaTitle} (${analysis.porcentajeCoherencia}% coherencia). Plan DUA listo.`
-          );
-        } else {
-          showToast(
-            `Alerta: el documento no parece corresponder a "${areaTitle}". Revisa el diagnóstico antes de generar.`,
-            'danger'
-          );
-        }
-      }
-    } finally {
-      setIsAnalyzingCourseDoc(false);
-    }
-  };
-
   const handleAutoGenerateFromPiar = async (areaToProcess = activeSubjectArea) => {
     if (!areaToProcess) return;
     const areaTitle = areaToProcess.displayArea || areaToProcess.area;
     const isUpdatingExisting = studentPackages.some((p) => p.subject === areaTitle);
-    const docForCourse =
-      courseDocsByKey[buildCourseDocKey(activeStudent.id, areaTitle)] || null;
+    const { bucket: courseBucket } = resolveStudentCourseMaterials(activeStudent, areaToProcess);
+    const aggregatedStudyDoc = buildAggregatedUnitsStudyPayload(courseBucket, {
+      onlyUnlocked: true
+    });
 
-    if (docForCourse?.analysis?.perteneceAlCurso === false) {
+    if (aggregatedStudyDoc?.allMismatched === true) {
       if (showToast) {
         showToast(
-          `El documento adjunto no corresponde a ${areaTitle}. Cámbialo o retíralo antes de generar.`,
+          `El material habilitado no corresponde a ${areaTitle}. Cámbialo o retíralo antes de generar.`,
           'danger'
         );
       }
@@ -745,8 +747,8 @@ export default function AulaAdaptativaSuite({
 
     setIsGenerating(true);
     setGenerationStep(
-      docForCourse
-        ? `Leyendo "${docForCourse.fileName}" para ${areaTitle}...`
+      aggregatedStudyDoc?.hasMaterials && aggregatedStudyDoc.fileName
+        ? `Leyendo "${aggregatedStudyDoc.fileName}" para ${areaTitle}...`
         : `Leyendo criterios para ${areaTitle}...`
     );
     try {
@@ -759,7 +761,7 @@ export default function AulaAdaptativaSuite({
         teacherNotes: profile.isUniversity
           ? `Dificultad observada en el curso: "${areaToProcess.barreras}". Apoyo DUA sugerido: "${areaToProcess.ajustes}". Evaluación: "${areaToProcess.evaluacion}".`
           : `Barrera detectada: "${areaToProcess.barreras}". Ajuste Razonable / Apoyo DUA: "${areaToProcess.ajustes}". Evaluación: "${areaToProcess.evaluacion}".`,
-        studyDocument: docForCourse,
+        studyDocument: aggregatedStudyDoc,
         maxAttempts: 3,
         publishImmediately: false,
         onProgress: (msg) => setGenerationStep(msg)
@@ -823,30 +825,9 @@ export default function AulaAdaptativaSuite({
             isAnalysisStale={isAnalysisStale}
             isAnalyzingPiar={isAnalyzingPiar}
             onAnalyzePiar={handleAnalyzePiar}
-            activeCourseDoc={activeCourseDoc}
-            isAnalyzingCourseDoc={isAnalyzingCourseDoc}
-            onSaveCourseDoc={
-              activeSubjectArea
-                ? (doc) => {
-                    const areaTitle = activeSubjectArea.displayArea || activeSubjectArea.area;
-                    saveCourseStudyDocument(activeStudent.id, areaTitle, doc);
-                    handleAnalyzeCourseDoc(doc, activeSubjectArea);
-                  }
-                : null
-            }
-            onRemoveCourseDoc={
-              activeSubjectArea
-                ? () => {
-                    removeCourseStudyDocument(
-                      activeStudent.id,
-                      activeSubjectArea.displayArea || activeSubjectArea.area
-                    );
-                    if (showToast) {
-                      showToast('Documento de estudio retirado.');
-                    }
-                  }
-                : null
-            }
+            linkedTeacherCourse={linkedTeacherCourse}
+            courseMaterialsBucket={activeCourseBucket}
+            onOpenCourseManager={handleOpenCourseManager}
             onEditStudent={() => openEditStudentModal(activeStudent, 2)}
             linkedPiarCount={linkedPiars.length}
             hasDuaProfile={hasDuaProfile}
@@ -1011,6 +992,7 @@ export default function AulaAdaptativaSuite({
         editingStudent={studentModalState.editingStudent}
         initialStep={studentModalState.initialStep}
         existingStudents={students}
+        teacherCourses={teacherCourses}
         onSave={handleSaveStudent}
       />
 

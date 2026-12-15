@@ -1,7 +1,7 @@
 import { useEffect, useState, useMemo, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useAulaIa } from '../context/AulaIaContext';
-import { computePackageMetrics } from '../lib/aulaProgress';
+import { computePackageMetrics, formatGradeScale5 } from '../lib/aulaProgress';
 import { supabase } from '../lib/supabaseClient';
 import {
   getStudentAccessChannelName,
@@ -516,13 +516,22 @@ export default function StudentAulaPage() {
                           <span className={metrics.videoDone ? 'done' : ''}>
                             {metrics.videoDone ? '✓ Video' : 'Video'}
                           </span>
+                          {(pkg.hasNativeInfographic || metrics.infographicViewed) && (
+                            <span className={metrics.infographicViewed ? 'done' : ''}>
+                              {metrics.infographicViewed ? '✓ Infografía' : 'Infografía'}
+                            </span>
+                          )}
                           <span className={metrics.gamesDone >= metrics.totalGames ? 'done' : ''}>
                             {metrics.gamesDone >= metrics.totalGames
                               ? `✓ Juegos ${metrics.gamesDone}/${metrics.totalGames}`
                               : `Juegos ${metrics.gamesDone}/${metrics.totalGames}`}
                           </span>
                           <span className={metrics.quizDone ? 'done' : ''}>
-                            {metrics.quizDone ? '✓ Examen' : 'Examen'}
+                            {metrics.quizDone && metrics.bestQuizGrade5 !== null
+                              ? `✓ Nota ${formatGradeScale5(metrics.bestQuizGrade5)}/5.0`
+                              : metrics.quizDone
+                                ? '✓ Examen'
+                                : 'Examen'}
                           </span>
                         </div>
 

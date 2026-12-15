@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { computePackageMetrics } from '../../../lib/aulaProgress';
+import { computePackageMetrics, formatGradeScale5 } from '../../../lib/aulaProgress';
 import { hydrateCoherentPackage } from '../../../lib/piarAiEngine';
 import { runViewTransition, smoothScrollToElement } from '../../../lib/motionCraft';
 import { useFullscreenToggle } from '../shared/useFullscreenToggle';
 import AdaptiveSlidesViewer from './AdaptiveSlidesViewer';
 import AdaptiveVideoGuide from './AdaptiveVideoGuide';
+import AdaptiveInfographicViewer from './AdaptiveInfographicViewer';
 import AdaptiveGamesArena from './AdaptiveGamesArena';
 import AdaptiveQuizMultiAttempt from './AdaptiveQuizMultiAttempt';
 
-const VALID_STUDENT_MODULES = new Set(['slides', 'video', 'games', 'quiz']);
+const VALID_STUDENT_MODULES = new Set(['slides', 'video', 'infographic', 'games', 'quiz']);
 
 function loadSavedStudentModule(pkgId) {
   if (!pkgId) return 'slides';
@@ -48,6 +49,7 @@ export default function StudentAdaptivePortal({
   );
   const [showGuide, setShowGuide] = useState(false);
   const [highlightGuide, setHighlightGuide] = useState(true);
+  const [openReadingSlotId, setOpenReadingSlotId] = useState(null);
   const portalContainerRef = useRef(null);
   const stageContainerRef = useRef(null);
   const prevPkgIdRef = useRef(pkg?.id || null);
@@ -69,6 +71,7 @@ export default function StudentAdaptivePortal({
     if (!pkg?.id) return;
     setHighlightGuide(true);
     setShowGuide(false);
+    setOpenReadingSlotId(null);
     if (prevPkgIdRef.current && prevPkgIdRef.current !== pkg.id) {
       setActiveModule('slides');
       if (!initialSlideRequest) {
@@ -108,11 +111,17 @@ export default function StudentAdaptivePortal({
   const {
     slidesPct,
     videoPct,
+    infographicViewed,
+    infographicPct,
     totalGames,
     gamesCompletedCount,
     gamesMaxPercent: gamesPct,
-    quizDone: quizCompleted
+    quizDone: quizCompleted,
+    bestQuizGrade5
   } = computePackageMetrics(pkg, activity);
+  const unitReadings = Array.isArray(pkg.unitReadings) ? pkg.unitReadings : [];
+  const activeReadingUnit =
+    unitReadings.find((u) => u.slotId === openReadingSlotId && u.unlocked && u.hasMaterial) || null;
 
   const switchModule = (nextModule) => {
     runViewTransition(() => setActiveModule(nextModule));
@@ -161,8 +170,17 @@ export default function StudentAdaptivePortal({
       done: videoPct >= 90
     },
     {
-      id: 'games',
+      id: 'infographic',
       step: '03',
+      icon: 'schema',
+      label: 'Infografía',
+      metric: infographicViewed ? 'Vista' : 'Ver guía',
+      progress: infographicPct,
+      done: infographicViewed
+    },
+    {
+      id: 'games',
+      step: '04',
       icon: 'sports_esports',
       label: 'Juegos',
       metric: gamesCompletedCount > 0 ? `${gamesCompletedCount}/${totalGames}` : 'Jugar',
@@ -171,10 +189,13 @@ export default function StudentAdaptivePortal({
     },
     {
       id: 'quiz',
-      step: '04',
+      step: '05',
       icon: 'quiz',
       label: 'Mi Examen',
-      metric: quizCompleted ? 'Realizado' : `${pkg.maxAttempts || 3} int.`,
+      metric:
+        quizCompleted && bestQuizGrade5 !== null
+          ? `Nota ${formatGradeScale5(bestQuizGrade5)}/5.0`
+          : `${pkg.maxAttempts || 3} int.`,
       progress: quizCompleted ? 100 : 0,
       done: quizCompleted
     }
@@ -447,6 +468,133 @@ export default function StudentAdaptivePortal({
         </nav>
       </div>
 
+      {/* Franja de unidades y lectura universitaria (solo cuando el estudiante/paquete es universitario e incluye unitReadings) */}
+      {!isAnyFullscreen && (studentProfile?.isUniversity || pkg?.isUniversity) && unitReadings.length > 0 && (
+        <section className="aia-unit-readings-strip" aria-label="Unidades y lectura del curso">
+          <div className="aia-unit-readings-head">
+            <div className="aia-unit-readings-title">
+              <span className="material-symbols-outlined aia-icon-16" aria-hidden="true">
+                menu_book
+              </span>
+              <strong>Unidades y lectura del curso</strong>
+            </div>
+
+            <div className="aia-unit-readings-pills" role="group" aria-label="Unidades del curso">
+              {unitReadings.map((unit) => {
+                const isClickable = Boolean(unit.unlocked && unit.hasMaterial);
+                const isOpen = openReadingSlotId === unit.slotId && isClickable;
+
+                if (!unit.unlocked) {
+                  return (
+                    <button
+                      key={unit.slotId}
+                      type="button"
+                      disabled
+                      className="aia-unit-reading-pill is-locked"
+                      title="Bloqueada — tu docente la habilitará al avanzar el corte"
+                      aria-label={`${unit.label}: Bloqueada — tu docente la habilitará al avanzar el corte`}
+                    >
+                      <span className="material-symbols-outlined aia-icon-14" aria-hidden="true">
+                        lock
+                      </span>
+                      <span className="aia-tabular">{unit.shortLabel || unit.label}</span>
+                    </button>
+                  );
+                }
+
+                if (!unit.hasMaterial) {
+                  return (
+                    <span
+                      key={unit.slotId}
+                      className="aia-unit-reading-pill is-empty"
+                      title={`${unit.label}: habilitada sin documento adjunto aún`}
+                    >
+                      <span className="material-symbols-outlined aia-icon-14" aria-hidden="true">
+                        lock_open
+                      </span>
+                      <span className="aia-tabular">{unit.shortLabel || unit.label}</span>
+                    </span>
+                  );
+                }
+
+                return (
+                  <button
+                    key={unit.slotId}
+                    type="button"
+                    className={`aia-unit-reading-pill is-unlocked ${isOpen ? 'is-open' : ''}`}
+                    aria-expanded={isOpen}
+                    aria-controls={`aia-unit-reading-panel-${unit.slotId}`}
+                    onClick={() =>
+                      setOpenReadingSlotId((prev) => (prev === unit.slotId ? null : unit.slotId))
+                    }
+                    title={`Abrir lectura de ${unit.label}${unit.fileName ? ` · ${unit.fileName}` : ''}`}
+                  >
+                    <span className="material-symbols-outlined aia-icon-14" aria-hidden="true">
+                      lock_open
+                    </span>
+                    <span className="aia-tabular">{unit.shortLabel || unit.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {activeReadingUnit && (
+            <div
+              id={`aia-unit-reading-panel-${activeReadingUnit.slotId}`}
+              className="aia-unit-reading-panel"
+              role="region"
+              aria-label={`Lectura de ${activeReadingUnit.label}`}
+            >
+              <div className="aia-unit-reading-panel-head">
+                <div className="aia-unit-reading-panel-meta">
+                  <span className="aia-unit-ref-chip">{activeReadingUnit.label}</span>
+                  {activeReadingUnit.corte && (
+                    <span className="aia-unit-reading-corte">{activeReadingUnit.corte}</span>
+                  )}
+                  {activeReadingUnit.fileName && (
+                    <strong className="aia-unit-reading-filename">
+                      {activeReadingUnit.fileName}
+                    </strong>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  className="aia-unit-reading-close"
+                  onClick={() => setOpenReadingSlotId(null)}
+                  aria-label={`Cerrar lectura de ${activeReadingUnit.label}`}
+                >
+                  <span className="material-symbols-outlined aia-icon-16" aria-hidden="true">
+                    close
+                  </span>
+                </button>
+              </div>
+
+              {activeReadingUnit.summary && (
+                <p className="aia-unit-reading-summary">{activeReadingUnit.summary}</p>
+              )}
+
+              {Array.isArray(activeReadingUnit.topics) && activeReadingUnit.topics.length > 0 && (
+                <div className="aia-unit-reading-topics">
+                  {activeReadingUnit.topics.map((topicItem, idx) => (
+                    <span key={`utopic-${idx}`} className="aia-unit-reading-topic-chip">
+                      {topicItem}
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              {activeReadingUnit.textPreview && (
+                <div className="aia-unit-reading-preview">
+                  <small>Extracto del material de lectura</small>
+                  <p>{activeReadingUnit.textPreview}</p>
+                </div>
+              )}
+            </div>
+          )}
+        </section>
+      )}
+
       {/* Escenario Activo */}
       <div ref={stageContainerRef} className="aia-student-stage-container">
         {activeModule === 'slides' && (
@@ -474,7 +622,15 @@ export default function StudentAdaptivePortal({
             isMirrorPreview={isMirrorPreview}
             fullscreenButton={fullscreenButton}
             onBackToSlides={() => switchModule('slides')}
-            onCompleteVideo={() => switchModule('games')}
+            onCompleteVideo={() => switchModule('infographic')}
+          />
+        )}
+        {activeModule === 'infographic' && (
+          <AdaptiveInfographicViewer
+            pkg={pkg}
+            isMirrorPreview={isMirrorPreview}
+            fullscreenButton={fullscreenButton}
+            onStartQuiz={() => switchModule('quiz')}
           />
         )}
         {activeModule === 'games' && (
@@ -483,7 +639,7 @@ export default function StudentAdaptivePortal({
             activity={activity}
             isMirrorPreview={isMirrorPreview}
             fullscreenButton={fullscreenButton}
-            onBackToVideo={() => switchModule('video')}
+            onBackToVideo={() => switchModule('infographic')}
             onCompleteGames={() => switchModule('quiz')}
           />
         )}

@@ -163,7 +163,7 @@ export default function AdaptiveGamesArena({
       {/* Cabecera con tipo de juego y progreso */}
       <div className="aia-media-header">
         <div className="aia-media-title-group">
-          <span className="aia-step-pill">PASO 03 · Juegos Didácticos</span>
+          <span className="aia-step-pill">PASO 04 · Juegos Didácticos</span>
           <span className="aia-badge-soft">{meta.skill}</span>
         </div>
 
@@ -293,7 +293,7 @@ export default function AdaptiveGamesArena({
             <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
               arrow_back
             </span>
-            <span>Volver a Video</span>
+            <span>Volver a Infografía</span>
           </button>
         ) : (
           <span className="aia-slide-footer-spacer" aria-hidden="true" />

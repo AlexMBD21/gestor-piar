@@ -1,6 +1,7 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import CustomSelect from '../../ui/CustomSelect';
 import RightDrawer from '../../ui/RightDrawer';
+import StudentConditionBlock from '../students/StudentConditionBlock';
 import {
   UNIVERSITY_MODALITIES,
   UNIVERSITY_SEMESTERS,
@@ -9,19 +10,39 @@ import {
   createInitialUniversityFormState,
   extractUniversityFormState
 } from '../../../lib/universityStudentUtils';
+import {
+  filterTeacherCoursesForStudent,
+  normalizeCourseCompareText
+} from '../../../lib/teacherCourseUtils';
+import {
+  countLoadedMaterialSlots,
+  UNIVERSITY_MATERIAL_SLOTS
+} from '../../../lib/studyDocumentUtils';
+import { STUDENT_AREAS } from '../../../lib/studentUtils';
 import { prefersReducedMotion, runViewTransition } from '../../../lib/motionCraft';
+
+const MANUAL_COURSE_OPTION = '__manual_course__';
+const LEGACY_COURSE_PREFIX = '__legacy_course__:';
+
+function trimString(value) {
+  if (value === null || value === undefined) return '';
+  return String(value).trim();
+}
 
 export default function UniversityStudentModal({
   isOpen,
   onClose,
   editingStudent = null,
   initialStep = 1,
+  teacherCourses = [],
   onSave
 }) {
   const isEditing = Boolean(editingStudent?.id);
   const [step, setStep] = useState(initialStep);
   const [form, setForm] = useState(() => createInitialUniversityFormState());
   const [showDuaDetails, setShowDuaDetails] = useState(false);
+  const [manualSubjectIds, setManualSubjectIds] = useState(() => new Set());
+  const [catalogPickerForcedIds, setCatalogPickerForcedIds] = useState(() => new Set());
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const subjectCardRefs = useRef({});
@@ -33,16 +54,17 @@ export default function UniversityStudentModal({
     setStep(initialStep === 2 ? 2 : 1);
     setErrorMsg('');
     setSaving(false);
+    setManualSubjectIds(new Set());
+    setCatalogPickerForcedIds(new Set());
     pendingFocusSubjectIdRef.current = null;
     if (editingStudent) {
       const extracted = extractUniversityFormState(editingStudent);
       setForm(extracted);
       setShowDuaDetails(
         Boolean(
-          extracted.estiloAprendizaje ||
-            extracted.fortalezas ||
-            extracted.necesidadesApoyo ||
-            extracted.acuerdosAcompanamiento
+          trimString(extracted.estiloAprendizaje) ||
+            trimString(extracted.fortalezas) ||
+            trimString(extracted.acuerdosAcompanamiento)
         )
       );
     } else {
@@ -59,14 +81,18 @@ export default function UniversityStudentModal({
     if (!cardEl) return undefined;
 
     pendingFocusSubjectIdRef.current = null;
-    cardEl.scrollIntoView({
-      behavior: prefersReducedMotion() ? 'auto' : 'smooth',
-      block: 'nearest'
-    });
-    const nameInput = cardEl.querySelector('input[id^="uni-mat-name-"]');
+    if (typeof cardEl.scrollIntoView === 'function') {
+      cardEl.scrollIntoView({
+        behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+        block: 'nearest'
+      });
+    }
+    const nameControl =
+      cardEl.querySelector('input[id^="uni-mat-name-"]') ||
+      cardEl.querySelector('[id^="uni-mat-name-"] button.custom-select-trigger');
     const timer = window.setTimeout(() => {
-      if (nameInput && typeof nameInput.focus === 'function') {
-        nameInput.focus({ preventScroll: true });
+      if (nameControl && typeof nameControl.focus === 'function') {
+        nameControl.focus({ preventScroll: true });
       }
     }, prefersReducedMotion() ? 20 : 220);
 
@@ -156,6 +182,120 @@ export default function UniversityStudentModal({
   };
 
   const filledCoursesCount = form.materias.filter((m) => m.asignatura.trim()).length;
+  const periodLabel = trimString(form.semestre) || 'este semestre';
+
+  const availableCatalogCourses = useMemo(
+    () =>
+      filterTeacherCoursesForStudent(teacherCourses, {
+        area: STUDENT_AREAS.UNIVERSITY,
+        semestre: form.semestre
+      }),
+    [teacherCourses, form.semestre]
+  );
+
+  const findMatchedCatalogCourse = (mat) => {
+    const cid = trimString(mat?.courseId);
+    if (cid) {
+      const byId = availableCatalogCourses.find((c) => c.id === cid);
+      if (byId) return byId;
+    }
+    const nameNorm = normalizeCourseCompareText(mat?.asignatura);
+    if (nameNorm) {
+      const byName = availableCatalogCourses.find(
+        (c) => normalizeCourseCompareText(c.nombre) === nameNorm
+      );
+      if (byName) return byName;
+    }
+    return null;
+  };
+
+  const handleSelectCourseFromDropdown = (index, mat, selectedValue) => {
+    if (selectedValue === MANUAL_COURSE_OPTION) {
+      setManualSubjectIds((prev) => {
+        const next = new Set(prev);
+        next.add(mat.id);
+        return next;
+      });
+      setCatalogPickerForcedIds((prev) => {
+        if (!prev.has(mat.id)) return prev;
+        const next = new Set(prev);
+        next.delete(mat.id);
+        return next;
+      });
+      if (trimString(mat.courseId)) {
+        setForm((prev) => ({
+          ...prev,
+          materias: prev.materias.map((m, idx) =>
+            idx === index
+              ? { ...m, courseId: '', asignatura: '', semestre: '', grado: '' }
+              : m
+          )
+        }));
+      }
+      if (errorMsg) setErrorMsg('');
+      return;
+    }
+
+    if (String(selectedValue).startsWith(LEGACY_COURSE_PREFIX)) {
+      return;
+    }
+
+    const course = availableCatalogCourses.find((c) => c.id === selectedValue);
+    if (!course) return;
+
+    setManualSubjectIds((prev) => {
+      if (!prev.has(mat.id)) return prev;
+      const next = new Set(prev);
+      next.delete(mat.id);
+      return next;
+    });
+    setCatalogPickerForcedIds((prev) => {
+      if (!prev.has(mat.id)) return prev;
+      const next = new Set(prev);
+      next.delete(mat.id);
+      return next;
+    });
+
+    setForm((prev) => {
+      const nextMaterias = prev.materias.map((m, idx) => {
+        if (idx !== index) return m;
+        const prevCourse = trimString(m.courseId)
+          ? teacherCourses.find((c) => c.id === m.courseId)
+          : null;
+        const prevCourseGoal = trimString(prevCourse?.objetivos);
+        const currentGoal = trimString(m.objetivos);
+        const nextCourseGoal = trimString(course.objetivos);
+        const shouldPopulateGoal =
+          Boolean(nextCourseGoal) &&
+          (!currentGoal || (Boolean(prevCourseGoal) && currentGoal === prevCourseGoal));
+
+        return {
+          ...m,
+          courseId: course.id,
+          asignatura: trimString(course.nombre),
+          semestre: trimString(course.semestre),
+          grado: trimString(course.grado),
+          ...(shouldPopulateGoal ? { objetivos: nextCourseGoal } : {})
+        };
+      });
+      return { ...prev, materias: nextMaterias };
+    });
+    if (errorMsg) setErrorMsg('');
+  };
+
+  const handleReturnToCourseList = (matId) => {
+    setManualSubjectIds((prev) => {
+      if (!prev.has(matId)) return prev;
+      const next = new Set(prev);
+      next.delete(matId);
+      return next;
+    });
+    setCatalogPickerForcedIds((prev) => {
+      const next = new Set(prev);
+      next.add(matId);
+      return next;
+    });
+  };
 
   return (
     <RightDrawer
@@ -323,6 +463,15 @@ export default function UniversityStudentModal({
                   </div>
                 </div>
               </div>
+
+              <StudentConditionBlock
+                conditionValue={form.condicionEstudiante}
+                infoValue={form.informacionEstudiante}
+                onConditionChange={(val) => updateField('condicionEstudiante', val)}
+                onInfoChange={(val) => updateField('informacionEstudiante', val)}
+                idPrefix="uni"
+                isOpen={isOpen}
+              />
             </div>
           ) : (
             <div className="aia-uni-form-body">
@@ -345,91 +494,173 @@ export default function UniversityStudentModal({
               </div>
 
               <div className="aia-uni-subjects-list">
-                {form.materias.map((mat, idx) => (
-                  <div
-                    key={mat.id}
-                    ref={(el) => {
-                      if (el) subjectCardRefs.current[mat.id] = el;
-                      else delete subjectCardRefs.current[mat.id];
-                    }}
-                    className="aia-uni-subject-card"
-                  >
-                    <div className="aia-uni-subject-head">
-                      <span className="aia-uni-subject-index aia-tabular">
-                        Curso #{idx + 1}
-                      </span>
-                      {form.materias.length > 1 && (
-                        <button
-                          type="button"
-                          className="aia-uni-remove-btn"
-                          onClick={() => handleRemoveSubject(idx)}
-                          title="Quitar curso"
-                          aria-label={`Quitar curso ${idx + 1}`}
-                        >
-                          <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>
-                            delete
+                {form.materias.map((mat, idx) => {
+                  const matchedCourse = findMatchedCatalogCourse(mat);
+                  const hasUnmatchedExistingValue =
+                    Boolean(trimString(mat.asignatura)) && !matchedCourse;
+                  const isManualMode =
+                    availableCatalogCourses.length === 0 ||
+                    manualSubjectIds.has(mat.id) ||
+                    (hasUnmatchedExistingValue && !catalogPickerForcedIds.has(mat.id));
+
+                  const courseOptions = [
+                    ...(hasUnmatchedExistingValue
+                      ? [
+                          {
+                            value: `${LEGACY_COURSE_PREFIX}${trimString(mat.asignatura)}`,
+                            label: trimString(mat.asignatura)
+                          }
+                        ]
+                      : []),
+                    ...availableCatalogCourses.map((course) => {
+                      const loadedUnits = countLoadedMaterialSlots(course.materialsBucket);
+                      return {
+                        value: course.id,
+                        label: `${course.nombre} (${loadedUnits}/${UNIVERSITY_MATERIAL_SLOTS.length} unid.)`
+                      };
+                    }),
+                    {
+                      value: MANUAL_COURSE_OPTION,
+                      label: '+ Escribir otro curso manualmente...'
+                    }
+                  ];
+
+                  const dropdownValue = matchedCourse
+                    ? matchedCourse.id
+                    : hasUnmatchedExistingValue
+                      ? `${LEGACY_COURSE_PREFIX}${trimString(mat.asignatura)}`
+                      : '';
+
+                  return (
+                    <div
+                      key={mat.id}
+                      ref={(el) => {
+                        if (el) subjectCardRefs.current[mat.id] = el;
+                        else delete subjectCardRefs.current[mat.id];
+                      }}
+                      className="aia-uni-subject-card"
+                    >
+                      <div className="aia-uni-subject-head">
+                        <div className="aia-uni-subject-head-left">
+                          <span className="aia-uni-subject-index aia-tabular">
+                            Curso #{idx + 1}
                           </span>
-                        </button>
-                      )}
-                    </div>
+                          {trimString(mat.courseId) && (
+                            <span className="aia-linked-course-pill">
+                              <span
+                                className="material-symbols-outlined"
+                                style={{ fontSize: '13px' }}
+                                aria-hidden="true"
+                              >
+                                link
+                              </span>
+                              <span>Vinculado al catálogo</span>
+                            </span>
+                          )}
+                        </div>
+                        {form.materias.length > 1 && (
+                          <button
+                            type="button"
+                            className="aia-uni-remove-btn"
+                            onClick={() => handleRemoveSubject(idx)}
+                            title="Quitar curso"
+                            aria-label={`Quitar curso ${idx + 1}`}
+                          >
+                            <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>
+                              delete
+                            </span>
+                          </button>
+                        )}
+                      </div>
 
-                    <div className="aia-uni-grid-2">
-                      <div className="aia-uni-field">
-                        <label htmlFor={`uni-mat-name-${idx}`}>
-                          Curso o materia del programa <span className="required">*</span>
-                        </label>
-                        <input
-                          id={`uni-mat-name-${idx}`}
-                          type="text"
-                          className="aia-uni-input"
-                          placeholder="Ej. Estructuras de Datos, Cálculo Integral..."
-                          value={mat.asignatura}
-                          onChange={(e) => updateSubject(idx, 'asignatura', e.target.value)}
-                          required
-                        />
+                      <div className="aia-uni-grid-2">
+                        <div className="aia-uni-field">
+                          <label htmlFor={`uni-mat-name-${idx}`}>
+                            Curso o materia del programa <span className="required">*</span>
+                          </label>
+                          {isManualMode ? (
+                            <>
+                              <input
+                                id={`uni-mat-name-${idx}`}
+                                type="text"
+                                className="aia-uni-input"
+                                placeholder="Ej. Estructuras de Datos, Cálculo Integral..."
+                                value={mat.asignatura}
+                                onChange={(e) => updateSubject(idx, 'asignatura', e.target.value)}
+                                required
+                              />
+                              {availableCatalogCourses.length > 0 ? (
+                                <button
+                                  type="button"
+                                  className="aia-manual-course-back-btn"
+                                  onClick={() => handleReturnToCourseList(mat.id)}
+                                >
+                                  ← Volver a la lista de cursos
+                                </button>
+                              ) : (
+                                <p className="aia-course-field-hint">
+                                  No hay cursos en &apos;Cursos y Materias&apos; para {periodLabel}.
+                                  Puedes escribirlo aquí o crearlo primero en Cursos y Materias.
+                                </p>
+                              )}
+                            </>
+                          ) : (
+                            <CustomSelect
+                              id={`uni-mat-name-${idx}`}
+                              value={dropdownValue}
+                              onChange={(val) => handleSelectCourseFromDropdown(idx, mat, val)}
+                              options={courseOptions}
+                              placeholder={`Seleccionar curso de ${periodLabel}...`}
+                            />
+                          )}
+                        </div>
+                        <div className="aia-uni-field">
+                          <label htmlFor={`uni-mat-goal-${idx}`}>Tema o resultado de aprendizaje</label>
+                          <input
+                            id={`uni-mat-goal-${idx}`}
+                            type="text"
+                            className="aia-uni-input"
+                            placeholder="Ej. Implementar árboles binarios en casos prácticos"
+                            value={mat.objetivos}
+                            onChange={(e) => updateSubject(idx, 'objetivos', e.target.value)}
+                          />
+                        </div>
                       </div>
-                      <div className="aia-uni-field">
-                        <label htmlFor={`uni-mat-goal-${idx}`}>Tema o resultado de aprendizaje</label>
-                        <input
-                          id={`uni-mat-goal-${idx}`}
-                          type="text"
-                          className="aia-uni-input"
-                          placeholder="Ej. Implementar árboles binarios en casos prácticos"
-                          value={mat.objetivos}
-                          onChange={(e) => updateSubject(idx, 'objetivos', e.target.value)}
-                        />
-                      </div>
-                    </div>
 
-                    <div className="aia-uni-grid-2">
-                      <div className="aia-uni-field">
-                        <label htmlFor={`uni-mat-barriers-${idx}`}>Dificultad observada (opcional)</label>
-                        <input
-                          id={`uni-mat-barriers-${idx}`}
-                          type="text"
-                          className="aia-uni-input"
-                          placeholder="Ej. Abstracción compleja sin ejemplos visuales"
-                          value={mat.barreras}
-                          onChange={(e) => updateSubject(idx, 'barreras', e.target.value)}
-                        />
-                      </div>
-                      <div className="aia-uni-field">
-                        <label htmlFor={`uni-mat-adjust-${idx}`}>Apoyo DUA sugerido (opcional)</label>
-                        <input
-                          id={`uni-mat-adjust-${idx}`}
-                          type="text"
-                          className="aia-uni-input"
-                          placeholder="Ej. Diagramas paso a paso y ejercicios guiados"
-                          value={mat.ajustes}
-                          onChange={(e) => updateSubject(idx, 'ajustes', e.target.value)}
-                        />
+                      <div className="aia-uni-grid-2">
+                        <div className="aia-uni-field">
+                          <label htmlFor={`uni-mat-barriers-${idx}`}>
+                            Dificultad puntual en este curso (opcional)
+                          </label>
+                          <input
+                            id={`uni-mat-barriers-${idx}`}
+                            type="text"
+                            className="aia-uni-input"
+                            placeholder="Ej. Abstracción compleja sin ejemplos visuales"
+                            value={mat.barreras}
+                            onChange={(e) => updateSubject(idx, 'barreras', e.target.value)}
+                          />
+                        </div>
+                        <div className="aia-uni-field">
+                          <label htmlFor={`uni-mat-adjust-${idx}`}>
+                            Apoyo DUA en este curso (opcional)
+                          </label>
+                          <input
+                            id={`uni-mat-adjust-${idx}`}
+                            type="text"
+                            className="aia-uni-input"
+                            placeholder="Ej. Diagramas paso a paso y ejercicios guiados"
+                            value={mat.ajustes}
+                            onChange={(e) => updateSubject(idx, 'ajustes', e.target.value)}
+                          />
+                        </div>
                       </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
 
-              {/* Bloque opcional contraíble para Perfil de Aprendizaje DUA */}
+              {/* Bloque opcional contraíble para Apoyos DUA adicionales */}
               <div className="aia-uni-dua-accordion">
                 <button
                   type="button"
@@ -441,7 +672,7 @@ export default function UniversityStudentModal({
                     <span className="material-symbols-outlined" style={{ fontSize: '17px' }}>
                       psychology_alt
                     </span>
-                    <span>Perfil de aprendizaje y apoyos DUA (opcional)</span>
+                    <span>Apoyos DUA adicionales (opcional)</span>
                   </span>
                   <span
                     className={`material-symbols-outlined aia-chevron-rotatable ${showDuaDetails ? 'is-open' : ''}`}
@@ -457,43 +688,31 @@ export default function UniversityStudentModal({
                 >
                   <div className="aia-collapse-inner">
                     <div className="aia-uni-dua-body">
-                    <div className="aia-uni-grid-2">
-                      <div className="aia-uni-field">
-                        <label htmlFor="uni-estilo">Estilo de aprendizaje</label>
-                        <input
-                          id="uni-estilo"
-                          type="text"
-                          className="aia-uni-input"
-                          placeholder="Ej. Visual, mapas conceptuales y casos prácticos"
-                          value={form.estiloAprendizaje}
-                          onChange={(e) => updateField('estiloAprendizaje', e.target.value)}
-                        />
+                      <div className="aia-uni-grid-2">
+                        <div className="aia-uni-field">
+                          <label htmlFor="uni-estilo">Estilo de aprendizaje</label>
+                          <input
+                            id="uni-estilo"
+                            type="text"
+                            className="aia-uni-input"
+                            placeholder="Ej. Visual, mapas conceptuales y casos prácticos"
+                            value={form.estiloAprendizaje}
+                            onChange={(e) => updateField('estiloAprendizaje', e.target.value)}
+                          />
+                        </div>
+                        <div className="aia-uni-field">
+                          <label htmlFor="uni-fortalezas">Fortalezas e intereses</label>
+                          <input
+                            id="uni-fortalezas"
+                            type="text"
+                            className="aia-uni-input"
+                            placeholder="Ej. Razonamiento lógico, participación en talleres"
+                            value={form.fortalezas}
+                            onChange={(e) => updateField('fortalezas', e.target.value)}
+                          />
+                        </div>
                       </div>
-                      <div className="aia-uni-field">
-                        <label htmlFor="uni-fortalezas">Fortalezas académicas</label>
-                        <input
-                          id="uni-fortalezas"
-                          type="text"
-                          className="aia-uni-input"
-                          placeholder="Ej. Razonamiento lógico, participación en talleres"
-                          value={form.fortalezas}
-                          onChange={(e) => updateField('fortalezas', e.target.value)}
-                        />
-                      </div>
-                    </div>
 
-                    <div className="aia-uni-grid-2">
-                      <div className="aia-uni-field">
-                        <label htmlFor="uni-necesidades">Necesidades de apoyo o barreras</label>
-                        <textarea
-                          id="uni-necesidades"
-                          rows={2}
-                          className="aia-uni-textarea"
-                          placeholder="Ej. Sobrecarga en lecturas densas o parciales extensos sin guía visual."
-                          value={form.necesidadesApoyo}
-                          onChange={(e) => updateField('necesidadesApoyo', e.target.value)}
-                        />
-                      </div>
                       <div className="aia-uni-field">
                         <label htmlFor="uni-acuerdos">Acuerdos de acompañamiento docente</label>
                         <textarea
@@ -506,7 +725,6 @@ export default function UniversityStudentModal({
                         />
                       </div>
                     </div>
-                  </div>
                   </div>
                 </div>
               </div>

@@ -77,6 +77,13 @@ export default function Sidebar({
     icon: <span className="material-symbols-outlined">groups</span>
   };
 
+  const aulaCoursesItem = {
+    subTab: 'ia-courses',
+    label: 'Cursos y Materias',
+    sub: 'Semestres y unidades',
+    icon: <span className="material-symbols-outlined">menu_book</span>
+  };
+
   const aulaIaItems = [
     {
       subTab: 'ia-studio',
@@ -293,6 +300,23 @@ export default function Sidebar({
               <div className="nav-item-text">
                 <span className="nav-item-title">{aulaUniversityItem.label}</span>
                 <span className="nav-item-subtitle">{aulaUniversityItem.sub}</span>
+              </div>
+            </a>
+
+            <a
+              className={`nav-link nav-link-premium ${
+                isAulaIaMode && activeIaSubTab === aulaCoursesItem.subTab ? 'active' : ''
+              }`}
+              onClick={() => {
+                switchTab('tab-aula-ia');
+                if (setActiveIaSubTab) setActiveIaSubTab(aulaCoursesItem.subTab);
+              }}
+              data-tooltip={aulaCoursesItem.label}
+            >
+              <div className="nav-icon-box">{aulaCoursesItem.icon}</div>
+              <div className="nav-item-text">
+                <span className="nav-item-title">{aulaCoursesItem.label}</span>
+                <span className="nav-item-subtitle">{aulaCoursesItem.sub}</span>
               </div>
             </a>
 

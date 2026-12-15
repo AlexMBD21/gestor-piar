@@ -2,11 +2,14 @@
 export {
   extractYoutubeVideoId,
   sanitizeQuizQuestions,
+  sanitizeInfographic,
   resolveSubjectDomain,
   buildDefaultYoutubeVideo,
   extractStudentPedagogicalProfile,
   computePiarAnalysisFingerprint
 } from './ai/pedagogicalProfile';
+
+export { buildFallbackInfographic } from './ai/domainFallbacks';
 
 export { analyzeStudentPiarWithGemini } from './ai/piarAnalyzer';
 

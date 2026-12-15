@@ -134,14 +134,37 @@ export function evaluateLocalStudyDocumentCoherence(courseArea = {}, studyDocume
       ? `Documento "${studyDocument?.fileName}" adjuntado para "${courseName}". La verificación profunda del archivo se completará automáticamente con Gemini al generar.`
       : `El material suministrado guarda coherencia con "${courseName}" y puede adaptarse aplicando los criterios DUA del estudiante.`;
 
-  const temasClaveExtraidos = studyDocument?.textContent
+  const rawSentences = studyDocument?.textContent
     ? studyDocument.textContent
-        .split(/[\n.;]+/)
+        .split(/[\n.!?;]+/)
         .map((s) => s.trim())
         .filter((s) => s.length >= 12)
-        .slice(0, 3)
-        .map((s) => (s.length > 90 ? `${s.slice(0, 87)}…` : s))
+    : [];
+
+  const temasClaveExtraidos = rawSentences.length > 0
+    ? rawSentences.slice(0, 3).map((s) => (s.length > 90 ? `${s.slice(0, 87)}…` : s))
     : [courseGoal || `Fundamentos clave de ${courseName}`];
+
+  const resumenContenidoUnidad =
+    rawSentences.length > 0
+      ? rawSentences
+          .slice(0, 3)
+          .join('. ')
+          .slice(0, 460)
+          .replace(/\.+$/, '') + '.'
+      : `Material "${studyDocument?.fileName || courseName}" orientado a ${courseGoal || `los fundamentos de ${courseName}`}. Se utilizará como base conceptual y aplicada para la evaluación adaptativa DUA.`;
+
+  const fallbackConcepts = [
+    `Fundamentos de ${courseName}`,
+    courseGoal ? courseGoal.slice(0, 80) : `Aplicación práctica en ${courseName}`,
+    `Criterios de análisis en ${areaDetectada}`
+  ];
+  const conceptosEvaluables = sanitizeStringList(
+    rawSentences.length >= 3
+      ? rawSentences.slice(0, 6).map((s) => (s.length > 85 ? `${s.slice(0, 82)}…` : s))
+      : [...temasClaveExtraidos, ...fallbackConcepts],
+    6
+  );
 
   return {
     perteneceAlCurso,
@@ -151,6 +174,8 @@ export function evaluateLocalStudyDocumentCoherence(courseArea = {}, studyDocume
     areaDetectada,
     justificacionPertinencia,
     temasClaveExtraidos,
+    resumenContenidoUnidad,
+    conceptosEvaluables,
     planTratamientoDua: perteneceAlCurso
       ? `Se estructurará el contenido de "${studyDocument?.fileName || courseName}" en pasos claros para atender la dificultad "${courseDifficulty}" aplicando el apoyo DUA "${courseSupport}".`
       : 'No se recomienda generar material adaptativo con este documento hasta cargar un recurso alineado al curso.',
@@ -207,6 +232,8 @@ Responde ÚNICAMENTE con un objeto JSON válido con esta estructura exacta:
   "areaDetectada": "Disciplina o área real del documento",
   "justificacionPertinencia": "1 a 2 oraciones claras explicando por qué corresponde o NO corresponde al curso seleccionado.",
   "temasClaveExtraidos": ["Tema clave 1 del documento", "Tema clave 2", "Tema clave 3"],
+  "resumenContenidoUnidad": "Resumen factual conciso de 2 a 5 oraciones con los conceptos, definiciones y procedimientos reales de esta unidad para evaluación multi-unidad.",
+  "conceptosEvaluables": ["Concepto evaluable 1", "Concepto evaluable 2", "Concepto evaluable 3", "Concepto evaluable 4"],
   "planTratamientoDua": "2 oraciones concretas explicando cómo se transformará este documento aplicando la dificultad observada y el apoyo DUA del curso.",
   "adaptacionesPorRecurso": {
     "diapositivas": "Cómo se estructurarán las 5 diapositivas para este estudiante",
@@ -250,6 +277,15 @@ export async function analyzeUniversityStudyDocumentWithGemini({
         ? 90
         : 20;
 
+    const temasClaveExtraidos = sanitizeStringList(remote.data.temasClaveExtraidos, 4);
+    const conceptosEvaluables = sanitizeStringList(remote.data.conceptosEvaluables, 6);
+    const resumenContenidoUnidad = String(
+      remote.data.resumenContenidoUnidad ||
+        String(studyDocument?.textContent || '').trim().slice(0, 420) ||
+        remote.data.temaDetectadoEnDocumento ||
+        ''
+    ).trim();
+
     return {
       perteneceAlCurso: Boolean(remote.data.perteneceAlCurso),
       nivelCoherencia,
@@ -259,7 +295,9 @@ export async function analyzeUniversityStudyDocumentWithGemini({
       ).trim(),
       areaDetectada: String(remote.data.areaDetectada || profile.programaAcademico || '').trim(),
       justificacionPertinencia: String(remote.data.justificacionPertinencia || '').trim(),
-      temasClaveExtraidos: sanitizeStringList(remote.data.temasClaveExtraidos, 4),
+      temasClaveExtraidos,
+      resumenContenidoUnidad,
+      conceptosEvaluables: conceptosEvaluables.length > 0 ? conceptosEvaluables : temasClaveExtraidos,
       planTratamientoDua: String(remote.data.planTratamientoDua || '').trim(),
       adaptacionesPorRecurso: {
         diapositivas: String(remote.data.adaptacionesPorRecurso?.diapositivas || '').trim(),
