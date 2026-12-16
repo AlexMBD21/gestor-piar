@@ -26,6 +26,15 @@ import TeacherCourseDetailView, { CourseCoverBackdrop } from './TeacherCourseDet
 import CustomSelect from '../../ui/CustomSelect';
 import ConfirmModal from '../../ui/ConfirmModal';
 import RightDrawer from '../../ui/RightDrawer';
+import CatalogComboSelect from '../shared/CatalogComboSelect';
+import {
+  addUniversityCatalogEntry,
+  getCourseNamesList,
+  getFacultiesList,
+  getProgramsList,
+  removeUniversityCatalogEntry,
+  renameUniversityCatalogEntry
+} from '../../../lib/universityCatalog';
 
 function formatGradeBadge(grado = '') {
   const clean = String(grado || '').trim();
@@ -50,6 +59,7 @@ function buildEmptyForm(area, defaultPeriod = '') {
     nombre: '',
     semestre: isUni ? defaultPeriod || UNIVERSITY_SEMESTERS[0] : '',
     grado: !isUni ? defaultPeriod || SCHOOL_GRADES[0] : '',
+    facultad: '',
     programaAcademico: '',
     objetivos: ''
   };
@@ -90,10 +100,16 @@ export default function TeacherCoursesManager({
   const [formError, setFormError] = useState('');
   const [pendingDeleteCourse, setPendingDeleteCourse] = useState(null);
   const [analyzingSlotId, setAnalyzingSlotId] = useState(null);
+  const [catalogVersion, setCatalogVersion] = useState(0);
+  const availableCourseNames =
+    catalogVersion >= 0 ? getCourseNamesList(activeArea) : [];
+  const availableFaculties = catalogVersion >= 0 ? getFacultiesList() : [];
+  const availablePrograms =
+    catalogVersion >= 0 ? getProgramsList(formState.facultad) : [];
+  const refreshCatalog = () => setCatalogVersion((v) => v + 1);
 
   const dashboardRef = useRef(null);
   const cardsGridRef = useRef(null);
-  const nameInputRef = useRef(null);
   const prevAreaRef = useRef(activeArea);
   const skipNextListStaggerRef = useRef(false);
 
@@ -380,6 +396,7 @@ export default function TeacherCoursesManager({
       nombre: course.nombre || '',
       semestre: course.semestre || UNIVERSITY_SEMESTERS[0],
       grado: course.grado || SCHOOL_GRADES[0],
+      facultad: course.facultad || '',
       programaAcademico: course.programaAcademico || '',
       objetivos: course.objetivos || ''
     });
@@ -407,6 +424,7 @@ export default function TeacherCoursesManager({
       nombre: cleanName,
       semestre: isUniversity ? formState.semestre || UNIVERSITY_SEMESTERS[0] : '',
       grado: !isUniversity ? formState.grado || SCHOOL_GRADES[0] : '',
+      facultad: isUniversity ? formState.facultad.trim() : '',
       programaAcademico: isUniversity ? formState.programaAcademico.trim() : '',
       objetivos: formState.objetivos.trim()
     };
@@ -920,9 +938,6 @@ export default function TeacherCoursesManager({
         icon="menu_book"
         width="520px"
         sheetClassName="aia-uni-drawer-sheet"
-        onAfterOpen={() => {
-          nameInputRef.current?.focus();
-        }}
       >
         <form
           onSubmit={handleSubmitForm}
@@ -939,36 +954,60 @@ export default function TeacherCoursesManager({
                     : 'Asigna la materia a un grado escolar para centralizar su material de estudio.'}
                 </p>
 
-                <div className="aia-uni-field">
-                  <label htmlFor="aia-course-name">
-                    Nombre del curso o materia <span className="required">*</span>
-                  </label>
-                  <input
-                    ref={nameInputRef}
-                    id="aia-course-name"
-                    type="text"
-                    className="aia-uni-input"
-                    placeholder={
-                      isUniversity
-                        ? 'Ej. Software project, Cálculo Diferencial...'
-                        : 'Ej. Matemáticas, Lengua Castellana...'
-                    }
-                    value={formState.nombre}
-                    onChange={(e) => {
-                      setFormState((prev) => ({ ...prev, nombre: e.target.value }));
-                      if (formError) setFormError('');
-                    }}
-                    required
-                    autoFocus
-                  />
-                </div>
+                <CatalogComboSelect
+                  id="aia-course-name"
+                  label="Nombre del curso o materia"
+                  required
+                  value={formState.nombre}
+                  onChange={(val) => {
+                    setFormState((prev) => ({ ...prev, nombre: val }));
+                    if (formError) setFormError('');
+                  }}
+                  entries={availableCourseNames}
+                  placeholder={
+                    isUniversity
+                      ? 'Seleccionar curso o agregar nuevo...'
+                      : 'Seleccionar materia o agregar nueva...'
+                  }
+                  createOptionLabel={
+                    isUniversity
+                      ? '+ Agregar otro curso...'
+                      : '+ Agregar otra materia...'
+                  }
+                  createPlaceholder={
+                    isUniversity
+                      ? 'Ej. Software project, Cálculo Multivariado...'
+                      : 'Ej. Lectura Crítica, Emprendimiento...'
+                  }
+                  createAriaLabel="Nuevo nombre de curso o materia"
+                  onCreateEntry={(raw) => {
+                    const kind = isUniversity ? 'cursos_uni' : 'cursos_school';
+                    const res = addUniversityCatalogEntry(kind, raw);
+                    if (res.ok) refreshCatalog();
+                    return res;
+                  }}
+                  onRenameEntry={(oldLabel, nextRaw) => {
+                    const kind = isUniversity ? 'cursos_uni' : 'cursos_school';
+                    const res = renameUniversityCatalogEntry(kind, oldLabel, nextRaw);
+                    if (res.ok) refreshCatalog();
+                    return res;
+                  }}
+                  onDeleteEntry={(label) => {
+                    const kind = isUniversity ? 'cursos_uni' : 'cursos_school';
+                    const res = removeUniversityCatalogEntry(kind, label);
+                    refreshCatalog();
+                    return res;
+                  }}
+                  isOpen={isFormOpen}
+                />
 
                 <div className="aia-uni-field">
-                  <label htmlFor="aia-course-period">
+                  <label id="aia-course-period-label" htmlFor="aia-course-period">
                     {isUniversity ? 'Semestre' : 'Grado'} <span className="required">*</span>
                   </label>
                   <CustomSelect
                     id="aia-course-period"
+                    ariaLabelledBy="aia-course-period-label"
                     value={isUniversity ? formState.semestre : formState.grado}
                     onChange={(val) => {
                       setFormState((prev) =>
@@ -986,19 +1025,71 @@ export default function TeacherCoursesManager({
                 <span className="aia-uni-block-label">Objetivo y programa</span>
 
                 {isUniversity && (
-                  <div className="aia-uni-field">
-                    <label htmlFor="aia-course-program">Programa académico (opcional)</label>
-                    <input
-                      id="aia-course-program"
-                      type="text"
-                      className="aia-uni-input"
-                      placeholder="Ej. Ingeniería de Software"
-                      value={formState.programaAcademico}
-                      onChange={(e) =>
-                        setFormState((prev) => ({ ...prev, programaAcademico: e.target.value }))
+                  <>
+                    <CatalogComboSelect
+                      id="aia-course-faculty"
+                      label="Facultad universitaria (opcional)"
+                      value={formState.facultad}
+                      onChange={(val) =>
+                        setFormState((prev) => ({ ...prev, facultad: val }))
                       }
+                      entries={availableFaculties}
+                      placeholder="Seleccionar facultad (opcional)..."
+                      emptyOptionLabel="Sin facultad específica"
+                      createOptionLabel="+ Agregar otra facultad..."
+                      createPlaceholder="Ej. Facultad de Artes y Humanidades"
+                      createAriaLabel="Nueva facultad universitaria"
+                      onCreateEntry={(raw) => {
+                        const res = addUniversityCatalogEntry('facultades', raw);
+                        if (res.ok) refreshCatalog();
+                        return res;
+                      }}
+                      onRenameEntry={(oldLabel, nextRaw) => {
+                        const res = renameUniversityCatalogEntry('facultades', oldLabel, nextRaw);
+                        if (res.ok) refreshCatalog();
+                        return res;
+                      }}
+                      onDeleteEntry={(label) => {
+                        const res = removeUniversityCatalogEntry('facultades', label);
+                        refreshCatalog();
+                        return res;
+                      }}
+                      isOpen={isFormOpen}
                     />
-                  </div>
+
+                    <CatalogComboSelect
+                      id="aia-course-program"
+                      label="Programa académico (opcional)"
+                      value={formState.programaAcademico}
+                      onChange={(val) =>
+                        setFormState((prev) => ({ ...prev, programaAcademico: val }))
+                      }
+                      entries={availablePrograms}
+                      placeholder="Seleccionar programa (opcional)..."
+                      emptyOptionLabel="Sin programa específico"
+                      createOptionLabel="+ Agregar otro programa..."
+                      createPlaceholder="Ej. Ingeniería Biomédica"
+                      createAriaLabel="Nuevo programa académico"
+                      onCreateEntry={(raw) => {
+                        const res = addUniversityCatalogEntry('programas', raw, {
+                          faculty: formState.facultad
+                        });
+                        if (res.ok) refreshCatalog();
+                        return res;
+                      }}
+                      onRenameEntry={(oldLabel, nextRaw) => {
+                        const res = renameUniversityCatalogEntry('programas', oldLabel, nextRaw);
+                        if (res.ok) refreshCatalog();
+                        return res;
+                      }}
+                      onDeleteEntry={(label) => {
+                        const res = removeUniversityCatalogEntry('programas', label);
+                        refreshCatalog();
+                        return res;
+                      }}
+                      isOpen={isFormOpen}
+                    />
+                  </>
                 )}
 
                 <div className="aia-uni-field">

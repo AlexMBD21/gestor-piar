@@ -37,6 +37,7 @@ export function createTeacherCourseRecord({
   nombre = '',
   semestre = UNIVERSITY_SEMESTERS[0],
   grado = '',
+  facultad = '',
   programaAcademico = '',
   objetivos = ''
 } = {}) {
@@ -54,6 +55,7 @@ export function createTeacherCourseRecord({
     nombre: cleanStr(nombre),
     semestre: resolvedSemestre,
     grado: resolvedGrado,
+    facultad: resolvedArea === STUDENT_AREAS.UNIVERSITY ? cleanStr(facultad) : '',
     programaAcademico: cleanStr(programaAcademico),
     objetivos: cleanStr(objetivos),
     materialsBucket: normalizeCourseMaterialsBucket(null),
@@ -84,6 +86,7 @@ export function normalizeTeacherCourse(raw) {
     nombre,
     semestre: resolvedSemestre,
     grado: resolvedGrado,
+    facultad: resolvedArea === STUDENT_AREAS.UNIVERSITY ? cleanStr(raw.facultad) : '',
     programaAcademico: cleanStr(raw.programaAcademico),
     objetivos: cleanStr(raw.objetivos),
     materialsBucket: normalizeCourseMaterialsBucket(raw.materialsBucket),

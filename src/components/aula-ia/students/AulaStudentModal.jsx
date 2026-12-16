@@ -2,12 +2,13 @@ import { useState, useEffect, useRef, useMemo } from 'react';
 import CustomSelect from '../../ui/CustomSelect';
 import RightDrawer from '../../ui/RightDrawer';
 import StudentConditionBlock from './StudentConditionBlock';
+import UniversityCatalogFields from '../university/UniversityCatalogFields';
+import { getLastSelectedUniversity } from '../../../lib/universityCatalog';
 import {
   STUDENT_AREAS,
   SCHOOL_GRADES,
   SCHOOL_SHIFTS,
   UNIVERSITY_MODALITIES,
-  UNIVERSITY_SEMESTERS,
   createInitialStudentFormState,
   extractStudentFormState,
   createEmptySubject,
@@ -145,7 +146,12 @@ export default function AulaStudentModal({
         )
       );
     } else {
-      setForm(createInitialStudentFormState(nextArea));
+      const initial = createInitialStudentFormState(nextArea);
+      if (nextArea === STUDENT_AREAS.UNIVERSITY) {
+        const lastUni = getLastSelectedUniversity();
+        if (lastUni) initial.universidad = lastUni;
+      }
+      setForm(initial);
       setShowDuaDetails(false);
     }
   }, [isOpen, editingStudent, initialArea, initialStep]);
@@ -569,61 +575,12 @@ export default function AulaStudentModal({
               </div>
 
               {isUniversity ? (
-                <div className="aia-uni-block">
-                  <span className="aia-uni-block-label">Facultad y programa académico</span>
-                  <div className="aia-uni-grid-2">
-                    <div className="aia-uni-field">
-                      <label htmlFor="aula-facultad">Facultad universitaria</label>
-                      <input
-                        id="aula-facultad"
-                        type="text"
-                        className="aia-uni-input"
-                        placeholder="Ej. Facultad de Ingenierías y Tecnologías"
-                        value={form.facultad}
-                        onChange={(e) => updateField('facultad', e.target.value)}
-                      />
-                    </div>
-                    <div className="aia-uni-field">
-                      <label htmlFor="aula-universidad">Universidad / Institución</label>
-                      <input
-                        id="aula-universidad"
-                        type="text"
-                        className="aia-uni-input"
-                        placeholder="Ej. Universidad Popular del Cesar"
-                        value={form.universidad}
-                        onChange={(e) => updateField('universidad', e.target.value)}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="aia-uni-grid-3">
-                    <div className="aia-uni-field aia-uni-span-2">
-                      <label htmlFor="aula-programa">
-                        Programa académico / Carrera <span className="required">*</span>
-                      </label>
-                      <input
-                        id="aula-programa"
-                        type="text"
-                        className="aia-uni-input"
-                        placeholder="Ej. Ingeniería de Sistemas, Psicología, Derecho..."
-                        value={form.programaAcademico}
-                        onChange={(e) => updateField('programaAcademico', e.target.value)}
-                        required
-                      />
-                    </div>
-                    <div className="aia-uni-field">
-                      <label htmlFor="aula-semestre">
-                        Semestre <span className="required">*</span>
-                      </label>
-                      <CustomSelect
-                        id="aula-semestre"
-                        value={form.semestre}
-                        onChange={(val) => updateField('semestre', val)}
-                        options={UNIVERSITY_SEMESTERS}
-                      />
-                    </div>
-                  </div>
-                </div>
+                <UniversityCatalogFields
+                  form={form}
+                  onUpdateField={updateField}
+                  idPrefix="aula"
+                  isOpen={isOpen}
+                />
               ) : (
                 <div className="aia-uni-block">
                   <span className="aia-uni-block-label">Información escolar</span>

@@ -3,6 +3,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import AulaStudentModal from '../components/aula-ia/students/AulaStudentModal';
 import UniversityStudentModal from '../components/aula-ia/university/UniversityStudentModal';
 import { CUSTOM_CONDITIONS_STORAGE_KEY } from '../lib/studentConditions';
+import { UNIVERSITY_CATALOG_STORAGE_KEY } from '../lib/universityCatalog';
 import { findDuplicateStudent } from '../lib/studentUtils';
 
 vi.mock('../lib/motionCraft', () => ({
@@ -14,6 +15,7 @@ describe('AulaStudentModal', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     window.localStorage.removeItem(CUSTOM_CONDITIONS_STORAGE_KEY);
+    window.localStorage.removeItem(UNIVERSITY_CATALOG_STORAGE_KEY);
   });
 
   it('renderiza campos de Colegio o Universidad según el ámbito activo (initialArea) sin selector redundante de área', () => {
@@ -84,7 +86,7 @@ describe('AulaStudentModal', () => {
 
     expect(screen.queryByRole('tablist', { name: /Seleccionar área académica/i })).not.toBeInTheDocument();
     expect(screen.getByText('Editar Estudiante Universitario')).toBeInTheDocument();
-    expect(screen.getByDisplayValue('Ingeniería de Software')).toBeInTheDocument();
+    expect(screen.getByLabelText(/Programa académico/i)).toHaveTextContent('Ingeniería de Software');
   });
 
   it('envía { area: "school", formState } con valores recortados (trimmed) al guardar en modo Colegio', async () => {
@@ -432,9 +434,8 @@ describe('AulaStudentModal', () => {
 
     fireEvent.change(screen.getByLabelText(/Nombres/i), { target: { value: 'Camila' } });
     fireEvent.change(screen.getByLabelText(/Apellidos/i), { target: { value: 'Díaz' } });
-    fireEvent.change(screen.getByLabelText(/Programa académico/i), {
-      target: { value: 'Psicología' }
-    });
+    fireEvent.click(screen.getByLabelText(/Programa académico/i));
+    fireEvent.click(screen.getByRole('option', { name: 'Psicología' }));
 
     fireEvent.click(
       screen.getByRole('button', { name: /Seleccionar condición \(opcional\)\.\.\./i })
@@ -537,12 +538,11 @@ describe('AulaStudentModal', () => {
 
     fireEvent.change(screen.getByLabelText(/Nombres/i), { target: { value: 'Andrés' } });
     fireEvent.change(screen.getByLabelText(/Apellidos/i), { target: { value: 'Castro' } });
-    fireEvent.change(screen.getByLabelText(/Programa académico/i), {
-      target: { value: 'Ingeniería de Software' }
-    });
+    fireEvent.click(screen.getByLabelText(/Programa académico/i));
+    fireEvent.click(screen.getByRole('option', { name: 'Ingeniería de Software' }));
 
     // Seleccionar 5° Semestre en CustomSelect
-    fireEvent.click(screen.getByRole('button', { name: /1° Semestre/i }));
+    fireEvent.click(screen.getByLabelText(/Semestre/i));
     fireEvent.click(screen.getByRole('option', { name: '5° Semestre' }));
 
     // Ir al Paso 2
@@ -620,10 +620,9 @@ describe('AulaStudentModal', () => {
 
     fireEvent.change(screen.getByLabelText(/Nombres/i), { target: { value: 'Valeria' } });
     fireEvent.change(screen.getByLabelText(/Apellidos/i), { target: { value: 'Salazar' } });
-    fireEvent.change(screen.getByLabelText(/Programa académico/i), {
-      target: { value: 'Derecho' }
-    });
-    fireEvent.click(screen.getByRole('button', { name: /1° Semestre/i }));
+    fireEvent.click(screen.getByLabelText(/Programa académico/i));
+    fireEvent.click(screen.getByRole('option', { name: 'Derecho' }));
+    fireEvent.click(screen.getByLabelText(/Semestre/i));
     fireEvent.click(screen.getByRole('option', { name: '4° Semestre' }));
 
     fireEvent.click(screen.getByRole('button', { name: /Siguiente: Cursos/i }));
@@ -676,10 +675,9 @@ describe('AulaStudentModal', () => {
 
     fireEvent.change(screen.getByLabelText(/Nombres/i), { target: { value: 'Diego' } });
     fireEvent.change(screen.getByLabelText(/Apellidos/i), { target: { value: 'Pardo' } });
-    fireEvent.change(screen.getByLabelText(/Programa académico/i), {
-      target: { value: 'Sistemas' }
-    });
-    fireEvent.click(screen.getByRole('button', { name: /1° Semestre/i }));
+    fireEvent.click(screen.getByLabelText(/Programa académico/i));
+    fireEvent.click(screen.getByRole('option', { name: 'Ingeniería de Sistemas' }));
+    fireEvent.click(screen.getByLabelText(/Semestre/i));
     fireEvent.click(screen.getByRole('option', { name: '5° Semestre' }));
 
     fireEvent.click(screen.getByRole('button', { name: /Siguiente: Cursos/i }));
@@ -713,6 +711,118 @@ describe('AulaStudentModal', () => {
       asignatura: 'Software project',
       semestre: '5° Semestre',
       objetivos: 'Metodologías ágiles'
+    });
+  });
+
+  it('permite agregar y renombrar una universidad personalizada y recuerda la última universidad seleccionada', async () => {
+    const onSave = vi.fn().mockResolvedValue({ id: 'stu-uni-cat-new', area: 'university' });
+
+    const { rerender } = render(
+      <AulaStudentModal
+        isOpen={true}
+        onClose={vi.fn()}
+        initialArea="university"
+        onSave={onSave}
+      />
+    );
+
+    // Agregar universidad personalizada en vivo
+    fireEvent.click(screen.getByLabelText(/Universidad \/ Institución/i));
+    fireEvent.click(screen.getByRole('option', { name: '+ Agregar otra universidad...' }));
+    fireEvent.change(screen.getByLabelText('Nueva universidad o institución'), {
+      target: { value: 'Universidad del Sinú' }
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+
+    expect(screen.getByLabelText(/Universidad \/ Institución/i)).toHaveTextContent(
+      'Universidad del Sinú'
+    );
+
+    // Renombrar la entrada personalizada recién creada
+    fireEvent.click(screen.getByRole('button', { name: /Renombrar/i }));
+    fireEvent.change(screen.getByLabelText('Renombrar Universidad / Institución'), {
+      target: { value: 'Universidad del Sinú Sede Montería' }
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Actualizar' }));
+
+    expect(screen.getByLabelText(/Universidad \/ Institución/i)).toHaveTextContent(
+      'Universidad del Sinú Sede Montería'
+    );
+
+    // Al abrir otro registro nuevo se recuerda la última universidad usada
+    rerender(
+      <AulaStudentModal
+        isOpen={false}
+        onClose={vi.fn()}
+        initialArea="university"
+        onSave={onSave}
+      />
+    );
+    rerender(
+      <AulaStudentModal
+        isOpen={true}
+        onClose={vi.fn()}
+        initialArea="university"
+        onSave={onSave}
+      />
+    );
+
+    expect(screen.getByLabelText(/Universidad \/ Institución/i)).toHaveTextContent(
+      'Universidad del Sinú Sede Montería'
+    );
+  });
+
+  it('conserva valores previos de universidad/facultad/programa al editar y permite corregirlos desde la lista', async () => {
+    const onSave = vi.fn().mockResolvedValue({ id: 'stu-legacy-edit', area: 'university' });
+    const editingStudent = {
+      id: 'stu-legacy-edit',
+      area: 'university',
+      full_name: 'Alex Bello',
+      profile_data: {
+        nombres: 'Alex',
+        apellidos: 'Bello',
+        universidad: 'cartagaena',
+        facultad: 'ingeniera',
+        programaAcademico: 'ingenieria de software',
+        semestre: '6° Semestre',
+        materias: [{ id: 'm1', asignatura: 'Software', objetivos: '' }]
+      }
+    };
+
+    render(
+      <AulaStudentModal
+        isOpen={true}
+        onClose={vi.fn()}
+        editingStudent={editingStudent}
+        onSave={onSave}
+      />
+    );
+
+    expect(screen.getByLabelText(/Universidad \/ Institución/i)).toHaveTextContent('cartagaena');
+    expect(screen.getByLabelText(/Facultad universitaria/i)).toHaveTextContent('ingeniera');
+    expect(screen.getByLabelText(/Programa académico/i)).toHaveTextContent(
+      'ingenieria de software'
+    );
+
+    // Corregir con 1 clic desde la lista predeterminada
+    fireEvent.click(screen.getByLabelText(/Universidad \/ Institución/i));
+    fireEvent.click(screen.getByRole('option', { name: 'Universidad de Cartagena' }));
+    fireEvent.click(screen.getByLabelText(/Facultad universitaria/i));
+    fireEvent.click(screen.getByRole('option', { name: 'Facultad de Ingeniería' }));
+    fireEvent.click(screen.getByLabelText(/Programa académico/i));
+    fireEvent.click(screen.getByRole('option', { name: 'Ingeniería de Software' }));
+
+    fireEvent.click(screen.getByRole('button', { name: /Siguiente: Cursos/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Guardar cambios/i }));
+
+    await waitFor(() => {
+      expect(onSave).toHaveBeenCalledTimes(1);
+    });
+
+    expect(onSave.mock.calls[0][0].formState).toMatchObject({
+      universidad: 'Universidad de Cartagena',
+      facultad: 'Facultad de Ingeniería',
+      programaAcademico: 'Ingeniería de Software'
     });
   });
 });

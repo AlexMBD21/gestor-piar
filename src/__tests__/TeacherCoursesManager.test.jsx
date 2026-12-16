@@ -68,15 +68,21 @@ describe('TeacherCoursesManager', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(screen.getByText(/Nuevo curso universitario/i)).toBeInTheDocument();
 
-    const nameInput = screen.getByLabelText(/Nombre del curso o materia/i);
-    fireEvent.change(nameInput, { target: { value: 'Software project' } });
+    const nameTrigger = screen.getByLabelText(/Nombre del curso o materia/i);
+    fireEvent.click(nameTrigger);
+    fireEvent.click(screen.getByRole('option', { name: 'Software Project' }));
 
-    const semesterTrigger = screen.getByRole('button', { name: /1° Semestre/i });
+    const semesterTrigger = screen.getByLabelText(/Semestre/i);
     fireEvent.click(semesterTrigger);
     fireEvent.click(screen.getByRole('option', { name: '5° Semestre' }));
 
-    const programInput = screen.getByLabelText(/Programa académico/i);
-    fireEvent.change(programInput, { target: { value: 'Ingeniería de Software' } });
+    const facultyTrigger = screen.getByLabelText(/Facultad universitaria/i);
+    fireEvent.click(facultyTrigger);
+    fireEvent.click(screen.getByRole('option', { name: 'Facultad de Ingeniería' }));
+
+    const programTrigger = screen.getByLabelText(/Programa académico/i);
+    fireEvent.click(programTrigger);
+    fireEvent.click(screen.getByRole('option', { name: 'Ingeniería de Software' }));
 
     fireEvent.click(screen.getByRole('button', { name: /Crear curso/i }));
 
@@ -84,8 +90,9 @@ describe('TeacherCoursesManager', () => {
     expect(mockAulaIa.createTeacherCourse).toHaveBeenCalledWith(
       expect.objectContaining({
         area: 'university',
-        nombre: 'Software project',
+        nombre: 'Software Project',
         semestre: '5° Semestre',
+        facultad: 'Facultad de Ingeniería',
         programaAcademico: 'Ingeniería de Software'
       })
     );
@@ -109,9 +116,17 @@ describe('TeacherCoursesManager', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(screen.getByText(/Editar curso universitario/i)).toBeInTheDocument();
 
-    const nameInput = screen.getByLabelText(/Nombre del curso o materia/i);
-    expect(nameInput).toHaveValue('Software project');
-    fireEvent.change(nameInput, { target: { value: 'Software Project II' } });
+    const nameTrigger = screen.getByLabelText(/Nombre del curso o materia/i);
+    expect(nameTrigger).toHaveTextContent('Software project');
+    fireEvent.click(nameTrigger);
+    fireEvent.click(screen.getByRole('option', { name: '+ Agregar otro curso...' }));
+    fireEvent.change(screen.getByLabelText('Nuevo nombre de curso o materia'), {
+      target: { value: 'Software Project II' }
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+    expect(screen.getByLabelText(/Nombre del curso o materia/i)).toHaveTextContent(
+      'Software Project II'
+    );
 
     const goalInput = screen.getByLabelText(/Meta académica/i);
     fireEvent.change(goalInput, { target: { value: 'Entregar arquitectura en producción.' } });
@@ -215,9 +230,8 @@ describe('TeacherCoursesManager', () => {
     render(<TeacherCoursesManager students={[]} />);
 
     fireEvent.click(screen.getByRole('button', { name: /Nuevo Curso \/ Materia/i }));
-    fireEvent.change(screen.getByLabelText(/Nombre del curso o materia/i), {
-      target: { value: 'Software project' }
-    });
+    fireEvent.click(screen.getByLabelText(/Nombre del curso o materia/i));
+    fireEvent.click(screen.getByRole('option', { name: 'Software Project' }));
     fireEvent.click(screen.getByRole('button', { name: /Crear curso/i }));
 
     expect(

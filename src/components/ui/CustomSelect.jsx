@@ -9,7 +9,9 @@ export default function CustomSelect({
   disabled = false,
   className = '',
   style = {},
-  id = ''
+  id = '',
+  ariaLabelledBy = '',
+  ariaLabel = ''
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [coords, setCoords] = useState({ top: 0, left: 0, width: 0, openUpward: false });
@@ -115,6 +117,8 @@ export default function CustomSelect({
         disabled={disabled}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
+        aria-labelledby={ariaLabelledBy || undefined}
+        aria-label={ariaLabel || undefined}
       >
         <span className={`custom-select-value ${!selectedOption ? 'placeholder' : ''}`}>
           {selectedOption ? (

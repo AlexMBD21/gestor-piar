@@ -2,9 +2,10 @@ import { useState, useEffect, useRef, useMemo } from 'react';
 import CustomSelect from '../../ui/CustomSelect';
 import RightDrawer from '../../ui/RightDrawer';
 import StudentConditionBlock from '../students/StudentConditionBlock';
+import UniversityCatalogFields from './UniversityCatalogFields';
+import { getLastSelectedUniversity } from '../../../lib/universityCatalog';
 import {
   UNIVERSITY_MODALITIES,
-  UNIVERSITY_SEMESTERS,
   buildUniversityRecordPayload,
   createEmptyUniversitySubject,
   createInitialUniversityFormState,
@@ -68,7 +69,10 @@ export default function UniversityStudentModal({
         )
       );
     } else {
-      setForm(createInitialUniversityFormState());
+      const initial = createInitialUniversityFormState();
+      const lastUni = getLastSelectedUniversity();
+      if (lastUni) initial.universidad = lastUni;
+      setForm(initial);
       setShowDuaDetails(false);
     }
   }, [isOpen, editingStudent, initialStep]);
@@ -410,59 +414,12 @@ export default function UniversityStudentModal({
                 </div>
               </div>
 
-              <div className="aia-uni-block">
-                <span className="aia-uni-block-label">Facultad y programa académico</span>
-                <div className="aia-uni-grid-2">
-                  <div className="aia-uni-field">
-                    <label htmlFor="uni-facultad">Facultad universitaria</label>
-                    <input
-                      id="uni-facultad"
-                      type="text"
-                      className="aia-uni-input"
-                      placeholder="Ej. Facultad de Ingenierías y Tecnologías"
-                      value={form.facultad}
-                      onChange={(e) => updateField('facultad', e.target.value)}
-                    />
-                  </div>
-                  <div className="aia-uni-field">
-                    <label htmlFor="uni-universidad">Universidad / Institución</label>
-                    <input
-                      id="uni-universidad"
-                      type="text"
-                      className="aia-uni-input"
-                      placeholder="Ej. Universidad Popular del Cesar"
-                      value={form.universidad}
-                      onChange={(e) => updateField('universidad', e.target.value)}
-                    />
-                  </div>
-                </div>
-
-                <div className="aia-uni-grid-3">
-                  <div className="aia-uni-field aia-uni-span-2">
-                    <label htmlFor="uni-programa">
-                      Programa académico / Carrera <span className="required">*</span>
-                    </label>
-                    <input
-                      id="uni-programa"
-                      type="text"
-                      className="aia-uni-input"
-                      placeholder="Ej. Ingeniería de Sistemas, Psicología, Derecho..."
-                      value={form.programaAcademico}
-                      onChange={(e) => updateField('programaAcademico', e.target.value)}
-                      required
-                    />
-                  </div>
-                  <div className="aia-uni-field">
-                    <label htmlFor="uni-semestre">Semestre</label>
-                    <CustomSelect
-                      id="uni-semestre"
-                      value={form.semestre}
-                      onChange={(val) => updateField('semestre', val)}
-                      options={UNIVERSITY_SEMESTERS}
-                    />
-                  </div>
-                </div>
-              </div>
+              <UniversityCatalogFields
+                form={form}
+                onUpdateField={updateField}
+                idPrefix="uni"
+                isOpen={isOpen}
+              />
 
               <StudentConditionBlock
                 conditionValue={form.condicionEstudiante}
