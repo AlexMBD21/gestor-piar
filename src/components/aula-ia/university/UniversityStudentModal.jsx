@@ -46,6 +46,7 @@ export default function UniversityStudentModal({
   const [catalogPickerForcedIds, setCatalogPickerForcedIds] = useState(() => new Set());
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const formRef = useRef(null);
   const subjectCardRefs = useRef({});
   const pendingFocusSubjectIdRef = useRef(null);
 
@@ -139,13 +140,39 @@ export default function UniversityStudentModal({
     });
   };
 
+  const focusInvalidField = (selector) => {
+    const root = formRef.current || (typeof document !== 'undefined' ? document : null);
+    const el = root?.querySelector?.(selector);
+    if (!el) return;
+    if (typeof el.scrollIntoView === 'function') {
+      try {
+        el.scrollIntoView({
+          behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+          block: 'center'
+        });
+      } catch {
+        // Ignorar en entornos sin soporte completo de scrollIntoView
+      }
+    }
+    if (typeof el.focus === 'function') {
+      el.focus();
+    }
+  };
+
   const validateStep1 = () => {
     if (!form.nombres.trim() || !form.apellidos.trim()) {
       setErrorMsg('Ingresa los nombres y apellidos del estudiante universitario.');
+      focusInvalidField(!form.nombres.trim() ? '#uni-nombres' : '#uni-apellidos');
       return false;
     }
     if (!form.programaAcademico.trim()) {
       setErrorMsg('Indica el programa académico o carrera universitaria.');
+      focusInvalidField('#uni-programa button.custom-select-trigger');
+      return false;
+    }
+    if (!trimString(form.semestre)) {
+      setErrorMsg('Selecciona el semestre actual del estudiante.');
+      focusInvalidField('#uni-semestre button.custom-select-trigger');
       return false;
     }
     return true;
@@ -339,7 +366,7 @@ export default function UniversityStudentModal({
         </div>
       </div>
 
-      <form onSubmit={handleSubmit} className="student-drawer-form aia-uni-drawer-form">
+      <form ref={formRef} onSubmit={handleSubmit} className="student-drawer-form aia-uni-drawer-form">
         <div className="student-drawer-body aia-uni-drawer-body">
           {step === 1 ? (
             <div className="aia-uni-form-body">
@@ -688,8 +715,13 @@ export default function UniversityStudentModal({
             </div>
           )}
 
-          {errorMsg && <div className="aia-access-feedback error">{errorMsg}</div>}
         </div>
+
+        {errorMsg && (
+          <div className="aia-access-feedback error aia-drawer-sticky-error" role="alert">
+            {errorMsg}
+          </div>
+        )}
 
         <div className="student-drawer-footer aia-uni-drawer-footer">
           {step === 1 ? (

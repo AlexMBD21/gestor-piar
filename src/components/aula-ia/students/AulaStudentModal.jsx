@@ -2,8 +2,17 @@ import { useState, useEffect, useRef, useMemo } from 'react';
 import CustomSelect from '../../ui/CustomSelect';
 import RightDrawer from '../../ui/RightDrawer';
 import StudentConditionBlock from './StudentConditionBlock';
+import CatalogComboSelect from '../shared/CatalogComboSelect';
 import UniversityCatalogFields from '../university/UniversityCatalogFields';
-import { getLastSelectedUniversity } from '../../../lib/universityCatalog';
+import {
+  addUniversityCatalogEntry,
+  getLastSelectedSchool,
+  getLastSelectedUniversity,
+  getSchoolsList,
+  removeUniversityCatalogEntry,
+  renameUniversityCatalogEntry,
+  setLastSelectedSchool
+} from '../../../lib/universityCatalog';
 import {
   STUDENT_AREAS,
   SCHOOL_GRADES,
@@ -114,8 +123,10 @@ export default function AulaStudentModal({
   const [showDuaDetails, setShowDuaDetails] = useState(false);
   const [manualSubjectIds, setManualSubjectIds] = useState(() => new Set());
   const [catalogPickerForcedIds, setCatalogPickerForcedIds] = useState(() => new Set());
+  const [schoolCatalogVersion, setSchoolCatalogVersion] = useState(0);
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const formRef = useRef(null);
   const subjectCardRefs = useRef({});
   const pendingFocusSubjectIdRef = useRef(null);
 
@@ -133,6 +144,7 @@ export default function AulaStudentModal({
     setSaving(false);
     setManualSubjectIds(new Set());
     setCatalogPickerForcedIds(new Set());
+    setSchoolCatalogVersion((v) => v + 1);
     pendingFocusSubjectIdRef.current = null;
 
     if (editingStudent) {
@@ -150,6 +162,9 @@ export default function AulaStudentModal({
       if (nextArea === STUDENT_AREAS.UNIVERSITY) {
         const lastUni = getLastSelectedUniversity();
         if (lastUni) initial.universidad = lastUni;
+      } else if (nextArea === STUDENT_AREAS.SCHOOL) {
+        const lastSchool = getLastSelectedSchool();
+        if (lastSchool) initial.institucion = lastSchool;
       }
       setForm(initial);
       setShowDuaDetails(false);
@@ -183,6 +198,8 @@ export default function AulaStudentModal({
 
   const isUniversity = area === STUDENT_AREAS.UNIVERSITY;
   const periodLabel = formatPeriodLabel(isUniversity, form.semestre, form.grado);
+  const refreshSchoolCatalog = () => setSchoolCatalogVersion((v) => v + 1);
+  const availableSchools = schoolCatalogVersion >= 0 ? getSchoolsList() : [];
 
   const availableCatalogCourses = useMemo(
     () =>
@@ -334,22 +351,45 @@ export default function AulaStudentModal({
     });
   };
 
+  const focusInvalidField = (selector) => {
+    const root = formRef.current || (typeof document !== 'undefined' ? document : null);
+    const el = root?.querySelector?.(selector);
+    if (!el) return;
+    if (typeof el.scrollIntoView === 'function') {
+      try {
+        el.scrollIntoView({
+          behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+          block: 'center'
+        });
+      } catch {
+        // Ignorar en entornos sin soporte completo de scrollIntoView
+      }
+    }
+    if (typeof el.focus === 'function') {
+      el.focus();
+    }
+  };
+
   const validateStep1 = () => {
     if (!trimString(form.nombres) || !trimString(form.apellidos)) {
       setErrorMsg('Ingresa los nombres y apellidos del estudiante.');
+      focusInvalidField(!trimString(form.nombres) ? '#aula-nombres' : '#aula-apellidos');
       return false;
     }
     if (isUniversity) {
       if (!trimString(form.programaAcademico)) {
         setErrorMsg('Indica el programa académico o carrera universitaria.');
+        focusInvalidField('#aula-programa button.custom-select-trigger');
         return false;
       }
       if (!trimString(form.semestre)) {
         setErrorMsg('Selecciona el semestre actual del estudiante.');
+        focusInvalidField('#aula-semestre button.custom-select-trigger');
         return false;
       }
     } else if (!trimString(form.grado)) {
       setErrorMsg('Selecciona el grado escolar del estudiante.');
+      focusInvalidField('#aula-grado button.custom-select-trigger');
       return false;
     }
 
@@ -493,7 +533,7 @@ export default function AulaStudentModal({
         </div>
       </div>
 
-      <form onSubmit={handleSubmit} className="student-drawer-form aia-uni-drawer-form">
+      <form ref={formRef} onSubmit={handleSubmit} className="student-drawer-form aia-uni-drawer-form">
         <div className="student-drawer-body aia-uni-drawer-body">
           {step === 1 ? (
             <div className="aia-uni-form-body">
@@ -585,15 +625,40 @@ export default function AulaStudentModal({
                 <div className="aia-uni-block">
                   <span className="aia-uni-block-label">Información escolar</span>
                   <div className="aia-uni-grid-3">
-                    <div className="aia-uni-field aia-uni-span-2">
-                      <label htmlFor="aula-institucion">Colegio / Institución Educativa</label>
-                      <input
+                    <div className="aia-uni-span-2">
+                      <CatalogComboSelect
                         id="aula-institucion"
-                        type="text"
-                        className="aia-uni-input"
-                        placeholder="Ej. I.E. San José, Colegio Nacional..."
+                        label="Colegio / Institución Educativa"
                         value={form.institucion}
-                        onChange={(e) => updateField('institucion', e.target.value)}
+                        onChange={(val) => {
+                          if (val) setLastSelectedSchool(val);
+                          updateField('institucion', val);
+                        }}
+                        entries={availableSchools}
+                        placeholder="Seleccionar colegio o institución (opcional)..."
+                        emptyOptionLabel="Sin especificar"
+                        createOptionLabel="+ Agregar otra institución..."
+                        createPlaceholder="Ej. I.E. San José"
+                        createAriaLabel="Nueva institución educativa"
+                        onCreateEntry={(raw) => {
+                          const res = addUniversityCatalogEntry('colegios', raw);
+                          if (res.ok) {
+                            setLastSelectedSchool(res.label);
+                            refreshSchoolCatalog();
+                          }
+                          return res;
+                        }}
+                        onRenameEntry={(oldLabel, nextRaw) => {
+                          const res = renameUniversityCatalogEntry('colegios', oldLabel, nextRaw);
+                          if (res.ok) refreshSchoolCatalog();
+                          return res;
+                        }}
+                        onDeleteEntry={(label) => {
+                          const res = removeUniversityCatalogEntry('colegios', label);
+                          refreshSchoolCatalog();
+                          return res;
+                        }}
+                        isOpen={isOpen}
                       />
                     </div>
                     <div className="aia-uni-field">
@@ -957,8 +1022,13 @@ export default function AulaStudentModal({
             </div>
           )}
 
-          {errorMsg && <div className="aia-access-feedback error">{errorMsg}</div>}
         </div>
+
+        {errorMsg && (
+          <div className="aia-access-feedback error aia-drawer-sticky-error" role="alert">
+            {errorMsg}
+          </div>
+        )}
 
         <div className="student-drawer-footer aia-uni-drawer-footer">
           {step === 1 ? (

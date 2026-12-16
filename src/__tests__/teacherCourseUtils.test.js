@@ -345,3 +345,37 @@ describe('teacherCourseUtils', () => {
     expect(extractedStudent.materias[0].semestre).toBe('5° Semestre');
   });
 });
+
+describe('serializeCourseForSupabase & deserializeCourseFromSupabase', () => {
+  it('serializa sin binarios pesados y restaura binarios locales al deserializar', async () => {
+    const {
+      createTeacherCourseRecord,
+      serializeCourseForSupabase,
+      deserializeCourseFromSupabase
+    } = await import('../lib/teacherCourseUtils');
+
+    const course = createTeacherCourseRecord({
+      area: 'university',
+      nombre: 'Bases de Datos',
+      semestre: '5° Semestre'
+    });
+    course.materialsBucket.slots.u1 = {
+      fileName: 'modulo1.pdf',
+      mimeType: 'application/pdf',
+      sourceType: 'file_pdf',
+      sizeBytes: 120000,
+      fileDataUrl: 'data:application/pdf;base64,AAAA'
+    };
+
+    const row = serializeCourseForSupabase(course, 'teacher-uuid-1');
+    expect(row.teacher_id).toBe('teacher-uuid-1');
+    expect(row.materials_meta.slots.u1.fileName).toBe('modulo1.pdf');
+    expect(row.materials_meta.slots.u1.fileDataUrl).toBeUndefined();
+
+    const restored = deserializeCourseFromSupabase(row, course);
+    expect(restored.nombre).toBe('Bases de Datos');
+    expect(restored.materialsBucket.slots.u1.fileDataUrl).toBe(
+      'data:application/pdf;base64,AAAA'
+    );
+  });
+});

@@ -108,9 +108,12 @@ describe('AulaStudentModal', () => {
     fireEvent.change(screen.getByLabelText(/Apellidos/i), { target: { value: '  Gómez Ruiz  ' } });
     fireEvent.change(screen.getByLabelText(/Documento/i), { target: { value: '  1098765432  ' } });
     fireEvent.change(screen.getByLabelText(/Edad/i), { target: { value: '14' } });
-    fireEvent.change(screen.getByLabelText(/Colegio \/ Institución Educativa/i), {
+    fireEvent.click(screen.getByLabelText(/Colegio \/ Institución Educativa/i));
+    fireEvent.click(screen.getByRole('option', { name: '+ Agregar otra institución...' }));
+    fireEvent.change(screen.getByLabelText('Nueva institución educativa'), {
       target: { value: '  I.E. San José  ' }
     });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
 
     // Seleccionar grado en CustomSelect
     fireEvent.click(screen.getByRole('button', { name: /Seleccionar grado/i }));
@@ -824,5 +827,34 @@ describe('AulaStudentModal', () => {
       facultad: 'Facultad de Ingeniería',
       programaAcademico: 'Ingeniería de Software'
     });
+  });
+
+  it('mantiene la alerta de validación fuera de .student-drawer-body (fija sobre el footer) y enfoca #aula-nombres al fallar campos requeridos', () => {
+    render(
+      <AulaStudentModal
+        isOpen={true}
+        onClose={vi.fn()}
+        initialArea="school"
+        onSave={vi.fn()}
+      />
+    );
+
+    const apellidosInput = document.getElementById('aula-apellidos');
+    apellidosInput.focus();
+    expect(document.activeElement).toBe(apellidosInput);
+
+    fireEvent.click(screen.getByRole('button', { name: /Siguiente/i }));
+
+    const alertEl = screen.getByRole('alert');
+    expect(alertEl).toHaveTextContent(/Ingresa los nombres y apellidos del estudiante\./i);
+    expect(alertEl).toHaveClass('aia-drawer-sticky-error');
+
+    const drawerBody = document.querySelector('.student-drawer-body');
+    expect(drawerBody).not.toBeNull();
+    expect(drawerBody.contains(alertEl)).toBe(false);
+    expect(alertEl.nextElementSibling).toHaveClass('student-drawer-footer');
+
+    const nombresInput = document.getElementById('aula-nombres');
+    expect(document.activeElement).toBe(nombresInput);
   });
 });

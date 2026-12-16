@@ -6435,6 +6435,23 @@ body.dark-mode .aia-access-status-pill.is-unassigned {
   border: 1px solid rgba(220, 38, 38, 0.3);
 }
 
+.aia-access-feedback.error.aia-drawer-sticky-error {
+  flex-shrink: 0;
+  margin: 8px 20px 8px 22px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 0.8rem;
+  background: #fef2f2;
+  color: #b91c1c;
+  border: 1px solid rgba(220, 38, 38, 0.34);
+}
+
+@media (max-width: 768px) {
+  .aia-access-feedback.error.aia-drawer-sticky-error {
+    margin: 8px 18px;
+  }
+}
+
 .aia-access-modal-footer {
   padding-top: 12px;
   border-top: 1px solid var(--border-color);
@@ -9903,6 +9920,12 @@ body.dark-mode .aia-access-feedback.error {
   color: #fca5a5;
   background: rgba(239, 68, 68, 0.16);
   border-color: rgba(248, 113, 113, 0.35);
+}
+
+body.dark-mode .aia-access-feedback.error.aia-drawer-sticky-error {
+  color: #fecaca;
+  background: rgba(127, 29, 29, 0.34);
+  border-color: rgba(248, 113, 113, 0.42);
 }
 
 body.dark-mode .aia-student-status-pill.mastered {
@@ -15389,5 +15412,136 @@ body.dark-mode .aia-lms-dropzone-icon {
   .aia-lms-tab:active,
   .aia-lms-unit-jump-btn:active {
     transform: none;
+  }
+}
+
+/* ==========================================================================
+   Visor Integrado de Documentos de Unidad (PDF, Imagen y Texto)
+   ========================================================================== */
+
+.aia-unit-verified-topic {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 0.82rem;
+  color: #065f46;
+  background: rgba(16, 185, 129, 0.1);
+  border: 1px solid rgba(16, 185, 129, 0.25);
+}
+
+.aia-doc-viewer {
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+  overflow: hidden;
+}
+
+.aia-doc-viewer-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 14px;
+  background: var(--bg-app);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.aia-doc-viewer-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--text-main);
+}
+
+.aia-doc-viewer-title {
+  font-size: 0.84rem;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 340px;
+}
+
+.aia-doc-viewer-size {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.aia-doc-viewer-actions {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.aia-doc-viewer-actions a.aia-analysis-mini-btn {
+  text-decoration: none;
+}
+
+.aia-doc-pdf-frame {
+  width: 100%;
+  height: 520px;
+  border: none;
+  background: #1e293b;
+  transition: height 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.aia-doc-pdf-frame.is-expanded {
+  height: 740px;
+}
+
+.aia-doc-image-wrap {
+  display: flex;
+  justify-content: center;
+  padding: 14px;
+  background: var(--bg-app);
+}
+
+.aia-doc-image-frame {
+  max-width: 100%;
+  max-height: 560px;
+  border-radius: 10px;
+  object-fit: contain;
+}
+
+.aia-doc-text-reader {
+  padding: 16px;
+  font-size: 0.88rem;
+  line-height: 1.65;
+  color: var(--text-main);
+  white-space: pre-wrap;
+  max-height: 440px;
+  overflow-y: auto;
+}
+
+.aia-doc-viewer-fallback {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+}
+
+.aia-doc-viewer-note {
+  margin: 0;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
+body.dark-mode .aia-unit-verified-topic {
+  color: #a7f3d0;
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(52, 211, 153, 0.32);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aia-doc-pdf-frame {
+    transition: none;
   }
 }

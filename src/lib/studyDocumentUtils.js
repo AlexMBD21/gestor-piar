@@ -417,6 +417,11 @@ export function buildAggregatedUnitsStudyPayload(rawEntry, { onlyUnlocked = true
       hasMaterial,
       unlocked,
       fileName: hasMaterial ? doc?.fileName || null : null,
+      mimeType: hasMaterial ? doc?.mimeType || '' : '',
+      sourceType: hasMaterial ? doc?.sourceType || '' : '',
+      sizeBytes: hasMaterial ? Number(doc?.sizeBytes) || 0 : 0,
+      textContent:
+        canExposeContent && !doc?.fileDataUrl ? String(doc?.textContent || '').trim() : '',
       summary,
       textPreview,
       topics

@@ -2,15 +2,19 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import {
   BASE_UNIVERSITIES,
   BASE_FACULTIES,
+  BASE_SCHOOLS,
   UNIVERSITY_CATALOG_STORAGE_KEY,
   getUniversitiesList,
   getFacultiesList,
+  getSchoolsList,
   getProgramsList,
   addUniversityCatalogEntry,
   renameUniversityCatalogEntry,
   removeUniversityCatalogEntry,
   getLastSelectedUniversity,
   setLastSelectedUniversity,
+  getLastSelectedSchool,
+  setLastSelectedSchool,
   getCourseNamesList
 } from '../lib/universityCatalog';
 
@@ -120,5 +124,29 @@ describe('universityCatalog', () => {
     expect(
       getCourseNamesList('university').some((c) => c.label === 'Arquitectura Cloud Native')
     ).toBe(true);
+  });
+
+  it('provee colegios base, permite agregar o renombrar colegios y recuerda el último seleccionado', () => {
+    const baseSchools = getSchoolsList();
+    expect(baseSchools.length).toBeGreaterThanOrEqual(BASE_SCHOOLS.length);
+    expect(baseSchools.every((s) => s.isBase)).toBe(true);
+    expect(baseSchools.some((s) => s.label === 'I.E. Loperena')).toBe(true);
+
+    const added = addUniversityCatalogEntry('colegios', '  I.E. San José  ');
+    expect(added.ok).toBe(true);
+    expect(added.label).toBe('I.E. San José');
+    expect(getSchoolsList().some((s) => s.label === 'I.E. San José' && !s.isBase)).toBe(true);
+
+    setLastSelectedSchool('I.E. San José');
+    expect(getLastSelectedSchool()).toBe('I.E. San José');
+
+    const renamed = renameUniversityCatalogEntry(
+      'colegios',
+      'I.E. San José',
+      'I.E. San José Sede Norte'
+    );
+    expect(renamed.ok).toBe(true);
+    expect(getSchoolsList().some((s) => s.label === 'I.E. San José Sede Norte')).toBe(true);
+    expect(getLastSelectedSchool()).toBe('I.E. San José Sede Norte');
   });
 });

@@ -12,6 +12,7 @@ import {
   readStudyDocumentFile
 } from '../../../lib/studyDocumentUtils';
 import { animateStaggerIn, runViewTransition } from '../../../lib/motionCraft';
+import StudyDocumentViewer from '../shared/StudyDocumentViewer';
 
 const COURSE_COVER_THEMES = [
   {
@@ -212,7 +213,6 @@ export default function TeacherCourseDetailView({
   const [isDraggingFile, setIsDraggingFile] = useState(false);
   const [pasteTitle, setPasteTitle] = useState('');
   const [pasteText, setPasteText] = useState('');
-  const [docPlanCollapsed, setDocPlanCollapsed] = useState(false);
 
   const fileInputRef = useRef(null);
   const tabContentRef = useRef(null);
@@ -848,9 +848,8 @@ export default function TeacherCourseDetailView({
                   <div className="aia-doc-analyzing-box" role="status" aria-live="polite">
                     <span className="aia-btn-spinner aia-spinner-dark" aria-hidden="true" />
                     <span>
-                      Leyendo el documento{isUniversity ? ` de ${activeSlotMeta.label}` : ''},
-                      validando si pertenece a <strong>{course.nombre}</strong> y definiendo cómo
-                      adaptarlo según la dificultad y apoyo DUA...
+                      Verificando que el documento{isUniversity ? ` de ${activeSlotMeta.label}` : ''}{' '}
+                      corresponda a <strong>{course.nombre}</strong>...
                     </span>
                   </div>
                 )}
@@ -879,81 +878,19 @@ export default function TeacherCourseDetailView({
                   </div>
                 )}
 
-                {!isCurrentSlotAnalyzing && isDocVerified && (
-                  <div className="aia-doc-plan-box">
-                    <div className="aia-doc-plan-header">
-                      <span className="aia-doc-plan-eyebrow">
-                        <span className="material-symbols-outlined aia-icon-15" aria-hidden="true">
-                          verified
-                        </span>
-                        <span>Plan de tratamiento DUA · {docAnalysis.temaDetectadoEnDocumento}</span>
-                      </span>
-                      <button
-                        type="button"
-                        className="aia-analysis-mini-btn is-ghost"
-                        onClick={() => setDocPlanCollapsed((prev) => !prev)}
-                        aria-expanded={!docPlanCollapsed}
-                      >
-                        <span
-                          className={`material-symbols-outlined aia-chevron-rotatable ${
-                            !docPlanCollapsed ? 'is-open' : ''
-                          }`}
-                          aria-hidden="true"
-                        >
-                          expand_more
-                        </span>
-                        <span>{docPlanCollapsed ? 'Ver plan' : 'Ocultar'}</span>
-                      </button>
-                    </div>
-
-                    <div
-                      className={`aia-collapse-shell ${
-                        docPlanCollapsed ? 'is-collapsed' : 'is-open'
-                      }`}
-                      aria-hidden={docPlanCollapsed}
-                    >
-                      <div className="aia-collapse-inner">
-                        <div className="aia-doc-plan-body">
-                          <p className="aia-doc-plan-summary">{docAnalysis.planTratamientoDua}</p>
-
-                          {docAnalysis.temasClaveExtraidos?.length > 0 && (
-                            <div className="aia-doc-topics-row">
-                              {docAnalysis.temasClaveExtraidos.map((topicItem, idx) => (
-                                <span key={`${topicItem}-${idx}`} className="aia-doc-topic-chip">
-                                  {topicItem}
-                                </span>
-                              ))}
-                            </div>
-                          )}
-
-                          {docAnalysis.adaptacionesPorRecurso && (
-                            <div className="aia-doc-resource-grid">
-                              {docAnalysis.adaptacionesPorRecurso.diapositivas && (
-                                <div className="aia-doc-resource-item">
-                                  <strong>Diapositivas</strong>
-                                  <span>{docAnalysis.adaptacionesPorRecurso.diapositivas}</span>
-                                </div>
-                              )}
-                              {docAnalysis.adaptacionesPorRecurso.audioYVideo && (
-                                <div className="aia-doc-resource-item">
-                                  <strong>Audio y Video</strong>
-                                  <span>{docAnalysis.adaptacionesPorRecurso.audioYVideo}</span>
-                                </div>
-                              )}
-                              {docAnalysis.adaptacionesPorRecurso.juegosYEvaluacion && (
-                                <div className="aia-doc-resource-item">
-                                  <strong>Juegos y Examen</strong>
-                                  <span>
-                                    {docAnalysis.adaptacionesPorRecurso.juegosYEvaluacion}
-                                  </span>
-                                </div>
-                              )}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    </div>
+                {!isCurrentSlotAnalyzing && isDocVerified && docAnalysis?.temaDetectadoEnDocumento && (
+                  <div className="aia-unit-verified-topic">
+                    <span className="material-symbols-outlined aia-icon-15" aria-hidden="true">
+                      verified
+                    </span>
+                    <span>
+                      <strong>Tema verificado:</strong> {docAnalysis.temaDetectadoEnDocumento}
+                    </span>
                   </div>
+                )}
+
+                {!isCurrentSlotAnalyzing && !isDocMismatch && (
+                  <StudyDocumentViewer doc={currentDoc} />
                 )}
               </div>
             ) : (

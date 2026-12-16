@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import localforage from 'localforage';
 import { supabase } from '../lib/supabaseClient';
+import { useAuth } from './AuthContext';
 import { usePiar } from './PiarContext';
 import {
   generateAdaptivePackageWithGemini,
@@ -23,7 +24,9 @@ import {
   createTeacherCourseRecord,
   normalizeTeacherCourse,
   findMatchingTeacherCourse,
-  findDuplicateTeacherCourse
+  findDuplicateTeacherCourse,
+  serializeCourseForSupabase,
+  deserializeCourseFromSupabase
 } from '../lib/teacherCourseUtils';
 
 const VALID_MATERIAL_SLOT_IDS = new Set(UNIVERSITY_MATERIAL_SLOTS.map((s) => s.id));
@@ -93,6 +96,8 @@ function createInitialActivityState() {
 }
 
 export function AulaIaProvider({ children }) {
+  const authContext = useAuth();
+  const teacherId = authContext?.user?.id || null;
   const piarContext = usePiar();
   const students = useMemo(() => piarContext?.students || [], [piarContext?.students]);
   const [packagesByStudent, setPackagesByStudent] = useState({});
@@ -224,6 +229,73 @@ export function AulaIaProvider({ children }) {
     }
   }, []);
 
+  const syncCourseToSupabase = useCallback(
+    async (course) => {
+      if (!teacherId || !course?.id) return;
+      const row = serializeCourseForSupabase(course, teacherId);
+      if (!row) return;
+      try {
+        await supabase.from('teacher_courses').upsert(row, { onConflict: 'id' });
+      } catch (err) {
+        console.warn('[AulaIaContext] Sincronización de curso en espera:', err);
+      }
+    },
+    [teacherId]
+  );
+
+  const deleteCourseFromSupabase = useCallback(
+    async (courseId) => {
+      if (!teacherId || !courseId) return;
+      try {
+        await supabase
+          .from('teacher_courses')
+          .delete()
+          .eq('id', courseId)
+          .eq('teacher_id', teacherId);
+      } catch (err) {
+        console.warn('[AulaIaContext] Eliminación remota de curso en espera:', err);
+      }
+    },
+    [teacherId]
+  );
+
+  // Hidrata cursos del docente desde Supabase cuando hay sesión activa
+  useEffect(() => {
+    if (!teacherId) return undefined;
+    let active = true;
+    (async () => {
+      try {
+        const { data, error } = await supabase
+          .from('teacher_courses')
+          .select('*')
+          .eq('teacher_id', teacherId)
+          .order('created_at', { ascending: false });
+
+        if (!active || error || !Array.isArray(data)) return;
+
+        const localById = new Map(
+          (teacherCoursesRef.current || []).map((c) => [c.id, c])
+        );
+        const remoteCourses = data
+          .map((row) => deserializeCourseFromSupabase(row, localById.get(row.id) || null))
+          .filter(Boolean);
+
+        const remoteIds = new Set(remoteCourses.map((c) => c.id));
+        const localOnly = (teacherCoursesRef.current || []).filter((c) => !remoteIds.has(c.id));
+        const merged = [...remoteCourses, ...localOnly];
+
+        teacherCoursesRef.current = merged;
+        setTeacherCourses(merged);
+        persistTeacherCourses(merged);
+      } catch (err) {
+        console.warn('[AulaIaContext] Carga remota de cursos en espera:', err);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [teacherId, persistTeacherCourses]);
+
   const createTeacherCourse = useCallback(
     (courseInput = {}) => {
       const cleanName = String(courseInput?.nombre || '').trim();
@@ -248,9 +320,10 @@ export function AulaIaProvider({ children }) {
       teacherCoursesRef.current = next;
       setTeacherCourses(next);
       persistTeacherCourses(next);
+      syncCourseToSupabase(draft);
       return { ok: true, course: draft };
     },
-    [persistTeacherCourses]
+    [persistTeacherCourses, syncCourseToSupabase]
   );
 
   const updateTeacherCourse = useCallback(
@@ -293,9 +366,10 @@ export function AulaIaProvider({ children }) {
       teacherCoursesRef.current = next;
       setTeacherCourses(next);
       persistTeacherCourses(next);
+      syncCourseToSupabase(normalized);
       return { ok: true, course: normalized };
     },
-    [persistTeacherCourses]
+    [persistTeacherCourses, syncCourseToSupabase]
   );
 
   const deleteTeacherCourse = useCallback(
@@ -308,8 +382,9 @@ export function AulaIaProvider({ children }) {
         persistTeacherCourses(next);
         return next;
       });
+      deleteCourseFromSupabase(courseId);
     },
-    [persistTeacherCourses]
+    [persistTeacherCourses, deleteCourseFromSupabase]
   );
 
   const saveTeacherCourseMaterial = useCallback(
@@ -339,10 +414,12 @@ export function AulaIaProvider({ children }) {
         if (!changed) return prev;
         teacherCoursesRef.current = next;
         persistTeacherCourses(next);
+        const updatedCourse = next.find((c) => c.id === courseId);
+        if (updatedCourse) syncCourseToSupabase(updatedCourse);
         return next;
       });
     },
-    [persistTeacherCourses]
+    [persistTeacherCourses, syncCourseToSupabase]
   );
 
   const removeTeacherCourseMaterial = useCallback(
@@ -372,10 +449,12 @@ export function AulaIaProvider({ children }) {
         if (!changed) return prev;
         teacherCoursesRef.current = next;
         persistTeacherCourses(next);
+        const updatedCourse = next.find((c) => c.id === courseId);
+        if (updatedCourse) syncCourseToSupabase(updatedCourse);
         return next;
       });
     },
-    [persistTeacherCourses]
+    [persistTeacherCourses, syncCourseToSupabase]
   );
 
   const toggleTeacherCourseUnitUnlock = useCallback(
@@ -405,10 +484,12 @@ export function AulaIaProvider({ children }) {
         if (!changed) return prev;
         teacherCoursesRef.current = next;
         persistTeacherCourses(next);
+        const updatedCourse = next.find((c) => c.id === courseId);
+        if (updatedCourse) syncCourseToSupabase(updatedCourse);
         return next;
       });
     },
-    [persistTeacherCourses]
+    [persistTeacherCourses, syncCourseToSupabase]
   );
 
   const setTeacherCourseCorteUnlock = useCallback(
@@ -440,10 +521,12 @@ export function AulaIaProvider({ children }) {
         if (!changed) return prev;
         teacherCoursesRef.current = next;
         persistTeacherCourses(next);
+        const updatedCourse = next.find((c) => c.id === courseId);
+        if (updatedCourse) syncCourseToSupabase(updatedCourse);
         return next;
       });
     },
-    [persistTeacherCourses]
+    [persistTeacherCourses, syncCourseToSupabase]
   );
 
   const analyzeTeacherCourseMaterial = useCallback(

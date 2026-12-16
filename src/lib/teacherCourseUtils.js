@@ -230,3 +230,77 @@ export function buildSubjectFromTeacherCourse(course) {
     evaluacion: ''
   };
 }
+
+/**
+ * Serializa un curso del docente para persistirlo en `public.teacher_courses` (sin binarios pesados).
+ */
+export function serializeCourseForSupabase(course, teacherId) {
+  if (!course?.id || !teacherId) return null;
+  const bucket = normalizeCourseMaterialsBucket(course.materialsBucket);
+  const compactSlots = {};
+  for (const [slotId, doc] of Object.entries(bucket.slots || {})) {
+    if (!doc) {
+      compactSlots[slotId] = null;
+      continue;
+    }
+    const { fileDataUrl: _omitBinary, ...rest } = doc;
+    compactSlots[slotId] = rest;
+  }
+
+  return {
+    id: course.id,
+    teacher_id: teacherId,
+    area: normalizeCourseArea(course.area),
+    nombre: cleanStr(course.nombre),
+    semestre: cleanStr(course.semestre),
+    grado: cleanStr(course.grado),
+    facultad: cleanStr(course.facultad),
+    programa_academico: cleanStr(course.programaAcademico),
+    objetivos: cleanStr(course.objetivos),
+    materials_meta: {
+      slots: compactSlots,
+      unlockedSlots: bucket.unlockedSlots,
+      updatedAt: bucket.updatedAt || course.updatedAt || new Date().toISOString()
+    },
+    created_at: course.createdAt || new Date().toISOString(),
+    updated_at: course.updatedAt || new Date().toISOString()
+  };
+}
+
+/**
+ * Reconstruye un curso desde `public.teacher_courses`, preservando binarios locales en `localforage` si existen.
+ */
+export function deserializeCourseFromSupabase(row, localCourse = null) {
+  if (!row?.id || !row?.nombre) return null;
+  const remoteBucket = normalizeCourseMaterialsBucket(row.materials_meta);
+  const localBucket = localCourse ? normalizeCourseMaterialsBucket(localCourse.materialsBucket) : null;
+
+  if (localBucket) {
+    for (const slotId of Object.keys(remoteBucket.slots)) {
+      const remoteDoc = remoteBucket.slots[slotId];
+      const localDoc = localBucket.slots[slotId];
+      if (
+        remoteDoc &&
+        localDoc?.fileDataUrl &&
+        localDoc.fileName === remoteDoc.fileName &&
+        !remoteDoc.fileDataUrl
+      ) {
+        remoteBucket.slots[slotId] = { ...remoteDoc, fileDataUrl: localDoc.fileDataUrl };
+      }
+    }
+  }
+
+  return normalizeTeacherCourse({
+    id: row.id,
+    area: row.area,
+    nombre: row.nombre,
+    semestre: row.semestre,
+    grado: row.grado,
+    facultad: row.facultad,
+    programaAcademico: row.programa_academico,
+    objetivos: row.objetivos,
+    materialsBucket: remoteBucket,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at
+  });
+}

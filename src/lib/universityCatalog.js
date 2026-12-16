@@ -130,6 +130,19 @@ export const BASE_SCHOOL_SUBJECTS = [
   'Ética y Valores'
 ];
 
+export const BASE_SCHOOLS = [
+  'I.E. Nacional Agustín Codazzi',
+  'I.E. Alfonso López Pumarejo',
+  'I.E. Loperena',
+  'I.E. Pedro Castro Monsalvo (INSTPECAM)',
+  'I.E. Rafael Valle Meza',
+  'I.E. Prudencia Daza',
+  'I.E. Técnico Industrial',
+  'I.E. José Eugenio Martínez',
+  'Colegio Santa Fe',
+  'Colegio Comfacesar'
+];
+
 function collapseSpaces(rawValue) {
   if (rawValue === null || rawValue === undefined) return '';
   return String(rawValue).trim().replace(/\s+/g, ' ');
@@ -164,6 +177,9 @@ function getBaseListForKind(kind) {
   }
   if (kind === 'cursos_school') {
     return BASE_SCHOOL_SUBJECTS;
+  }
+  if (kind === 'colegios') {
+    return BASE_SCHOOLS;
   }
   return [];
 }
@@ -212,7 +228,9 @@ function emptyCatalogState() {
     programas: [],
     cursos_uni: [],
     cursos_school: [],
-    lastUniversity: ''
+    colegios: [],
+    lastUniversity: '',
+    lastSchool: ''
   };
 }
 
@@ -241,7 +259,9 @@ export function loadUniversityCatalog() {
         parsed.cursos_school,
         BASE_SCHOOL_SUBJECTS
       ),
-      lastUniversity: collapseSpaces(parsed.lastUniversity)
+      colegios: sanitizeCustomStringList(parsed.colegios, BASE_SCHOOLS),
+      lastUniversity: collapseSpaces(parsed.lastUniversity),
+      lastSchool: collapseSpaces(parsed.lastSchool)
     };
   } catch {
     return emptyCatalogState();
@@ -277,6 +297,11 @@ export function getUniversitiesList() {
 export function getFacultiesList() {
   const catalog = loadUniversityCatalog();
   return buildFlatEntries(BASE_FACULTIES, catalog.facultades);
+}
+
+export function getSchoolsList() {
+  const catalog = loadUniversityCatalog();
+  return buildFlatEntries(BASE_SCHOOLS, catalog.colegios);
 }
 
 /**
@@ -393,7 +418,8 @@ const VALID_CATALOG_KINDS = [
   'facultades',
   'programas',
   'cursos_uni',
-  'cursos_school'
+  'cursos_school',
+  'colegios'
 ];
 
 /**
@@ -462,6 +488,9 @@ export function renameUniversityCatalogEntry(kind, oldLabel, newRawLabel) {
     if (kind === 'universidades' && normalizeCatalogKey(catalog.lastUniversity) === oldKey) {
       nextCatalog.lastUniversity = label;
     }
+    if (kind === 'colegios' && normalizeCatalogKey(catalog.lastSchool) === oldKey) {
+      nextCatalog.lastSchool = label;
+    }
     if (kind === 'facultades') {
       nextCatalog.programas = catalog.programas.map((item) =>
         normalizeCatalogKey(item.facultad) === oldKey ? { ...item, facultad: label } : item
@@ -499,6 +528,9 @@ export function removeUniversityCatalogEntry(kind, rawLabel) {
     if (kind === 'universidades' && normalizeCatalogKey(catalog.lastUniversity) === targetKey) {
       nextCatalog.lastUniversity = '';
     }
+    if (kind === 'colegios' && normalizeCatalogKey(catalog.lastSchool) === targetKey) {
+      nextCatalog.lastSchool = '';
+    }
   }
 
   return persistUniversityCatalog(nextCatalog);
@@ -514,4 +546,16 @@ export function setLastSelectedUniversity(rawLabel) {
   const catalog = loadUniversityCatalog();
   if (catalog.lastUniversity === clean) return;
   persistUniversityCatalog({ ...catalog, lastUniversity: clean });
+}
+
+export function getLastSelectedSchool() {
+  return loadUniversityCatalog().lastSchool || '';
+}
+
+export function setLastSelectedSchool(rawLabel) {
+  const clean = collapseSpaces(rawLabel);
+  if (!clean || clean === CREATE_NEW_CATALOG_ENTRY_VALUE) return;
+  const catalog = loadUniversityCatalog();
+  if (catalog.lastSchool === clean) return;
+  persistUniversityCatalog({ ...catalog, lastSchool: clean });
 }

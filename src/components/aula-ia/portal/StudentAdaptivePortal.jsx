@@ -2,7 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { computePackageMetrics, formatGradeScale5 } from '../../../lib/aulaProgress';
 import { hydrateCoherentPackage } from '../../../lib/piarAiEngine';
 import { runViewTransition, smoothScrollToElement } from '../../../lib/motionCraft';
+import { useAulaIa } from '../../../context/AulaIaContext';
+import { findMatchingTeacherCourse } from '../../../lib/teacherCourseUtils';
+import { normalizeCourseMaterialsBucket } from '../../../lib/studyDocumentUtils';
 import { useFullscreenToggle } from '../shared/useFullscreenToggle';
+import StudyDocumentViewer from '../shared/StudyDocumentViewer';
 import AdaptiveSlidesViewer from './AdaptiveSlidesViewer';
 import AdaptiveVideoGuide from './AdaptiveVideoGuide';
 import AdaptiveInfographicViewer from './AdaptiveInfographicViewer';
@@ -53,6 +57,7 @@ export default function StudentAdaptivePortal({
   const portalContainerRef = useRef(null);
   const stageContainerRef = useRef(null);
   const prevPkgIdRef = useRef(pkg?.id || null);
+  const aulaCtx = useAulaIa();
   const { isFullscreen, toggleFullscreen: handleToggleFullscreen } = useFullscreenToggle(
     portalContainerRef
   );
@@ -570,10 +575,6 @@ export default function StudentAdaptivePortal({
                 </button>
               </div>
 
-              {activeReadingUnit.summary && (
-                <p className="aia-unit-reading-summary">{activeReadingUnit.summary}</p>
-              )}
-
               {Array.isArray(activeReadingUnit.topics) && activeReadingUnit.topics.length > 0 && (
                 <div className="aia-unit-reading-topics">
                   {activeReadingUnit.topics.map((topicItem, idx) => (
@@ -584,12 +585,38 @@ export default function StudentAdaptivePortal({
                 </div>
               )}
 
-              {activeReadingUnit.textPreview && (
-                <div className="aia-unit-reading-preview">
-                  <small>Extracto del material de lectura</small>
-                  <p>{activeReadingUnit.textPreview}</p>
-                </div>
-              )}
+              {(() => {
+                const liveCourse = findMatchingTeacherCourse(aulaCtx?.teacherCourses || [], {
+                  courseId: pkg?.includedCourseId || '',
+                  area: 'university',
+                  subjectName: pkg?.subject || '',
+                  semestre: studentProfile?.semestre || ''
+                });
+                const liveBucket = liveCourse
+                  ? normalizeCourseMaterialsBucket(liveCourse.materialsBucket)
+                  : null;
+                const liveSlotDoc = liveBucket?.slots?.[activeReadingUnit.slotId] || null;
+                const resolvedDoc =
+                  liveSlotDoc && liveSlotDoc?.analysis?.perteneceAlCurso !== false
+                    ? liveSlotDoc
+                    : activeReadingUnit.fileName
+                      ? {
+                          fileName: activeReadingUnit.fileName,
+                          mimeType: activeReadingUnit.mimeType || '',
+                          sourceType: activeReadingUnit.sourceType || '',
+                          sizeBytes: activeReadingUnit.sizeBytes || 0,
+                          textContent: activeReadingUnit.textContent || ''
+                        }
+                      : null;
+
+                return (
+                  <StudyDocumentViewer
+                    doc={resolvedDoc}
+                    fallbackSummary={activeReadingUnit.summary}
+                    fallbackPreview={activeReadingUnit.textPreview}
+                  />
+                );
+              })()}
             </div>
           )}
         </section>
