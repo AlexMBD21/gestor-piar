@@ -97,6 +97,12 @@ export default function PreviewTab({ showToast, switchTab }) {
 
     // Clonar para limpiar elementos de UI (como los saltos de página visuales)
     const element = originalElement.cloneNode(true);
+    element.style.width = '180mm';
+    element.style.maxWidth = '180mm';
+    element.style.boxSizing = 'border-box';
+    element.style.padding = '0';
+    element.style.margin = '0';
+    element.style.overflowX = 'hidden';
 
     // Ocultar elementos no deseados en la exportación
     element.querySelectorAll('.no-print').forEach(el => el.style.display = 'none');
@@ -122,22 +128,47 @@ export default function PreviewTab({ showToast, switchTab }) {
       pb.parentNode.removeChild(pb);
     });
 
-    // Centrar encabezados como en la exportación a Word
+    // Centrar encabezados y forzar ajuste de ancho/texto en todas las tablas para html2canvas
     const headerTables = element.querySelectorAll('.piar-official-header');
     headerTables.forEach(ht => {
-      ht.querySelectorAll('td').forEach(td => {
+      ht.style.width = '100%';
+      ht.style.tableLayout = 'fixed';
+      ht.style.marginBottom = '4px';
+      ht.querySelectorAll('td, th').forEach(td => {
         td.style.verticalAlign = 'middle';
         td.style.textAlign = 'center';
+        td.style.overflowWrap = 'anywhere';
+        td.style.wordBreak = 'break-word';
+        td.style.padding = '4px 6px';
+      });
+    });
+
+    element.querySelectorAll('.piar-official-table').forEach(tbl => {
+      tbl.style.width = '100%';
+      tbl.style.maxWidth = '100%';
+      tbl.style.tableLayout = 'fixed';
+      tbl.style.fontSize = '7.8pt';
+      if (tbl.style.marginBottom === '') {
+        tbl.style.marginBottom = '2px';
+      }
+      tbl.querySelectorAll('td, th').forEach(cell => {
+        cell.style.overflowWrap = 'anywhere';
+        cell.style.wordBreak = 'break-word';
+        cell.style.padding = '2px 4px';
+        cell.style.lineHeight = '1.15';
       });
     });
 
     const opt = {
-      margin: [15, 15, 15, 15],
+      margin: [10, 12, 12, 12],
       filename: `${activeStudent?.nombre ? activeStudent.nombre.replace(/\s+/g, '_') : 'Formato_PIAR'}.pdf`,
       image: { type: 'jpeg', quality: 0.98 },
-      html2canvas: { scale: 2, useCORS: true },
+      html2canvas: { scale: 2, useCORS: true, windowWidth: 794 },
       jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-      pagebreak: { mode: ['css', 'legacy'], avoid: ['tr', 'h2', 'h3'] }
+      pagebreak: {
+        mode: ['css', 'legacy'],
+        avoid: ['tr', 'h2', 'h3', '.piar-official-header', '.piar-section-header', '.piar-keep-together']
+      }
     };
 
     setIsGeneratingPdf(true);
@@ -186,8 +217,8 @@ export default function PreviewTab({ showToast, switchTab }) {
         p { margin: 0; padding: 0; mso-margin-top-alt: 0; mso-margin-bottom-alt: 0; }
 
         /* Header con logos */
-        .piar-official-header { width: 100%; border-collapse: collapse; border: 1px solid #000; background-color: #fff; margin-bottom: 8pt; mso-keep-together: yes; page-break-inside: avoid; }
-        .piar-official-header td { border: 1px solid #000; padding: 8pt 10pt; vertical-align: middle; text-align: center; }
+        .piar-official-header { width: 100%; table-layout: fixed; border-collapse: collapse; border: 1px solid #000; background-color: #fff; margin-bottom: 8pt; mso-keep-together: yes; page-break-inside: avoid; }
+        .piar-official-header td { border: 1px solid #000; padding: 8pt 10pt; vertical-align: middle; text-align: center; word-wrap: break-word; overflow-wrap: break-word; }
         .piar-official-header .title-cell { text-align: center; font-family: Arial, Helvetica, sans-serif; vertical-align: middle; padding: 8pt 6pt; }
         .piar-official-header .logo-cell { text-align: center; vertical-align: middle; padding: 6pt 8pt; }
         .piar-official-header .piar-text { font-size: 11pt; font-weight: bold; color: #000; display: block; margin: 0; padding: 0; line-height: 1.2; text-align: center; }
@@ -201,8 +232,8 @@ export default function PreviewTab({ showToast, switchTab }) {
         .preview-page-break { page-break-before: always; clear: both; }
 
         /* Tablas del documento */
-        .piar-official-table { width: 100%; border-collapse: collapse; border: 1px solid #000; margin-bottom: 4pt; background-color: #fff; font-family: Arial, Helvetica, sans-serif; font-size: 8.5pt; page-break-inside: avoid; mso-keep-together: yes; }
-        .piar-official-table td, .piar-official-table th { border: 1px solid #000; padding: 2.5pt 4.5pt; vertical-align: top; color: #000; line-height: 1.25; }
+        .piar-official-table { width: 100%; table-layout: fixed; border-collapse: collapse; border: 1px solid #000; margin-bottom: 4pt; background-color: #fff; font-family: Arial, Helvetica, sans-serif; font-size: 8.5pt; page-break-inside: avoid; mso-keep-together: yes; }
+        .piar-official-table td, .piar-official-table th { border: 1px solid #000; padding: 2.5pt 4.5pt; vertical-align: top; color: #000; line-height: 1.25; word-wrap: break-word; overflow-wrap: break-word; }
         .piar-official-table td strong { font-weight: bold; font-size: 8pt; color: #000; display: inline; }
         .piar-official-table .field-label { font-size: 8pt; font-weight: normal; color: #000; display: block; margin-bottom: 1pt; }
         .piar-official-table .table-info-note { font-style: normal; color: #000; font-size: 7.5pt; }
@@ -511,7 +542,7 @@ export default function PreviewTab({ showToast, switchTab }) {
             </table>
             <p style={{ margin: '18px 0 12px 0', fontSize: '5pt' }}>&nbsp;</p>
 
-            <table className="piar-official-table">
+            <table className="piar-official-table" style={{ marginBottom: 0 }}>
               <tbody>
                 <tr>
                   <td colSpan="2" style={{ textAlign: 'center', padding: '4px' }}>
@@ -550,7 +581,7 @@ export default function PreviewTab({ showToast, switchTab }) {
             </table>
 
             <div className="piar-section-header">1): Información general del estudiante</div>
-            <table className="piar-official-table">
+            <table className="piar-official-table" style={{ marginBottom: 0 }}>
               <tbody>
                 <tr>
                   <td style={{ width: '50%' }}>
@@ -645,7 +676,7 @@ export default function PreviewTab({ showToast, switchTab }) {
             </table>
 
             <div className="piar-section-header">2) Entorno Salud:</div>
-            <table className="piar-official-table">
+            <table className="piar-official-table" style={{ marginBottom: 0 }}>
               <tbody>
                 <tr>
                   <td style={{ width: '45%' }}>
@@ -675,7 +706,7 @@ export default function PreviewTab({ showToast, switchTab }) {
               </tbody>
             </table>
 
-            <table className="piar-official-table" style={{ marginTop: -13 }}>
+            <table className="piar-official-table" style={{ marginTop: -1, marginBottom: 0 }}>
               <tbody>
                 <tr>
                   <td style={{ width: '35%' }}>¿El niño está siendo atendido<br />por el sector salud?</td>
@@ -696,11 +727,11 @@ export default function PreviewTab({ showToast, switchTab }) {
                   </td>
                 </tr>
                 <tr>
-                  <td rowSpan="3" style={{ verticalAlign: 'middle' }}>¿El niño está asistiendo a<br />terapias?</td>
-                  <td rowSpan="3" style={{ textAlign: 'center', verticalAlign: 'middle' }}>Si<br />{(!isBlankTemplate && sal.atendidoTerapias === 'SI') ? 'X' : ''}</td>
-                  <td rowSpan="3" style={{ textAlign: 'center', verticalAlign: 'middle' }}>No<br />{(!isBlankTemplate && sal.atendidoTerapias === 'NO') ? 'X' : ''}</td>
+                  <td style={{ verticalAlign: 'middle' }}>¿El niño está asistiendo a<br />terapias?</td>
+                  <td style={{ textAlign: 'center', verticalAlign: 'middle' }}>Si<br />{(!isBlankTemplate && sal.atendidoTerapias === 'SI') ? 'X' : ''}</td>
+                  <td style={{ textAlign: 'center', verticalAlign: 'middle' }}>No<br />{(!isBlankTemplate && sal.atendidoTerapias === 'NO') ? 'X' : ''}</td>
                   <td style={{ padding: 0 }}>
-                    <table style={{ width: '100%', borderCollapse: 'collapse', border: 'none' }}>
+                    <table style={{ width: '100%', tableLayout: 'fixed', borderCollapse: 'collapse', border: 'none' }}>
                       <tbody>
                         <tr>
                           <td style={{ border: 'none', borderRight: '1px solid #000', borderBottom: '1px solid #000', width: '60%', padding: '4px 6px' }}>
@@ -733,7 +764,7 @@ export default function PreviewTab({ showToast, switchTab }) {
               </tbody>
             </table>
 
-            <table className="piar-official-table" style={{ marginTop: -13 }}>
+            <table className="piar-official-table" style={{ marginTop: -1, marginBottom: 0 }}>
               <tbody>
                 <tr>
                   <td style={{ width: '50%' }}>
@@ -782,7 +813,7 @@ export default function PreviewTab({ showToast, switchTab }) {
             <p style={{ margin: '8px 0 4px 0', fontSize: '5pt' }}>&nbsp;</p>
 
             <div className="piar-section-header">3) Entorno Hogar:</div>
-            <table className="piar-official-table">
+            <table className="piar-official-table" style={{ marginBottom: 0 }}>
               <tbody>
                 <tr>
                   <td style={{ width: '25%' }}><div className="field-label">Nombre de la madre</div><div style={{}}>{v(hog.nombreMadre)}</div></td>
@@ -802,7 +833,7 @@ export default function PreviewTab({ showToast, switchTab }) {
               </tbody>
             </table>
 
-            <table className="piar-official-table">
+            <table className="piar-official-table" style={{ marginBottom: 0 }}>
               <tbody>
                 <tr>
                   <td style={{ width: '25%' }}><div className="field-label">Nombre Cuidador</div><div style={{}}>{v(hog.nombreCuidador)}</div></td>
@@ -824,10 +855,10 @@ export default function PreviewTab({ showToast, switchTab }) {
                 <tr>
                   <td><div className="field-label">No. Hermanos</div><div style={{}}>{v(hog.numHermanos)}</div></td>
                   <td><div className="field-label">Lugar que ocupa:</div><div style={{}}>{v(hog.lugarHermanos)}</div></td>
-                  <td colSpan="2"><div className="field-label">¿Quiénes apoyan la crianza del estudiante?</div><div style={{}}>{v(hog.apoyanCrianza)}</div></td>
+                  <td colSpan="2"><div className="field-label">¿Quiénes apoyan la crianza del estudiante?</div><AutoFitText text={v(hog.apoyanCrianza)} maxHeight={18} defaultFontSize={9} minFontSize={6} /></td>
                 </tr>
                 <tr>
-                  <td colSpan="2"><div className="field-label">Personas con quien vive:</div><div style={{}}>{v(hog.personasConQuienVive)}</div></td>
+                  <td colSpan="2"><div className="field-label">Personas con quien vive:</div><AutoFitText text={v(hog.personasConQuienVive)} maxHeight={18} defaultFontSize={9} minFontSize={6} /></td>
                   <td colSpan="2"></td>
                 </tr>
                 <tr>
@@ -837,7 +868,7 @@ export default function PreviewTab({ showToast, switchTab }) {
                 <tr>
                   <td colSpan="4">
                     <div className="field-label">La familia recibe algún subsidio de alguna entidad o institución: SI {(!isBlankTemplate && hog.recibeSubsidio === 'SI') ? 'X' : '__'} NO {(!isBlankTemplate && hog.recibeSubsidio === 'NO') ? 'X' : '__'} ¿Cuál? <span style={{ color: '#888', fontWeight: 'normal' }}>(Ejemplos: Prosperidad Social, ICBF, Fundaciones, ONG, etc.)</span></div>
-                    <div style={{}}>{v(hog.subsidioCual)}</div>
+                    <AutoFitText text={v(hog.subsidioCual)} maxHeight={18} defaultFontSize={9} minFontSize={6} />
                   </td>
                 </tr>
               </tbody>
@@ -900,17 +931,17 @@ export default function PreviewTab({ showToast, switchTab }) {
               </tbody>
             </table>
 
-            <div style={{ fontWeight: 'bold', fontSize: '9pt', textDecoration: 'underline', marginTop: 6, marginBottom: 3 }}>Información de la institución educativa en la que se matricula:</div>
-            <table className="piar-official-table" style={{ marginBottom: 8 }}>
+            <div style={{ fontWeight: 'bold', fontSize: '9pt', textDecoration: 'underline', marginTop: 4, marginBottom: 2 }}>Información de la institución educativa en la que se matricula:</div>
+            <table className="piar-official-table" style={{ marginBottom: 4 }}>
               <tbody>
                 <tr>
                   <td style={{ width: '60%', padding: '4px 8px' }}>
                     <div className="field-label">Nombre de la Institución educativa a la que se matricula:</div>
-                    <div style={{}}>{v(ins.nombreIE)}</div>
+                    <AutoFitText text={v(ins.nombreIE)} maxHeight={18} defaultFontSize={9} minFontSize={6} />
                   </td>
                   <td style={{ width: '40%', padding: '4px 8px' }}>
                     <div className="field-label">Sede:</div>
-                    <div style={{}}>{v(ins.sede)}</div>
+                    <AutoFitText text={v(ins.sede)} maxHeight={18} defaultFontSize={9} minFontSize={6} />
                   </td>
                 </tr>
                 <tr>
@@ -926,50 +957,28 @@ export default function PreviewTab({ showToast, switchTab }) {
               </tbody>
             </table>
 
-            <table className="piar-official-table" style={{ marginTop: 10, minHeight: 60 }}>
+            <table className="piar-official-table piar-keep-together" style={{ width: '100%', tableLayout: 'fixed', marginTop: 4, marginBottom: 0 }}>
               <tbody>
                 <tr>
-                  <td style={{ width: '33.3%', height: 35, verticalAlign: 'bottom', borderBottom: 'none' }}>
-                    <div className="field-label" style={{ marginBottom: '18px' }}>Nombre y firma</div>
-                    <div>
-                      {firmaA1?.[0]?.signature ? (
-                        <img src={firmaA1[0].signature} alt="Firma" style={{ maxHeight: '90px', maxWidth: '100%', objectFit: 'contain', display: 'block' }} />
-                      ) : ''}
-                      {v(firmaA1?.[0]?.nombre)}
-                    </div>
-                  </td>
-                  <td style={{ width: '33.3%', height: 35, verticalAlign: 'bottom', borderBottom: 'none' }}>
-                    <div className="field-label" style={{ marginBottom: '18px' }}>Nombre y firma</div>
-                    <div>
-                      {firmaA1?.[1]?.signature ? (
-                        <img src={firmaA1[1].signature} alt="Firma" style={{ maxHeight: '90px', maxWidth: '100%', objectFit: 'contain', display: 'block' }} />
-                      ) : ''}
-                      {v(firmaA1?.[1]?.nombre)}
-                    </div>
-                  </td>
-                  <td style={{ width: '33.3%', height: 35, verticalAlign: 'bottom', borderBottom: 'none' }}>
-                    <div className="field-label" style={{ marginBottom: '18px' }}>Nombre y firma</div>
-                    <div>
-                      {firmaA1?.[2]?.signature ? (
-                        <img src={firmaA1[2].signature} alt="Firma" style={{ maxHeight: '90px', maxWidth: '100%', objectFit: 'contain', display: 'block' }} />
-                      ) : ''}
-                      {v(firmaA1?.[2]?.nombre)}
-                    </div>
-                  </td>
+                  {[0, 1, 2].map((idx) => (
+                    <td key={`firma-top-${idx}`} style={{ width: '33.33%', verticalAlign: 'top', borderBottom: 'none', padding: '4px 8px 2px' }}>
+                      <div className="field-label" style={{ marginBottom: '2px' }}>Nombre y firma</div>
+                      <div style={{ height: '42px', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', borderBottom: '1px solid #cbd5e1', marginBottom: '2px' }}>
+                        {firmaA1?.[idx]?.signature ? (
+                          <img src={firmaA1[idx].signature} alt="Firma" style={{ maxHeight: '40px', maxWidth: '100%', objectFit: 'contain', display: 'block' }} />
+                        ) : null}
+                      </div>
+                      <div style={{ fontSize: '8pt', minHeight: '12px', textAlign: 'center', lineHeight: 1.15 }}>{v(firmaA1?.[idx]?.nombre)}</div>
+                    </td>
+                  ))}
                 </tr>
                 <tr>
-                  <td style={{ borderTop: 'none' }}>
-                    <div className="field-label">Área</div>
-                    <div>{v(firmaA1?.[0]?.area)}</div>
-                  </td>
-                  <td style={{ borderTop: 'none' }}>
-                    <div className="field-label">Área</div>
-                    <div>{v(firmaA1?.[1]?.area)}</div>
-                  </td>
-                  <td style={{ borderTop: 'none' }}>
-                    <div className="field-label">Área</div>
-                    <div>{v(firmaA1?.[2]?.area)}</div>
-                  </td>
+                  {[0, 1, 2].map((idx) => (
+                    <td key={`firma-area-${idx}`} style={{ borderTop: 'none', padding: '0 8px 4px', textAlign: 'center' }}>
+                      <span className="field-label" style={{ display: 'inline', marginRight: '4px' }}>Área:</span>
+                      <span style={{ fontSize: '8pt' }}>{v(firmaA1?.[idx]?.area)}</span>
+                    </td>
+                  ))}
                 </tr>
               </tbody>
             </table>
@@ -999,7 +1008,7 @@ export default function PreviewTab({ showToast, switchTab }) {
             </table>
             <p style={{ margin: '18px 0 12px 0', fontSize: '5pt' }}>&nbsp;</p>
 
-            <table className="piar-official-table">
+            <table className="piar-official-table" style={{ marginBottom: 0 }}>
               <tbody>
                 <tr>
                   <td colSpan="4" style={{ textAlign: 'center', padding: '12px' }}>
@@ -1034,7 +1043,7 @@ export default function PreviewTab({ showToast, switchTab }) {
               </tbody>
             </table>
 
-            <table className="piar-official-table">
+            <table className="piar-official-table" style={{ marginBottom: 0 }}>
               <tbody>
                 <tr>
                   <td colSpan="2" style={{ textAlign: 'center', fontWeight: 'bold' }}>DATOS DEL ESTUDIANTE</td>
@@ -1063,7 +1072,7 @@ export default function PreviewTab({ showToast, switchTab }) {
             </table>
 
             <div style={{ fontWeight: 'bold', fontSize: '10pt', marginTop: 15, marginBottom: 8 }}>1. Características del Estudiante:</div>
-            <table className="piar-official-table">
+            <table className="piar-official-table" style={{ marginBottom: 0 }}>
               <tbody>
                 <tr>
                   <td style={{ height: 100 }}>
@@ -1140,11 +1149,58 @@ export default function PreviewTab({ showToast, switchTab }) {
               normAjustes.map((a, areaIdx) => {
                 const validTrimestres = (a.trimestres && a.trimestres.length > 0 ? a.trimestres : [a]).filter(t => Boolean(t.trimestre));
 
-                return (
+                if (validTrimestres.length === 0) {
+                  return (
+                    <table
+                      key={a.id || `area-${areaIdx}`}
+                      className="piar-official-table piar-keep-together"
+                      style={{ fontSize: '8pt', marginTop: areaIdx === 0 ? 0 : 10, marginBottom: 8 }}
+                    >
+                      <thead>
+                        <tr style={{ backgroundColor: '#f8fafc', textAlign: 'left' }}>
+                          <th colSpan="2" style={{ border: '1px solid #000', padding: '6px 8px', fontWeight: 'normal', fontSize: '8.5pt' }}>
+                            <strong>Docente:</strong> {v(a.docente || gen2.docentesElaboran)}
+                          </th>
+                          <th colSpan="2" style={{ border: '1px solid #000', padding: '6px 8px', fontWeight: 'normal', fontSize: '8.5pt' }}>
+                            <strong>Estudiante:</strong> {isBlankTemplate ? '' : v(activeStudent?.nombre)}
+                          </th>
+                          <th colSpan="1" style={{ border: '1px solid #000', padding: '6px 8px', fontWeight: 'normal', fontSize: '8.5pt' }}>
+                            <strong>Grado:</strong> {isBlankTemplate ? '' : v(activeStudent?.grado || gen2.grado)}
+                          </th>
+                        </tr>
+                        <tr style={{ textAlign: 'center', backgroundColor: '#fff' }}>
+                          <th style={{ width: '12%', border: '1px solid #000', padding: 6, fontWeight: 'bold' }}>ÁREA S/ A P R E N D I Z A J E S</th>
+                          <th style={{ width: '22%', border: '1px solid #000', padding: 6, fontWeight: 'bold' }}>OBJETIVOS/PROPÓSITOS<br /><span style={{ fontWeight: 'normal', fontSize: '7.5pt' }}>(Estas son para todo el grado, de acuerdo con los EBC y los DBA)<br /><br /><strong>Primer trimestre</strong></span></th>
+                          <th style={{ width: '22%', border: '1px solid #000', padding: 6, fontWeight: 'bold' }}>BARRERAS QUE SE EVIDENCIAN EN EL CONTEXTO SOBRE LAS QUE SE DEBEN TRABAJAR</th>
+                          <th style={{ width: '22%', border: '1px solid #000', padding: 6, fontWeight: 'bold' }}>AJUSTES RAZONABLES<br /><span style={{ fontWeight: 'normal', fontSize: '7.5pt' }}>(Apoyos/estrategias)</span></th>
+                          <th style={{ width: '22%', border: '1px solid #000', padding: 6, fontWeight: 'bold' }}>EVALUACIÓN DE LOS AJUSTES<br /><br /><span style={{ fontWeight: 'normal', fontSize: '7.5pt' }}>(Dejar espacio para observaciones. Realizar seguimiento 3 veces en el año como mínimo- de acuerdo con la periodicidad establecida en el Sistema Institucional de Evaluación de los Estudiantes SIEE)</span></th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr>
+                          <td style={{ verticalAlign: 'middle', textAlign: 'center', fontWeight: 'bold', width: '12%', border: '1px solid #000', padding: '6px' }}>
+                            <strong style={{ display: 'block', fontSize: '9pt', textTransform: 'uppercase' }}>{a.area}</strong>
+                            {a.asignatura && (
+                              <span style={{ fontWeight: 'normal', fontSize: '7.5pt', color: '#334155', display: 'block', marginTop: 4 }}>
+                                Asignatura: <strong>{a.asignatura}</strong>
+                              </span>
+                            )}
+                          </td>
+                          <td>—</td>
+                          <td>—</td>
+                          <td>—</td>
+                          <td>—</td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  );
+                }
+
+                return validTrimestres.map((t, index) => (
                   <table
-                    key={a.id || `area-${areaIdx}`}
-                    className="piar-official-table"
-                    style={{ fontSize: '8pt', marginTop: areaIdx === 0 ? 0 : 16, marginBottom: 14 }}
+                    key={t.id || `${a.id || areaIdx}-${index}`}
+                    className="piar-official-table piar-keep-together"
+                    style={{ fontSize: '8pt', marginTop: areaIdx === 0 && index === 0 ? 0 : 10, marginBottom: 8 }}
                   >
                     <thead>
                       {/* Encabezado de identificación por Área: Docente, Estudiante y Grado */}
@@ -1169,61 +1225,48 @@ export default function PreviewTab({ showToast, switchTab }) {
                       </tr>
                     </thead>
                     <tbody>
-                      {validTrimestres.length === 0 ? (
-                        <tr>
-                          <td style={{ verticalAlign: 'middle', textAlign: 'center', fontWeight: 'bold', width: '12%', border: '1px solid #000', padding: '6px' }}>
-                            <strong style={{ display: 'block', fontSize: '9pt', textTransform: 'uppercase' }}>{a.area}</strong>
-                            {a.asignatura && (
-                              <span style={{ fontWeight: 'normal', fontSize: '7.5pt', color: '#334155', display: 'block', marginTop: 4 }}>
-                                Asignatura: <strong>{a.asignatura}</strong>
-                              </span>
-                            )}
-                          </td>
-                          <td>—</td>
-                          <td>—</td>
-                          <td>—</td>
-                          <td>—</td>
-                        </tr>
-                      ) : (
-                        validTrimestres.map((t, index) => (
-                          <React.Fragment key={t.id || `${a.id}-${index}`}>
-                            {/* Celda divisora de Trimestre/Periodo que abarca todas las columnas */}
-                            <tr className="trimestre-divider-row">
-                              <td
-                                colSpan="5"
-                                style={{
-                                  textAlign: 'center',
-                                  fontWeight: 'bold',
-                                  fontSize: '9pt',
-                                  backgroundColor: '#ffffff',
-                                  padding: '6px 8px',
-                                  border: '1px solid #000'
-                                }}
-                              >
-                                {t.trimestre}
-                              </td>
-                            </tr>
-                            {/* Fila de contenido del Área para este Trimestre */}
-                            <tr>
-                              <td style={{ verticalAlign: 'middle', textAlign: 'center', fontWeight: 'bold', width: '12%', border: '1px solid #000', padding: '6px' }}>
-                                <strong style={{ display: 'block', fontSize: '9pt', textTransform: 'uppercase' }}>{a.area}</strong>
-                                {a.asignatura && (
-                                  <span style={{ fontWeight: 'normal', fontSize: '7.5pt', color: '#334155', display: 'block', marginTop: '4px' }}>
-                                    Asignatura: <strong>{a.asignatura}</strong>
-                                  </span>
-                                )}
-                              </td>
-                              <td style={{ border: '1px solid #000', padding: '6px', verticalAlign: 'top' }}>{v(t.objetivos)}</td>
-                              <td style={{ border: '1px solid #000', padding: '6px', verticalAlign: 'top' }}>{v(t.barreras || t.bareras)}</td>
-                              <td style={{ border: '1px solid #000', padding: '6px', verticalAlign: 'top' }}>{v(t.ajustes)}</td>
-                              <td style={{ border: '1px solid #000', padding: '6px', verticalAlign: 'top' }}>{v(t.evaluacion)}</td>
-                            </tr>
-                          </React.Fragment>
-                        ))
-                      )}
+                      {/* Celda divisora de Trimestre/Periodo que abarca todas las columnas */}
+                      <tr className="trimestre-divider-row">
+                        <td
+                          colSpan="5"
+                          style={{
+                            textAlign: 'center',
+                            fontWeight: 'bold',
+                            fontSize: '9pt',
+                            backgroundColor: '#ffffff',
+                            padding: '6px 8px',
+                            border: '1px solid #000'
+                          }}
+                        >
+                          {t.trimestre}
+                        </td>
+                      </tr>
+                      {/* Fila de contenido del Área para este Trimestre */}
+                      <tr>
+                        <td style={{ verticalAlign: 'middle', textAlign: 'center', fontWeight: 'bold', width: '12%', border: '1px solid #000', padding: '6px' }}>
+                          <strong style={{ display: 'block', fontSize: '9pt', textTransform: 'uppercase' }}>{a.area}</strong>
+                          {a.asignatura && (
+                            <span style={{ fontWeight: 'normal', fontSize: '7.5pt', color: '#334155', display: 'block', marginTop: '4px' }}>
+                              Asignatura: <strong>{a.asignatura}</strong>
+                            </span>
+                          )}
+                        </td>
+                        <td style={{ border: '1px solid #000', padding: '6px', verticalAlign: 'top' }}>
+                          <AutoFitText text={v(t.objetivos)} maxHeight={110} defaultFontSize={9} minFontSize={6} />
+                        </td>
+                        <td style={{ border: '1px solid #000', padding: '6px', verticalAlign: 'top' }}>
+                          <AutoFitText text={v(t.barreras || t.bareras)} maxHeight={110} defaultFontSize={9} minFontSize={6} />
+                        </td>
+                        <td style={{ border: '1px solid #000', padding: '6px', verticalAlign: 'top' }}>
+                          <AutoFitText text={v(t.ajustes)} maxHeight={110} defaultFontSize={9} minFontSize={6} />
+                        </td>
+                        <td style={{ border: '1px solid #000', padding: '6px', verticalAlign: 'top' }}>
+                          <AutoFitText text={v(t.evaluacion)} maxHeight={110} defaultFontSize={9} minFontSize={6} />
+                        </td>
+                      </tr>
                     </tbody>
                   </table>
-                );
+                ));
               })
             )}
 
@@ -1297,7 +1340,7 @@ export default function PreviewTab({ showToast, switchTab }) {
             <div style={{ fontWeight: 'bold', fontSize: '9pt', marginTop: 8, marginBottom: 4 }}>
               3. Recomendaciones para el Plan de Mejoramiento Institucional (PMI) para la eliminación de barreras y la creación de procesos para la participación, el aprendizaje y el progreso de los estudiantes:
             </div>
-            <table className="piar-official-table">
+            <table className="piar-official-table" style={{ marginBottom: 0 }}>
               <thead>
                 <tr style={{ backgroundColor: '#fff', fontWeight: 'bold', textAlign: 'center' }}>
                   <th style={{ width: '25%', border: '1px solid #000', padding: 6, fontWeight: 'bold' }}>ACTORES</th>
@@ -1309,8 +1352,12 @@ export default function PreviewTab({ showToast, switchTab }) {
                 {pmi.map(p => (
                   <tr key={p.actor}>
                     <td style={{ fontWeight: 'bold' }}>{p.actor}</td>
-                    <td>{v(p.acciones)}</td>
-                    <td>{v(p.estrategias)}</td>
+                    <td>
+                      <AutoFitText text={v(p.acciones)} maxHeight={65} defaultFontSize={9} minFontSize={6} />
+                    </td>
+                    <td>
+                      <AutoFitText text={v(p.estrategias)} maxHeight={65} defaultFontSize={9} minFontSize={6} />
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -1320,50 +1367,28 @@ export default function PreviewTab({ showToast, switchTab }) {
               <strong>Firma y cargo de quienes realizan el proceso de valoración:</strong> Docentes, coordinadores, docente de apoyo, etc.
             </div>
 
-            <table className="piar-official-table" style={{ marginTop: 8 }}>
+            <table className="piar-official-table piar-keep-together" style={{ width: '100%', tableLayout: 'fixed', marginTop: 6, marginBottom: 0 }}>
               <tbody>
                 <tr>
-                  <td style={{ width: '33.3%', height: 35, verticalAlign: 'bottom', borderBottom: 'none' }}>
-                    <div className="field-label" style={{ marginBottom: '18px' }}>Nombre y firma</div>
-                    <div>
-                      {firmaA2?.[0]?.signature ? (
-                        <img src={firmaA2[0].signature} alt="Firma" style={{ maxHeight: '90px', maxWidth: '100%', objectFit: 'contain', display: 'block' }} />
-                      ) : ''}
-                      {v(firmaA2?.[0]?.nombre)}
-                    </div>
-                  </td>
-                  <td style={{ width: '33.3%', height: 35, verticalAlign: 'bottom', borderBottom: 'none' }}>
-                    <div className="field-label" style={{ marginBottom: '18px' }}>Nombre y firma</div>
-                    <div>
-                      {firmaA2?.[1]?.signature ? (
-                        <img src={firmaA2[1].signature} alt="Firma" style={{ maxHeight: '90px', maxWidth: '100%', objectFit: 'contain', display: 'block' }} />
-                      ) : ''}
-                      {v(firmaA2?.[1]?.nombre)}
-                    </div>
-                  </td>
-                  <td style={{ width: '33.3%', height: 35, verticalAlign: 'bottom', borderBottom: 'none' }}>
-                    <div className="field-label" style={{ marginBottom: '18px' }}>Nombre y firma</div>
-                    <div>
-                      {firmaA2?.[2]?.signature ? (
-                        <img src={firmaA2[2].signature} alt="Firma" style={{ maxHeight: '90px', maxWidth: '100%', objectFit: 'contain', display: 'block' }} />
-                      ) : ''}
-                      {v(firmaA2?.[2]?.nombre)}
-                    </div>
-                  </td>
+                  {[0, 1, 2].map((idx) => (
+                    <td key={`firma-a2-top-${idx}`} style={{ width: '33.33%', verticalAlign: 'top', borderBottom: 'none', padding: '4px 8px 2px' }}>
+                      <div className="field-label" style={{ marginBottom: '2px' }}>Nombre y firma</div>
+                      <div style={{ height: '46px', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', borderBottom: '1px solid #cbd5e1', marginBottom: '2px' }}>
+                        {firmaA2?.[idx]?.signature ? (
+                          <img src={firmaA2[idx].signature} alt="Firma" style={{ maxHeight: '44px', maxWidth: '100%', objectFit: 'contain', display: 'block' }} />
+                        ) : null}
+                      </div>
+                      <div style={{ fontSize: '8pt', minHeight: '12px', textAlign: 'center', lineHeight: 1.15 }}>{v(firmaA2?.[idx]?.nombre)}</div>
+                    </td>
+                  ))}
                 </tr>
                 <tr>
-                  <td style={{ borderTop: 'none' }}>
-                    <div className="field-label">Área</div>
-                    <div>{v(firmaA2?.[0]?.area)}</div>
-                  </td>
-                  <td style={{ borderTop: 'none' }}>
-                    <div className="field-label">Área</div>
-                    <div>{v(firmaA2?.[1]?.area)}</div>
-                  </td>
-                  <td style={{ borderTop: 'none' }}>
-                    <div className="field-label">Área</div>
-                    <div>{v(firmaA2?.[2]?.area)}</div>
-                  </td>
+                  {[0, 1, 2].map((idx) => (
+                    <td key={`firma-a2-area-${idx}`} style={{ borderTop: 'none', padding: '0 8px 4px', textAlign: 'center' }}>
+                      <span className="field-label" style={{ display: 'inline', marginRight: '4px' }}>Área:</span>
+                      <span style={{ fontSize: '8pt' }}>{v(firmaA2?.[idx]?.area)}</span>
+                    </td>
+                  ))}
                 </tr>
               </tbody>
             </table>
@@ -1391,7 +1416,7 @@ export default function PreviewTab({ showToast, switchTab }) {
             </table>
             <p style={{ margin: '18px 0 12px 0', fontSize: '5pt' }}>&nbsp;</p>
 
-            <table className="piar-official-table">
+            <table className="piar-official-table" style={{ marginBottom: 0 }}>
               <tbody>
                 <tr>
                   <td colSpan="3" style={{ textAlign: 'center', padding: '12px' }}>
@@ -1462,12 +1487,12 @@ export default function PreviewTab({ showToast, switchTab }) {
               <p style={{ marginBottom: 10 }}><strong>La Familia se compromete</strong> a cumplir y firmar los compromisos señalados en el PIAR, y en particular a:</p>
             </div>
 
-            <table className="piar-official-table">
+            <table className="piar-official-table" style={{ marginBottom: 0 }}>
               <tbody>
                 <tr>
-                  <td style={{ height: 250 }}>
+                  <td style={{ height: 250, verticalAlign: 'top' }}>
                     <span style={{ fontSize: '8.5pt', color: '#666', display: 'block', marginBottom: 8, fontStyle: 'italic' }}>Compromisos específicos para implementar en el aula:</span>
-                    {v(s.anexo3.compromisosAula)}
+                    <AutoFitText text={v(s.anexo3.compromisosAula)} maxHeight={210} defaultFontSize={9.5} minFontSize={6.5} />
                   </td>
                 </tr>
               </tbody>

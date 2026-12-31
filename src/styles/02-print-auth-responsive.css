@@ -135,10 +135,12 @@
   .preview-document {
     padding: 0 !important;
     margin: 0 !important;
+    width: 100% !important;
     max-width: 100% !important;
     box-shadow: none !important;
     border: none !important;
     background: #ffffff !important;
+    overflow-x: hidden !important;
   }
 
   .piar-section-header {
@@ -147,6 +149,8 @@
   }
 
   .piar-official-header {
+    width: 100% !important;
+    table-layout: fixed !important;
     page-break-inside: avoid !important;
     break-inside: avoid !important;
     page-break-after: avoid !important;
@@ -158,9 +162,13 @@
   .piar-official-header td {
     padding: 5px 8px !important;
     vertical-align: middle !important;
+    overflow-wrap: anywhere !important;
+    word-break: break-word !important;
   }
 
   .piar-official-table {
+    width: 100% !important;
+    table-layout: fixed !important;
     page-break-inside: auto !important;
     break-inside: auto !important;
     margin-bottom: 6px !important;
@@ -180,6 +188,8 @@
   .piar-official-table th {
     padding: 3px 5px !important;
     line-height: 1.25 !important;
+    overflow-wrap: anywhere !important;
+    word-break: break-word !important;
   }
 
   /* Ocultar footer en flujo normal para que no quede a mitad de hoja */
