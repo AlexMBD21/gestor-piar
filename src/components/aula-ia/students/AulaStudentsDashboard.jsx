@@ -4,6 +4,7 @@ import { STUDENT_AREAS, buildAcademicLabel } from '../../../lib/studentUtils';
 import OriginFilterSwitch from '../studio/OriginFilterSwitch';
 import ListPagination from '../../ui/ListPagination';
 import ActionMenu from '../../ui/ActionMenu';
+import RightDrawer from '../../ui/RightDrawer';
 
 const STUDENTS_PER_PAGE = 8;
 
@@ -41,6 +42,7 @@ export default function AulaStudentsDashboard({
   const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'with-material' | 'pending'
   const [currentPage, setCurrentPage] = useState(1);
   const [activeDropdownId, setActiveDropdownId] = useState(null);
+  const [profilePreviewStudent, setProfilePreviewStudent] = useState(null);
   const dashboardRef = useRef(null);
   const listRef = useRef(null);
   const prevAreaRef = useRef(activeArea);
@@ -491,6 +493,31 @@ export default function AulaStudentsDashboard({
                           {linkedPiarsCount > 0 ? `${linkedPiarsCount} PIAR` : 'Sin PIAR'}
                         </span>
                       </span>
+                      {profile.condicionEstudiante && (
+                        <button
+                          type="button"
+                          className="sc-grade-badge"
+                          style={{
+                            background: 'rgba(14, 165, 233, 0.12)',
+                            color: '#0369a1',
+                            border: '1px solid rgba(14, 165, 233, 0.28)',
+                            cursor: 'pointer',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '4px'
+                          }}
+                          title="Ver condición y perfil de apoyo del estudiante"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setProfilePreviewStudent(student);
+                          }}
+                        >
+                          <span className="material-symbols-outlined aia-icon-13" aria-hidden="true">
+                            psychology
+                          </span>
+                          <span>{profile.condicionEstudiante}</span>
+                        </button>
+                      )}
                     </div>
 
                     {/* Fila 2: Metadatos específicos del área */}
@@ -675,6 +702,22 @@ export default function AulaStudentsDashboard({
 
                   {/* Área de acciones derecha */}
                   <div className="sc-actions no-print" onClick={(e) => e.stopPropagation()}>
+                    <button
+                      type="button"
+                      className="sc-btn-manage"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setProfilePreviewStudent(student);
+                      }}
+                      title="Ver condición y perfil de apoyo del estudiante"
+                      aria-haspopup="dialog"
+                    >
+                      <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
+                        psychology
+                      </span>
+                      <span>Ver perfil</span>
+                    </button>
+
                     {isSelected && typeof onDeselectStudent === 'function' ? (
                       <button
                         type="button"
@@ -764,6 +807,104 @@ export default function AulaStudentsDashboard({
           onPageChange={setCurrentPage}
         />
       </div>
+
+      {(() => {
+        const previewProfile = profilePreviewStudent?.profile || {};
+        const previewName =
+          profilePreviewStudent?.full_name ||
+          [previewProfile.nombres, previewProfile.apellidos].filter(Boolean).join(' ') ||
+          'Estudiante';
+        const previewCondition = previewProfile.condicionEstudiante || '';
+        const previewInfo = previewProfile.informacionEstudiante || '';
+        const previewDoc =
+          profilePreviewStudent?.document_number ||
+          previewProfile.numeroIdentificacion ||
+          'Sin documento';
+        const previewAcademic =
+          profilePreviewStudent?.academic_label ||
+          previewProfile.semestre ||
+          previewProfile.grado ||
+          'Sin asignar';
+        const previewIsUni = profilePreviewStudent?.area === STUDENT_AREAS.UNIVERSITY;
+        const previewInstitution = previewIsUni
+          ? previewProfile.programaAcademico || previewProfile.institucion || 'Sin asignar'
+          : previewProfile.institucion || 'Sin asignar';
+
+        return (
+          <RightDrawer
+            isOpen={Boolean(profilePreviewStudent)}
+            onClose={() => setProfilePreviewStudent(null)}
+            titleId="student-support-profile-title"
+            eyebrow={previewIsUni ? 'UNIVERSIDAD · AULA IA' : 'COLEGIO · AULA IA'}
+            title={previewName}
+            icon="psychology"
+            width="460px"
+            sheetClassName="aia-uni-drawer-sheet"
+          >
+            <div className="student-drawer-body aia-uni-drawer-body">
+              <div className="aia-uni-form-body">
+                <div className="aia-uni-block">
+                  <span className="aia-uni-block-label">Identificación del estudiante</span>
+                  <div className="aia-uni-grid-2">
+                    <div className="aia-uni-field">
+                      <label>Documento</label>
+                      <div className="aia-uni-input aia-tabular" style={{ display: 'flex', alignItems: 'center' }}>
+                        {previewDoc}
+                      </div>
+                    </div>
+                    <div className="aia-uni-field">
+                      <label>{previewIsUni ? 'Semestre' : 'Grado'}</label>
+                      <div className="aia-uni-input" style={{ display: 'flex', alignItems: 'center' }}>
+                        {previewAcademic}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="aia-uni-field">
+                    <label>{previewIsUni ? 'Programa académico' : 'Colegio / Institución'}</label>
+                    <div className="aia-uni-input" style={{ display: 'flex', alignItems: 'center' }}>
+                      {previewInstitution}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="aia-uni-block">
+                  <span className="aia-uni-block-label">Condición y perfil de apoyo para Aula IA</span>
+                  <div className="aia-uni-field">
+                    <label>Condición / Diagnóstico registrado</label>
+                    <div
+                      className="aia-uni-input"
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        fontWeight: previewCondition ? 600 : 400
+                      }}
+                    >
+                      {previewCondition || 'Sin condición específica registrada'}
+                    </div>
+                  </div>
+                  <div className="aia-uni-field">
+                    <label>Información del estudiante para adaptación IA</label>
+                    <div
+                      className="aia-uni-input"
+                      style={{
+                        minHeight: '92px',
+                        whiteSpace: 'pre-wrap',
+                        lineHeight: 1.45,
+                        height: 'auto',
+                        paddingTop: '10px',
+                        paddingBottom: '10px'
+                      }}
+                    >
+                      {previewInfo ||
+                        'Aún no se ha agregado información adicional para adaptar los materiales.'}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </RightDrawer>
+        );
+      })()}
     </div>
   );
 }
