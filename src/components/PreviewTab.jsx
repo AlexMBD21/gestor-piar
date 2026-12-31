@@ -1252,16 +1252,16 @@ export default function PreviewTab({ showToast, switchTab }) {
                           )}
                         </td>
                         <td style={{ border: '1px solid #000', padding: '6px', verticalAlign: 'top' }}>
-                          <AutoFitText text={v(t.objetivos)} maxHeight={110} defaultFontSize={9} minFontSize={6} />
+                          <AutoFitText text={v(t.objetivos)} maxHeight={110} defaultFontSize={8.5} minFontSize={5.5} />
                         </td>
                         <td style={{ border: '1px solid #000', padding: '6px', verticalAlign: 'top' }}>
-                          <AutoFitText text={v(t.barreras || t.bareras)} maxHeight={110} defaultFontSize={9} minFontSize={6} />
+                          <AutoFitText text={v(t.barreras || t.bareras)} maxHeight={110} defaultFontSize={8.5} minFontSize={5.5} />
                         </td>
                         <td style={{ border: '1px solid #000', padding: '6px', verticalAlign: 'top' }}>
-                          <AutoFitText text={v(t.ajustes)} maxHeight={110} defaultFontSize={9} minFontSize={6} />
+                          <AutoFitText text={v(t.ajustes)} maxHeight={110} defaultFontSize={8.5} minFontSize={5.5} />
                         </td>
                         <td style={{ border: '1px solid #000', padding: '6px', verticalAlign: 'top' }}>
-                          <AutoFitText text={v(t.evaluacion)} maxHeight={110} defaultFontSize={9} minFontSize={6} />
+                          <AutoFitText text={v(t.evaluacion)} maxHeight={110} defaultFontSize={8.5} minFontSize={5.5} />
                         </td>
                       </tr>
                     </tbody>
