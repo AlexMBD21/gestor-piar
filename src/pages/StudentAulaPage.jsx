@@ -11,6 +11,7 @@ import {
 import { animateStaggerIn, runViewTransition } from '../lib/motionCraft';
 import { useFullscreenToggle } from '../components/aula-ia/shared/useFullscreenToggle';
 import StudentAdaptivePortal from '../components/aula-ia/portal/StudentAdaptivePortal';
+import StudentSidebar from '../components/aula-ia/portal/StudentSidebar';
 
 function getSubjectIcon(subject = '') {
   const s = String(subject || '').toLowerCase();
@@ -41,6 +42,8 @@ export default function StudentAulaPage() {
   });
   const [initialSlideRequest, setInitialSlideRequest] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [activeNavView, setActiveNavView] = useState('materials');
   const [darkMode, setDarkMode] = useState(() => {
     try {
       return localStorage.getItem('piar_dark_mode') === 'true';
@@ -190,7 +193,15 @@ export default function StudentAulaPage() {
       nombreCompleto: studentSession?.studentName || 'Estudiante',
       primerNombre: String(studentSession?.studentName || 'Estudiante').split(/\s+/)[0],
       grado: studentSession?.studentGrade || '',
-      numeroIdentificacion: studentSession?.studentDoc || ''
+      numeroIdentificacion: studentSession?.studentDoc || '',
+      condicionEstudiante:
+        studentSession?.condicionEstudiante ||
+        studentSession?.profile?.condicionEstudiante ||
+        '',
+      informacionEstudiante:
+        studentSession?.informacionEstudiante ||
+        studentSession?.profile?.informacionEstudiante ||
+        ''
     }),
     [studentSession]
   );
@@ -266,99 +277,141 @@ export default function StudentAulaPage() {
   return (
     <div
       ref={pageShellRef}
-      className={`aia-student-page-shell ${isFullscreen ? 'is-page-fullscreen' : ''}`}
+      className={`app-container aia-student-page-shell ${sidebarCollapsed ? 'sidebar-collapsed' : ''} ${isFullscreen ? 'is-page-fullscreen' : ''}`}
+      style={{ display: 'flex', flexDirection: 'row', minHeight: '100vh' }}
     >
+      {!isFullscreen && (
+        <StudentSidebar
+          studentName={studentProfile.nombreCompleto}
+          studentAcademic={
+            studentProfile.grado
+              ? String(studentProfile.grado).toLowerCase().includes('grado') ||
+                String(studentProfile.grado).toLowerCase().includes('semestre')
+                ? studentProfile.grado
+                : `Grado ${studentProfile.grado}`
+              : ''
+          }
+          activeView={activeNavView}
+          onChangeView={(view) => {
+            setActiveNavView(view);
+            if (view === 'materials' || view === 'courses') handleSelectPackage(null);
+          }}
+          sidebarCollapsed={sidebarCollapsed}
+          setSidebarCollapsed={setSidebarCollapsed}
+          darkMode={darkMode}
+          onToggleDarkMode={handleToggleDarkMode}
+          onSignOut={() => {
+            setSelectedPkgId(null);
+            signOut();
+          }}
+        />
+      )}
+
+      <div
+        className="main-content"
+        style={{
+          flex: 1,
+          minWidth: 0,
+          marginLeft: isFullscreen ? 0 : sidebarCollapsed ? 'var(--sidebar-collapsed-width, 76px)' : 'var(--sidebar-width, 260px)',
+          transition: 'margin-left 0.28s cubic-bezier(0.22, 1, 0.36, 1)',
+          display: 'flex',
+          flexDirection: 'column'
+        }}
+      >
       {/* Topbar fija superior a ancho completo (se oculta en pantalla completa para máxima concentración) */}
       {!isFullscreen && (
-        <header className="aia-student-topbar">
-        <div className="aia-student-topbar-inner">
-          <button
-            type="button"
-            className="aia-student-brand aia-student-brand-btn"
-            onClick={() => handleSelectPackage(null)}
-            title="Volver al inicio de Mi Aula"
-          >
-            <div className="aia-student-brand-badge">
-              <span
-                className="material-symbols-outlined"
-                style={{ fontSize: '22px', color: '#ffffff' }}
-              >
-                school
-              </span>
-            </div>
-            <div>
-              <h2>Mi Aula Adaptativa</h2>
-              <span>
-                <strong>{studentProfile.nombreCompleto}</strong>
-                {studentProfile.grado ? ` · Grado ${studentProfile.grado}` : ''}
-                {studentProfile.numeroIdentificacion
-                  ? ` · Doc. ${studentProfile.numeroIdentificacion}`
-                  : ''}
-              </span>
-            </div>
-          </button>
-
-          <div className="aia-student-bar-actions">
-            <button
-              type="button"
-              className={`mobile-top-bar__theme mobile-theme-toggle-btn aia-student-theme-btn ${
-                darkMode ? 'is-dark' : ''
-              }`}
-              onClick={handleToggleDarkMode}
-              title={darkMode ? 'Cambiar a modo claro' : 'Cambiar a modo pizarra oscuro'}
-              aria-label={darkMode ? 'Cambiar a modo claro' : 'Cambiar a modo pizarra oscuro'}
-              aria-pressed={darkMode}
-            >
-              <span className="sidebar-theme-icon" aria-hidden="true">
-                <svg
-                  className="theme-svg-sun"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <circle cx="12" cy="12" r="4" />
-                  <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
-                </svg>
-                <svg
-                  className="theme-svg-moon"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
-                </svg>
-              </span>
-            </button>
-            <button
-              type="button"
-              className="aia-student-logout-btn"
-              onClick={() => {
-                setSelectedPkgId(null);
-                signOut();
-              }}
-              title="Cerrar sesión"
-            >
-              <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
-                logout
-              </span>
-              <span>Cerrar Sesión</span>
+        <header className="aia-student-topbar" style={{ height: '46px', minHeight: '46px', padding: '0 20px', boxSizing: 'border-box', display: 'flex', alignItems: 'center' }}>
+          <div className="aia-student-topbar-inner" style={{ width: '100%', maxWidth: 'none', margin: 0, justifyContent: 'flex-start', paddingLeft: '8px' }}>
+            <button type="button" className="aia-student-brand aia-student-brand-btn" onClick={() => handleSelectPackage(null)} title="Volver al inicio de Mi Aula">
+              <div>
+                <h2>{activeNavView === "profile" ? "Mi Perfil" : activeNavView === "courses" ? "Mis Materias" : "Materiales IA"}</h2>
+              </div>
             </button>
           </div>
-        </div>
-      </header>
+        </header>
       )}
 
       <div ref={scrollViewportRef} className="aia-student-scroll-viewport">
         <div className="aia-student-page-inner">
 
-        {/* VISTA A: Portada "Mi Aula" (Tablero de todas las materias asociadas a su documento) */}
-        {!activePkg ? (
+        {/* VISTA: Mis Materias (Cursos y Unidades reales) */}
+        {!activePkg && activeNavView === 'courses' ? (
+          <main className="aia-student-home">
+            <section className="aia-student-hero-card aia-student-hero-refined">
+              <div className="aia-student-hero-text">
+                <h1>Mis Materias</h1>
+                <p>Aquí encontrarás los cursos y unidades de lectura habilitados por tus docentes.</p>
+              </div>
+            </section>
+            <div className="aia-bento-card aia-student-empty-state">
+              <span className="material-symbols-outlined aia-student-empty-icon">
+                menu_book
+              </span>
+              <h3>Próximamente verás tus cursos asignados aquí</h3>
+              <p>
+                Esta sección está separada de tus <strong>Materiales IA</strong>. Aquí se mostrarán
+                tus materias oficiales, guías y unidades de lectura desbloqueadas por tus docentes.
+              </p>
+              <button
+                type="button"
+                className="aia-btn-primary"
+                onClick={() => setActiveNavView('materials')}
+              >
+                <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
+                  auto_awesome
+                </span>
+                <span>Ir a Materiales IA</span>
+              </button>
+            </div>
+          </main>
+        ) : !activePkg && activeNavView === 'profile' ? (
+          /* VISTA: Mi Perfil de Aprendizaje */
+          <main className="aia-student-home">
+            <section className="aia-student-hero-card aia-student-hero-refined">
+              <div className="aia-student-hero-text">
+                <h1>Mi Perfil de Aprendizaje</h1>
+                <p>Información personal y preferencias para acompañarte mejor en tu estudio.</p>
+              </div>
+            </section>
+            <div className="aia-bento-card" style={{ padding: '24px', display: 'grid', gap: '16px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
+                <div style={{ padding: '14px', borderRadius: '12px', background: 'rgba(148, 163, 184, 0.08)' }}>
+                  <div style={{ fontSize: '12px', opacity: 0.7, marginBottom: '4px' }}>Nombre completo</div>
+                  <div style={{ fontSize: '15px', fontWeight: 600 }}>{studentProfile.nombreCompleto}</div>
+                </div>
+                <div style={{ padding: '14px', borderRadius: '12px', background: 'rgba(148, 163, 184, 0.08)' }}>
+                  <div style={{ fontSize: '12px', opacity: 0.7, marginBottom: '4px' }}>Nivel académico</div>
+                  <div style={{ fontSize: '15px', fontWeight: 600 }}>{studentProfile.grado || 'Sin asignar'}</div>
+                </div>
+                <div style={{ padding: '14px', borderRadius: '12px', background: 'rgba(148, 163, 184, 0.08)' }}>
+                  <div style={{ fontSize: '12px', opacity: 0.7, marginBottom: '4px' }}>Documento</div>
+                  <div className="aia-tabular" style={{ fontSize: '15px', fontWeight: 600 }}>{studentProfile.numeroIdentificacion || 'Sin documento'}</div>
+                </div>
+              </div>
+              <div style={{ padding: '16px', borderRadius: '12px', background: 'rgba(14, 165, 233, 0.08)', border: '1px solid rgba(14, 165, 233, 0.2)', display: 'grid', gap: '10px' }}>
+                <div>
+                  <div style={{ fontSize: '12px', fontWeight: 700, color: '#0369a1', marginBottom: '4px' }}>
+                    Condición / Perfil de apoyo
+                  </div>
+                  <div style={{ fontSize: '14.5px', fontWeight: 600 }}>
+                    {studentProfile.condicionEstudiante || 'Plan de apoyo personalizado activo'}
+                  </div>
+                </div>
+                {studentProfile.informacionEstudiante && (
+                  <div style={{ paddingTop: '8px', borderTop: '1px solid rgba(14, 165, 233, 0.18)' }}>
+                    <div style={{ fontSize: '12px', fontWeight: 700, color: '#0369a1', marginBottom: '4px' }}>
+                      Información para tu aprendizaje
+                    </div>
+                    <p style={{ margin: 0, fontSize: '13.5px', lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>
+                      {studentProfile.informacionEstudiante}
+                    </p>
+                  </div>
+                )}
+              </div>
+            </div>
+          </main>
+        ) : !activePkg ? (
+          /* VISTA A: Materiales de Estudio y Evaluaciones IA */
           <main ref={homeMainRef} className="aia-student-home">
             <section className="aia-student-hero-card aia-student-hero-refined">
               <div className="aia-student-hero-text">
@@ -366,14 +419,14 @@ export default function StudentAulaPage() {
                 <p>Elige una materia para avanzar a tu ritmo.</p>
               </div>
 
-              <div className="aia-student-hero-stats aia-student-hero-stats-compact">
+              <div className="aia-student-hero-stats aia-student-hero-stats-compact" style={{ flexWrap: 'nowrap', flexShrink: 0 }}>
                 <div className="aia-student-kpi-pill">
                   <span className="aia-student-kpi-icon">
                     <span className="material-symbols-outlined">menu_book</span>
                   </span>
                   <div>
                     <strong className="aia-tabular">{publishedPackages.length}</strong>
-                    <small>{publishedPackages.length === 1 ? 'Materia' : 'Materias'}</small>
+                    <small>{publishedPackages.length === 1 ? 'Material IA' : 'Materiales IA'}</small>
                   </div>
                 </div>
                 <div className="aia-student-kpi-pill is-ok">
@@ -456,7 +509,7 @@ export default function StudentAulaPage() {
             ) : (
               <div className="aia-student-subjects-section">
                 <div className="aia-student-subjects-head">
-                  <h2>Tus materias asignadas</h2>
+                  <h2>Materiales de Estudio y Evaluaciones IA</h2>
                 </div>
 
                 <section className="aia-student-subjects-grid" aria-label="Mis materias publicadas">
@@ -607,6 +660,7 @@ export default function StudentAulaPage() {
           </main>
         )}
         </div>
+      </div>
       </div>
     </div>
   );
